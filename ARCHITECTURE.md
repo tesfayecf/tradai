@@ -110,14 +110,15 @@ itself: the user copies the packs folder (made with `tool/fetch_packs.dart`) to 
 example into `Download/`, and picks it with the Storage Access Framework
 (`NativeBridge.importPacks`, method `importPacks`). `PackImporter.kt` reads the picked tree with
 `DocumentsContract` and `ContentResolver`, accepts either a packs folder or a single pack folder,
-and copies each pack (sub-folders included) through temporary files that are renamed, skipping files
-that already have the same size. Pack folder names must match `^[a-z0-9][a-z0-9._-]*$`. The
-`.installed` marker is copied last, so an interrupted import never marks a pack installed and can
-simply be run again. Progress (bytes and files, five events per second at most) arrives on the event
+and copies each pack (sub-folders included) through temporary files that are written to disk
+(fsync) and renamed. Pack folder names must match `^[a-z0-9][a-z0-9._-]*$`. A pack's `.installed`
+marker is removed first and copied last, so an interrupted import never marks a pack installed;
+every file is copied again, so running an import again also repairs a damaged pack. Downloads and
+archive extraction also write files to disk before the marker. Progress (bytes and files, five events per second at most) arrives on the event
 channel `tradai/import` (`NativeBridge.importProgress`).
 
 ## Decisions
 
 See [`_agents/decisions/`](_agents/decisions/README.md): 0002 Flutter, 0003 minimal dependencies,
 0004 Android first, 0005 speech models and tiers, 0006 Opus-MT through our own FFI, 0007 Piper voices
-and the GPL licence, 0008 pack delivery, 0010 offline recognizer and our own Opus-MT exports.
+and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tests, 0010 offline recognizer and our own Opus-MT exports.

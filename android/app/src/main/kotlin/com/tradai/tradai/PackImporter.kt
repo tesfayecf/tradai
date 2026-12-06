@@ -14,9 +14,10 @@ class ImportSummary(val packs: Int, val files: Int, val bytes: Long)
  * Copies language packs from a folder picked with the Storage Access Framework into [packsDir].
  *
  * The picked folder is either a packs folder (its children are pack folders) or a single pack
- * folder; a pack folder is one that directly holds the `.installed` marker. Every file is copied
- * through a temporary file and renamed, a file whose destination has the same size is skipped, and
- * the marker is copied last, so an interrupted import never marks a pack installed.
+ * folder; a pack folder is one that directly holds the `.installed` marker. A pack's marker is
+ * removed first and copied last, so an interrupted import never leaves a pack marked installed;
+ * every file is copied again (an import also repairs a damaged pack), written to disk with fsync
+ * and renamed into place.
  *
  * [import] blocks and must not run on the main thread. [onProgress] runs on the calling thread, at
  * most [PROGRESS_INTERVAL_MS] apart, with the bytes and files copied so far.
@@ -66,6 +67,8 @@ class PackImporter(
     }
 
     private fun copyPack(tree: Uri, folderId: String, dest: File) {
+        val installed = File(dest, MARKER)
+        if (installed.exists() && !installed.delete()) throw IOException("Cannot replace ${dest.path}")
         var marker: Entry? = null
         copyFolder(tree, folderId, dest) { entry -> marker = entry }
         // The marker goes last: until it exists the pack is not installed.
@@ -87,7 +90,6 @@ class PackImporter(
     }
 
     private fun copyFile(tree: Uri, entry: Entry, target: File) {
-        if (entry.size != null && target.isFile && target.length() == entry.size) return
         val temp = File(target.parentFile, "${target.name}.part")
         val uri = DocumentsContract.buildDocumentUriUsingTree(tree, entry.id)
         val input = resolver.openInputStream(uri) ?: throw IOException("Cannot read ${entry.name}")
@@ -100,6 +102,7 @@ class PackImporter(
                     bytes += read
                     progress()
                 }
+                sink.fd.sync()
             }
         }
         if (!temp.renameTo(target)) throw IOException("Cannot write ${target.path}")

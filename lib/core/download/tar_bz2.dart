@@ -178,6 +178,9 @@ class _TarReader {
         out.writeFromSync(_buffer, 0, got);
         remaining -= got;
       }
+      // On disk before the pack's marker is written, so a power loss cannot
+      // leave an installed pack with unwritten model files.
+      out.flushSync();
     } finally {
       out.closeSync();
     }

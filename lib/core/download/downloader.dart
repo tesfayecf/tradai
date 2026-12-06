@@ -219,6 +219,9 @@ Future<void> _download(
             onProgress(received, expectedBytes);
           }
         }
+        // On disk before the rename, so a power loss cannot leave a complete
+        // looking file with unwritten contents.
+        await file.flush();
       } on Object catch (e) {
         checkCancelled();
         throw DownloadException(_describe(e, url));
