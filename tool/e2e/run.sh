@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# End-to-end test of the release app in the Docker emulator (tool/emulator.sh):
+# installs the APK, imports the packs through the app's folder picker, then
+# plays speech into the microphone and checks the captions, the translation and
+# that the translation is spoken. See DEVELOP.md, "End-to-end tests".
+#
+#   tool/e2e/run.sh <packs-dir> [apk]
+#
+# With E2E_INTEGRATION=1 it then also runs integration_test/ on the emulator
+# (that installs a debug build, which deletes the release app and its packs, and
+# downloads the packs the test needs, so it needs internet).
+#
+# <packs-dir> must hold (made with tool/fetch_packs.dart plus the Catalan and
+# Slovak exports): vad-silero-v5 asr-en asr-es asr-omnilingual voice-en voice-es
+# voice-ca voice-sk mt-en-es mt-es-en mt-en-ca mt-ca-en mt-en-sk mt-sk-en.
+# Screenshots and recordings go to build/e2e/.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/../.." && pwd)
+packs=${1:?usage: tool/e2e/run.sh <packs-dir> [apk]}
+apk=${2:-$root/build/app/outputs/flutter-apk/app-x86_64-release.apk}
+emu="$root/tool/emulator.sh"
+speech="$root/tool/e2e/speech"
+out="$root/build/e2e"
+app=com.tradai.tradai
+mkdir -p "$out"
+
+for p in vad-silero-v5 asr-en asr-es asr-omnilingual voice-en voice-es voice-ca voice-sk \
+  mt-en-es mt-es-en mt-en-ca mt-ca-en mt-en-sk mt-sk-en; do
+  [ -f "$packs/$p/.installed" ] || { echo "e2e: $packs/$p is missing" >&2; exit 1; }
+done
+
+failures=0
+pass() { echo "  PASS $*"; }
+fail() { echo "  FAIL $*"; failures=$((failures + 1)); }
+
+ui() { # prints "desc|x|y" for every element with a text or label
+  "$emu" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  "$emu" shell cat /sdcard/ui.xml | grep -oE '(text|content-desc)="[^"]+"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' |
+    sed -E 's/^(text|content-desc)="([^"]*)".*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\2|\3|\4|\5|\6/' |
+    awk -F'|' '{printf "%s|%d|%d\n", $1, ($2+$4)/2, ($3+$5)/2}'
+}
+
+tap() { # tap LABEL-REGEX [first|last]: taps an element whose whole label matches
+  local hit
+  for _ in $(seq 1 20); do
+    hit=$(ui | grep -E "^($1)\|" | { [ "${2:-first}" = last ] && tail -1 || head -1; })
+    if [ -n "$hit" ]; then
+      "$emu" shell input tap "$(cut -d'|' -f2 <<<"$hit")" "$(cut -d'|' -f3 <<<"$hit")"
+      return
+    fi
+    sleep 1
+  done
+  echo "e2e: nothing labelled \"$1\" on screen" >&2
+  "$emu" screenshot "$out/missing.png"
+  exit 1
+}
+
+count() { ui | cut -d'|' -f1 | grep -ciE "$1" || true; }
+
+# turn NAME first|last WAV REGEX: the speaker on the top (first) or bottom (last)
+# half says WAV; the translation must match REGEX and be spoken.
+turn() {
+  local name=$1 side=$2 wav=$3 expect=$4 before
+  echo "Turn: $name"
+  before=$(count "$expect")
+  tap "Start listening|Stop listening" "$side"
+  for _ in $(seq 1 60); do ui | grep -q '^Stop listening|' && break; sleep 1; done
+  sleep 1
+  "$emu" record 30 "$out/$name.wav" &
+  local recorder=$!
+  sleep 1
+  "$emu" mic "$wav"
+  local found=""
+  for _ in $(seq 1 45); do
+    if [ "$(count "$expect")" -gt "$before" ]; then found=1; break; fi
+    sleep 1
+  done
+  "$emu" screenshot "$out/$name.png"
+  if [ -n "$found" ]; then
+    pass "translation matches /$expect/: $(ui | cut -d'|' -f1 | grep -iE "$expect" | tail -1 | tr '\n' ' ')"
+  else
+    fail "no translation matching /$expect/ (screen: $out/$name.png)"
+  fi
+  wait "$recorder" || true
+  # The emulator's speaker stream is quiet (speech around -40 dBFS) and exact
+  # zeros when nothing plays, so count 100 ms windows clearly above silence.
+  local voiced
+  voiced=$(python3 -c "
+import array, math, sys, wave
+w = wave.open(sys.argv[1]); a = array.array('h', w.readframes(w.getnframes()))
+windows = [a[i:i + 1600] for i in range(0, len(a) - 1599, 1600)]
+print(sum(1 for x in windows if math.sqrt(sum(v * v for v in x) / 1600) > 20) / 10)" "$out/$name.wav")
+  if python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) >= 1.0 else 1)" "$voiced"; then
+    pass "translation spoken (${voiced} s of audio)"
+  else
+    fail "translation not spoken (${voiced} s of audio, $out/$name.wav)"
+  fi
+  tap "Stop listening" "$side"
+  sleep 2
+}
+
+echo "Starting the emulator"
+"$emu" up
+"$emu" shell pm uninstall "$app" >/dev/null 2>&1 || true
+"$emu" install "$apk" >/dev/null
+echo "Importing packs"
+"$emu" import-packs "$packs"
+"$emu" shell input keyevent KEYCODE_BACK
+sleep 2
+
+# Defaults: Spanish on top, English at the bottom.
+turn en-es last "$speech/en.wav" 'estaci[oó]n'
+turn es-en first "$speech/es.wav" 'station'
+
+echo "Switching to Catalan (top) and Slovak (bottom)"
+tap 'Español' first
+tap 'Català' first
+sleep 2
+tap 'English' last
+tap 'Slovenčina' last
+sleep 2
+# Catalan and Slovak go through English (pivot translation).
+turn ca-sk first "$speech/ca.wav" 'stanic'
+turn sk-ca last "$speech/sk.wav" "estació"
+
+if [ "${E2E_INTEGRATION:-0}" = 1 ]; then
+  echo "Integration test"
+  # The release split APK has a higher version code than a debug build.
+  "$emu" shell pm uninstall "$app" >/dev/null 2>&1 || true
+  if "$emu" test; then pass "integration_test"; else fail "integration_test"; fi
+fi
+
+if [ "$failures" -gt 0 ]; then
+  echo "e2e: $failures check(s) failed"
+  exit 1
+fi
+echo "e2e: all checks passed"
