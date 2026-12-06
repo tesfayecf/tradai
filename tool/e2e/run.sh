@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # End-to-end test of the release app in the Docker emulator (tool/emulator.sh):
 # installs the APK, imports the packs through the app's folder picker, then
-# plays speech into the microphone and checks the captions, the translation and
-# that the translation is spoken. See DEVELOP.md, "End-to-end tests".
+# plays speech into the microphone and checks the captions, the translation,
+# that the translation is spoken and that the other half then listens by
+# itself (hands-free turn-taking). See DEVELOP.md, "End-to-end tests".
 #
 #   tool/e2e/run.sh <packs-dir> [apk]
 #
@@ -58,14 +59,35 @@ tap() { # tap LABEL-REGEX [first|last]: taps an element whose whole label matche
 
 count() { ui | cut -d'|' -f1 | grep -ciE "$1" || true; }
 
+# listening_side: prints first (top) or last (bottom) for the side that listens
+# now, or nothing. The top half is rotated, so its button is higher on screen.
+listening_side() {
+  local screen on off
+  screen=$(ui)
+  on=$(grep -E '^(Stop listening|Finish speaking)\|' <<<"$screen" | head -1 | cut -d'|' -f3)
+  off=$(grep -E '^Start listening\|' <<<"$screen" | head -1 | cut -d'|' -f3)
+  [ -n "$on" ] && [ -n "$off" ] || return 0
+  if [ "$on" -lt "$off" ]; then echo first; else echo last; fi
+}
+
+wait_listening() { # wait_listening first|last SECONDS
+  for _ in $(seq 1 "$2"); do
+    [ "$(listening_side)" = "$1" ] && return 0
+    sleep 1
+  done
+  return 1
+}
+
 # turn NAME first|last WAV REGEX: the speaker on the top (first) or bottom (last)
-# half says WAV; the translation must match REGEX and be spoken.
+# half says WAV; the translation must match REGEX and be spoken, and then, with
+# hands-free turn-taking, the other half must listen without a tap.
 turn() {
-  local name=$1 side=$2 wav=$3 expect=$4 before
+  local name=$1 side=$2 wav=$3 expect=$4 before other
   echo "Turn: $name"
+  [ "$side" = first ] && other=last || other=first
   before=$(count "$expect")
-  tap "Start listening|Stop listening" "$side"
-  for _ in $(seq 1 60); do ui | grep -q '^Stop listening|' && break; sleep 1; done
+  if [ "$(listening_side)" != "$side" ]; then tap "Start listening" "$side"; fi
+  wait_listening "$side" 60 || fail "the $side half does not listen"
   sleep 1
   "$emu" record 30 "$out/$name.wav" &
   local recorder=$!
@@ -96,8 +118,12 @@ print(sum(1 for x in windows if math.sqrt(sum(v * v for v in x) / 1600) > 20) / 
   else
     fail "translation not spoken (${voiced} s of audio, $out/$name.wav)"
   fi
-  tap "Stop listening" "$side"
-  sleep 2
+  if wait_listening "$other" 20; then
+    pass "hands-free: the $other half listens after the translation"
+  else
+    "$emu" screenshot "$out/$name-handover.png"
+    fail "hands-free: the $other half does not listen ($out/$name-handover.png)"
+  fi
 }
 
 echo "Starting the emulator"
@@ -114,6 +140,8 @@ turn en-es last "$speech/en.wav" 'estaci[oó]n'
 turn es-en first "$speech/es.wav" 'station'
 
 echo "Switching to Catalan (top) and Slovak (bottom)"
+tap 'Stop listening' "$(listening_side)"
+sleep 1
 tap 'Español' first
 tap 'Català' first
 sleep 2
