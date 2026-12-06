@@ -26,6 +26,8 @@ function index or a leaked buffer crashes or corrupts memory), the Marian tokeni
   (`lib/pipeline/listen_worker.dart`, `lib/pipeline/speak_worker.dart`), behind an LRU byte budget.
 - Translation uses Opus-MT ONNX models through ONNX Runtime, loaded from the copy sherpa-onnx ships,
   with our own tokenizer and greedy decoder ([decision 0006](_agents/decisions/0006-opus-mt-onnx-through-our-own-ffi.md)).
+  Catalan and Slovak use our own exports and the offline Omnilingual recognizer
+  ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)).
 - Piper voices need phonemes from `piper_phonemize`; sherpa-onnx 2.0 ignores `dataDir`
   ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)). The app is GPL-3.0-or-later.
 - Language packs are downloaded at run time into the app's external files folder, never bundled; offline
@@ -94,6 +96,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0006 Opus-MT through our FFI](_agents/decisions/0006-opus-mt-onnx-through-our-own-ffi.md) | Changing translation or the ONNX Runtime binding |
 | [0007 Piper and GPL](_agents/decisions/0007-piper-voices-and-gpl-licence.md) | Changing voices, the phonemizer or the licence |
 | [0008 pack delivery](_agents/decisions/0008-pack-delivery-download-or-folder-import.md) | Changing how packs are downloaded, imported or marked installed |
+| [0010 offline recognizer, own exports](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md) | Touching Catalan or Slovak, the offline recognizer, or the Opus-MT exports |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

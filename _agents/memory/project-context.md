@@ -18,7 +18,9 @@ the app then works without any network.
 
 ## Status
 
-- First version, Android only. Languages: English, Spanish, French, German, Russian, Chinese.
+- First version, Android only. Languages: English, Spanish, French, German, Russian, Chinese, Catalan, Slovak. Catalan and
+  Slovak use an offline recognizer and our own Opus-MT exports
+  ([decision 0010](../decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)).
 - Tested on the development machine and on an Android emulator, not yet on a physical phone; see
   [open questions](open-questions.md).
 

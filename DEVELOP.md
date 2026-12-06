@@ -40,7 +40,8 @@ the helper, which sets the `TRADAI_*` environment variables the tests read:
 
 ```bash
 dart run tool/fetch_packs.dart ~/tradai-packs vad-silero-v5 asr-en asr-es voice-en voice-es voice-fr \
-  mt-en-es mt-es-en mt-en-fr mt-fr-en mt-en-de mt-de-en mt-en-ru mt-ru-en mt-en-zh mt-zh-en
+  mt-en-es mt-es-en mt-en-fr mt-fr-en mt-en-de mt-de-en mt-en-ru mt-ru-en mt-en-zh mt-zh-en \
+  asr-omnilingual voice-ca voice-sk mt-en-ca mt-ca-en mt-en-sk mt-sk-en
 dart run tool/fetch_packs.dart ~/tradai-packs asr-nemotron-3.5-streaming   # optional, 475 MB
 tool/model_tests.sh ~/tradai-packs                                         # all tests
 tool/model_tests.sh ~/tradai-packs test/translation                        # one folder
@@ -49,11 +50,49 @@ tool/model_tests.sh ~/tradai-packs test/translation                        # one
 What they check:
 
 - Translation: tokens and output text equal what Hugging Face's `MarianTokenizer` and a Python
-  ONNX Runtime greedy decode produce, for all ten directions.
-- Speech: a sentence synthesized by a Piper voice is recognized again (English, Spanish, Nemotron),
-  and a Spanish → French request goes through translation and synthesis in the speak isolate.
+  ONNX Runtime greedy decode produce, for all fourteen directions.
+- Speech: a sentence synthesized by a Piper voice is recognized again (English, Spanish, Nemotron,
+  and Catalan and Slovak through the offline Omnilingual recognizer), and a Spanish → French request
+  goes through translation and synthesis in the speak isolate.
+
+The `mt-*-ca` and `mt-*-sk` packs are downloaded from the release `models-1` of this repository; if
+the assets are not uploaded yet, copy the export folders (see below) into `~/tradai-packs/mt-<pair>/`
+and create an empty `.installed` file in each.
 
 Tests for a model whose pack is missing fail with the missing pack named.
+
+### Exporting translation models
+
+Xenova publishes no ONNX export for the Opus-MT models of Catalan and Slovak, so we export
+`Helsinki-NLP/opus-mt-en-ca`, `-ca-en`, `-en-sk` and `-sk-en` ourselves
+([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)). The export
+needs Python 3.12; use a throwaway environment with the pinned versions:
+
+```bash
+uv venv --python 3.12 .venv-export
+uv pip install --python .venv-export/bin/python -r tool/opus_mt/requirements.txt   # torch (CPU), optimum-onnx, onnxruntime, sentencepiece
+for p in en-ca ca-en en-sk sk-en; do
+  .venv-export/bin/python -I tool/opus_mt/export.py $p out/mt-$p    # about 10 minutes each
+done
+```
+
+`export.py` converts the model with opset 14 (encoder, and decoder without past), quantizes both to
+8 bits and copies `config.json`, `vocab.json`, `source.spm` and `target.spm`, the layout of the
+Xenova exports; it prints the file sizes as JSON. The exported decoder keeps an untied int8 output
+projection, so it is about 33 MB larger than Xenova's. Check `vocab.json` for `>>xxx<<` tokens (a
+multi-target model needs a `targetLanguageToken` in the catalog) and run the translation model tests
+before publishing.
+
+Upload the files as assets of the release `models-1`, each named `opus-mt-<pair>.<file>`, which is
+what `_ownMtPack` in `lib/catalog/catalog.dart` downloads, and put the file sizes in the catalog:
+
+```bash
+mkdir -p stage && for p in en-ca ca-en en-sk sk-en; do
+  for f in out/mt-$p/*; do cp "$f" "stage/opus-mt-$p.$(basename "$f")"; done
+done
+gh release create models-1 --repo tesfayecf/tradai --title "Translation models" --notes "Opus-MT ONNX exports" stage/*
+# later changes: gh release upload models-1 stage/* --clobber
+```
 
 ### Device test
 

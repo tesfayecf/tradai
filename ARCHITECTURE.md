@@ -10,7 +10,7 @@ iOS can follow ([decision 0004](_agents/decisions/0004-android-first-ios-later.m
 A cascade of small specialist models, one stage after another:
 
 ```
-mic (16 kHz mono float) ─► VAD (Silero) ─► streaming ASR (Zipformer / Nemotron)
+mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Nemotron, offline Omnilingual)
         ▲                                            │ partial text ─► live caption
         │ muted while speaking                       ▼ final text at end of utterance
    speaker ◄── TTS (Piper VITS / Kokoro) ◄── MT (Opus-MT Marian, pivot through English)
@@ -22,14 +22,22 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► streaming ASR (Zipformer / Ne
   ends (0.6 s of silence). The recognizer then gets 1.5 s of silence padding so the last syllables
   are decoded, and a fresh stream is created for the next utterance.
 - **Speech recognition:** sherpa-onnx `OnlineRecognizer`, one streaming transducer per language
-  (Zipformer). On devices with at least 6 GB of RAM, the multilingual Nemotron 3.5 streaming model can
-  replace them all; the language is set per stream with the `language` option
-  ([decision 0005](_agents/decisions/0005-speech-models-and-tiers.md)).
+  (Zipformer) for English, Spanish, French, German, Russian and Chinese. On devices with at least 6 GB of RAM, the multilingual Nemotron 3.5 streaming model can
+  replace them all (Catalan excepted, which Nemotron lacks); the language is set per stream with the
+  `language` option ([decision 0005](_agents/decisions/0005-speech-models-and-tiers.md)).
+  Catalan, and Slovak on the standard tier, use the **offline** sherpa-onnx Omnilingual CTC model
+  (`OfflineRecognizer`): `OfflineBufferedRecognizer` implements the same `StreamingRecognizer`
+  interface by buffering the utterance's audio, re-decoding the whole buffer for a live caption at
+  most once per 1.2 s of new audio and decoding it once more at the end. The segmenter ends
+  utterances at 20 s, within the model's 40 s limit
+  ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)).
 - **Translation:** Opus-MT (Marian) models exported to ONNX, run through the ONNX Runtime library that
   sherpa-onnx already ships, called directly with `dart:ffi`. The tokenizer (SentencePiece unigram) and
   the greedy decoder are our own Dart code. Pairs without English pivot through English
   ([decision 0006](_agents/decisions/0006-opus-mt-onnx-through-our-own-ffi.md)). Decoding stops
   when the output starts repeating a phrase, a known failure of greedy decoding on short inputs.
+  The Catalan and Slovak directions are our own exports (no upstream ONNX exports exist), hosted as
+  GitHub release assets; their layout and file names are the same as the others.
 - **Speech synthesis:** sherpa-onnx `OfflineTts` with Piper VITS voices; text is converted to phonemes
   with `piper_phonemize` (espeak-ng)
   ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)). Kokoro is not offered
@@ -52,7 +60,7 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► streaming ASR (Zipformer / Ne
 | Android `TradaiAudio` (Kotlin) | `AudioRecord` capture (16 kHz, mono, `VOICE_RECOGNITION` source, echo canceler when available), `AudioTrack` playback, half-duplex gating |
 | Android `CaptureService` (Kotlin) | Foreground service of type `microphone` that keeps the process alive while capturing |
 | Main isolate (Dart) | UI, `ConversationController`, the platform bridge, downloads, espeak-ng data extraction |
-| Listen isolate (Dart) | VAD + streaming ASR (sherpa-onnx) |
+| Listen isolate (Dart) | VAD + ASR, streaming or offline (sherpa-onnx) |
 | Speak isolate (Dart) | Translation (ONNX Runtime via FFI) + phonemizer + TTS (sherpa-onnx) |
 
 The isolates talk through `SendPort` messages (one channel per stage). Audio frames go
@@ -65,8 +73,11 @@ The device tier comes from total RAM, reported natively: below 5.5 GB is **stand
 **high**. Models are loaded lazily into a least-recently-used cache with a byte budget (sum of the
 model file sizes): standard 520 MB, high 1400 MB, split 45 % to the listen isolate and 55 % to the
 speak isolate. Loading a model that does not fit evicts the least recently used ones first; a model
-larger than the whole budget (Nemotron, about 680 MB) is still loaded alone. The VAD is kept outside
-the cache. Nemotron is offered only on the high tier.
+larger than the whole budget is still loaded alone: Nemotron (about 680 MB) and, on the standard
+tier, the Omnilingual recognizer (about 366 MB against a listen budget of 234 MB). The cache evicts
+every other recognizer first, so the listen isolate overshoots its budget by up to 132 MB while
+Catalan or Slovak is active (about 366 MB loaded, plus the VAD, which is kept outside the cache) and
+other languages reload afterwards. Nemotron is offered only on the high tier.
 
 ## Code layout
 
@@ -80,11 +91,11 @@ the cache. Nemotron is offered only on the high tier.
 | `lib/core/download/` | Resumable HTTP download (`dart:io`) and `.tar.bz2` extraction |
 | `lib/catalog/` | Languages, model packs (URLs, sizes, files), installed-pack store |
 | `lib/pipeline/translation/` | SentencePiece tokenizer, Marian ONNX translator, pivot router |
-| `lib/pipeline/` | Utterance segmenter, recognizer, synthesizer, LRU model cache, sentence splitter, isolate workers |
+| `lib/pipeline/` | Utterance segmenter, recognizers (streaming and offline), synthesizer, LRU model cache, sentence splitter, isolate workers |
 | `lib/ui/` | Conversation screen, speaker panel (language chips inside the panel so they rotate with it), packs screen, settings and licences |
 | `android/app/src/main/kotlin/com/tradai/tradai/` | `MainActivity`, `TradaiAudio`, `CaptureService`, `PackImporter` |
 | `test/` | Unit tests (pure Dart) and opt-in model tests that need downloaded models |
-| `tool/` | `fetch_packs.dart` (install packs on a computer, then copy them to the phone), `model_tests.sh` |
+| `tool/` | `fetch_packs.dart` (install packs on a computer, then copy them to the phone), `model_tests.sh`, `opus_mt/` (export of the Opus-MT models Xenova does not publish) |
 
 ## Language packs
 
@@ -109,4 +120,4 @@ channel `tradai/import` (`NativeBridge.importProgress`).
 
 See [`_agents/decisions/`](_agents/decisions/README.md): 0002 Flutter, 0003 minimal dependencies,
 0004 Android first, 0005 speech models and tiers, 0006 Opus-MT through our own FFI, 0007 Piper voices
-and the GPL licence, 0008 pack delivery.
+and the GPL licence, 0008 pack delivery, 0010 offline recognizer and our own Opus-MT exports.

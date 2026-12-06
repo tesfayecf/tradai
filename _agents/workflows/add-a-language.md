@@ -1,16 +1,22 @@
 # Workflow: add a language
 
-A language is offered only when it has a streaming recognizer, a voice and translation models in
-both directions with English.
+A language is offered only when it has a recognizer, a voice and translation models in both
+directions with English. The recognizer is a streaming transducer where one exists; otherwise the
+offline Omnilingual model serves the language (Catalan, Slovak:
+[decision 0010](../decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)).
 
-1. Find the packs: a streaming transducer in the sherpa-onnx `asr-models` release, a Piper voice in
-   the `tts-models` release (int8 if available), and `Xenova/opus-mt-<xx>-en` and
-   `Xenova/opus-mt-en-<xx>` on Hugging Face. List each archive (`curl -sL <url> | tar tjf -`) and
-   copy the exact file names; never guess them.
+1. Find the packs: a streaming transducer in the sherpa-onnx `asr-models` release (or the language
+   in the Omnilingual model's list), a Piper voice in the `tts-models` release (int8 if available),
+   and `Xenova/opus-mt-<xx>-en` and `Xenova/opus-mt-en-<xx>` on Hugging Face. List each archive
+   (`curl -sL <url> | tar tjf -`) and copy the exact file names; never guess them. When there is no
+   Xenova export, export the Helsinki-NLP model yourself and host it
+   ([`DEVELOP.md`](../../DEVELOP.md#exporting-translation-models)); the catalog then uses `_ownMtPack`.
 2. Check the licences of all three and add them to the licences screen data.
 3. Add the packs and the language to `lib/catalog/catalog.dart`, including the espeak-ng voice
    name from the Piper voice's `.onnx.json` (`espeak.voice`) and any target-language token the
-   translation model needs.
+   translation model needs (a multi-target model has `>>xxx<<` tokens in its `vocab.json`). Add the
+   language to Nemotron's `languages` and `languageOptions` only if its prompt dictionary has it.
+   Add the panel hints in `lib/ui/ui_strings.dart`.
 4. Run the model tests for the new packs ([`DEVELOP.md`](../../DEVELOP.md#model-tests)): the
    translation reference check against the Python `MarianTokenizer`, recognition of a test WAV and
    synthesis of a sentence.

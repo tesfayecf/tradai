@@ -22,6 +22,18 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **Moonshine second pass for English (2026-12-06).** Could improve the final English transcript
   after each utterance.
 
+- **Catalan and Slovak caption latency (2026-12-06).** The offline recognizer re-decodes the whole
+  utterance for each caption (every 1.2 s of new audio, up to 20 s) and once more at the end
+  ([decision 0010](../decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)). On the Linux
+  development machine a 5.4 s utterance took about 1 s of recognition in total (about 170 ms per
+  second of audio, partial decodes included); on a budget ARM phone it is not measured. If decodes
+  take longer than 1.2 s the caption lags and the final text arrives late. Possible fixes: widen the
+  interval with the measured decode time, or skip captions for these languages.
+- **Hosting of the Opus-MT exports (2026-12-06).** The four Catalan and Slovak directions are release
+  assets of this repository (`models-1`). The catalog URLs resolve only once the owner has uploaded
+  them (`DEVELOP.md`, "Exporting translation models"); rationale for GitHub releases over another
+  host not documented beyond the owner's choice.
+
 ## Unverified
 
 - **Behaviour on a physical phone (2026-12-06).** Verified on a 4 GB Android 15 x86_64 emulator:

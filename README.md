@@ -5,19 +5,22 @@ screen and a microphone button. What one says is shown as live captions, transla
 and spoken aloud in the other person's language. Speech recognition, translation and speech synthesis
 all run on the phone; nothing is sent anywhere.
 
-Languages: English, Spanish, French, German, Russian and Chinese, in any pair (pairs without English
-are translated through English).
+Languages: English, Spanish, French, German, Russian, Chinese, Catalan and Slovak, in any pair
+(pairs without English are translated through English). Catalan and Slovak use an offline
+recognizer, so their captions appear in steps and are slower than for the other languages
+([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)).
 
 ## How it works
 
-Voice detection (Silero VAD) → streaming speech recognition (Zipformer, or Nemotron 3.5 on phones
-with 6 GB of RAM or more) → translation (Opus-MT) → speech synthesis (Piper voices). The app mutes
+Voice detection (Silero VAD) → speech recognition (streaming Zipformer, or Nemotron 3.5 on phones
+with 6 GB of RAM or more; the offline Omnilingual model for Catalan and Slovak) → translation
+(Opus-MT) → speech synthesis (Piper voices). The app mutes
 the microphone while it speaks. Details: [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ## Language packs
 
 Models are not in the app; they are downloaded once per language from the packs screen (about
-250–400 MB per language pair). On a phone without internet, prepare them on a computer, copy the
+250–400 MB per language pair; Catalan and Slovak need the 292 MB Omnilingual recognizer). On a phone without internet, prepare them on a computer, copy the
 folder to the phone (USB file transfer, for example into `Download/`) and import it in the app with
 Language packs → Import from a folder:
 
@@ -44,4 +47,5 @@ Developer setup, tests and conventions: [`DEVELOP.md`](DEVELOP.md). Agents start
 
 GPL-3.0-or-later ([`LICENSE`](LICENSE)), because the phonemizer it uses (piper-phonemize with
 espeak-ng) is GPL-3.0. The language models have their own licences, listed in the app under
-Settings → Licences; Opus-MT models are CC-BY 4.0 by the University of Helsinki (Helsinki-NLP).
+Settings → Licences; Opus-MT models are Apache-2.0 by the University of Helsinki (Helsinki-NLP), according to their
+Hugging Face model cards.
