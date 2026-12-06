@@ -1,0 +1,145 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tradai/core/storage/settings_store.dart';
+
+void main() {
+  late Directory dir;
+
+  setUp(() => dir = Directory.systemTemp.createTempSync('settings_test'));
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  File file() => File('${dir.path}/settings.json');
+
+  group('AppSettings', () {
+    test('has the documented defaults', () {
+      const s = AppSettings();
+      expect(s.topLanguage, 'es');
+      expect(s.bottomLanguage, 'en');
+      expect(s.useNemotron, isFalse);
+      expect(s.speechSpeed, 1.0);
+    });
+
+    test('round-trips through JSON', () {
+      const s = AppSettings(
+        topLanguage: 'fr',
+        bottomLanguage: 'zh',
+        useNemotron: true,
+        speechSpeed: 1.25,
+      );
+      expect(AppSettings.fromJson(s.toJson()), s);
+      expect(
+        AppSettings.fromJson(
+          jsonDecode(jsonEncode(s.toJson())) as Map<String, Object?>,
+        ),
+        s,
+      );
+    });
+
+    test('copyWith replaces only the given fields', () {
+      final s = const AppSettings().copyWith(
+        topLanguage: 'de',
+        speechSpeed: 1.5,
+      );
+      expect(s.topLanguage, 'de');
+      expect(s.bottomLanguage, 'en');
+      expect(s.speechSpeed, 1.5);
+    });
+
+    test('fromJson tolerates missing and unknown keys', () {
+      expect(AppSettings.fromJson({}), const AppSettings());
+      final s = AppSettings.fromJson({'topLanguage': 'de', 'future': 42});
+      expect(s.topLanguage, 'de');
+      expect(s.bottomLanguage, 'en');
+    });
+
+    test('unknown language codes and wrong types fall back to defaults', () {
+      final s = AppSettings.fromJson({
+        'topLanguage': 'xx',
+        'bottomLanguage': 7,
+        'useNemotron': 'yes',
+        'speechSpeed': 'fast',
+      });
+      expect(s, const AppSettings());
+    });
+
+    test('speech speed is clamped to the allowed range', () {
+      expect(
+        AppSettings.fromJson({'speechSpeed': 99}).speechSpeed,
+        AppSettings.maxSpeechSpeed,
+      );
+      expect(
+        AppSettings.fromJson({'speechSpeed': 0}).speechSpeed,
+        AppSettings.minSpeechSpeed,
+      );
+      expect(AppSettings.fromJson({'speechSpeed': 2}).speechSpeed, 2.0);
+    });
+  });
+
+  group('SettingsStore', () {
+    test('load without a file gives the defaults', () async {
+      final store = SettingsStore(dir.path);
+      await store.load();
+      expect(store.value, const AppSettings());
+    });
+
+    test('update persists and a new store loads it', () async {
+      final store = SettingsStore('${dir.path}/nested');
+      var notified = 0;
+      store.addListener(() => notified++);
+      const s = AppSettings(
+        topLanguage: 'ru',
+        useNemotron: true,
+        speechSpeed: 0.8,
+      );
+      await store.update(s);
+      expect(store.value, s);
+      expect(notified, 1);
+      expect(File('${dir.path}/nested/settings.json').existsSync(), isTrue);
+      expect(
+        File('${dir.path}/nested/settings.json.tmp').existsSync(),
+        isFalse,
+      );
+
+      final reloaded = SettingsStore('${dir.path}/nested');
+      await reloaded.load();
+      expect(reloaded.value, s);
+    });
+
+    test('the last of several quick updates wins on disk', () async {
+      final store = SettingsStore(dir.path);
+      await Future.wait([
+        for (var i = 1; i <= 5; i++)
+          store.update(AppSettings(speechSpeed: 1 + i / 10)),
+      ]);
+      final reloaded = SettingsStore(dir.path);
+      await reloaded.load();
+      expect(reloaded.value.speechSpeed, closeTo(1.5, 1e-9));
+    });
+
+    test('a corrupt file falls back to the defaults', () async {
+      file().writeAsStringSync('{not json');
+      final store = SettingsStore(dir.path);
+      await store.load();
+      expect(store.value, const AppSettings());
+    });
+
+    test('a file with the wrong shape falls back to the defaults', () async {
+      file().writeAsStringSync('[1, 2, 3]');
+      final store = SettingsStore(dir.path);
+      await store.load();
+      expect(store.value, const AppSettings());
+    });
+
+    test('a file with unknown languages keeps the valid fields', () async {
+      file().writeAsStringSync(
+        jsonEncode({'topLanguage': 'klingon', 'bottomLanguage': 'de'}),
+      );
+      final store = SettingsStore(dir.path);
+      await store.load();
+      expect(store.value.topLanguage, 'es');
+      expect(store.value.bottomLanguage, 'de');
+    });
+  });
+}

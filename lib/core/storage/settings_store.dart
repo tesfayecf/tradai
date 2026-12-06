@@ -1,0 +1,152 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import '../../catalog/catalog.dart';
+
+/// User settings, persisted as JSON.
+@immutable
+class AppSettings {
+  /// Creates settings; the defaults are Spanish on top, English at the
+  /// bottom, the standard recognizers and normal speech speed.
+  const AppSettings({
+    this.topLanguage = 'es',
+    this.bottomLanguage = 'en',
+    this.useNemotron = false,
+    this.speechSpeed = 1.0,
+  });
+
+  /// Reads settings from decoded JSON. Missing or unknown keys, values of the
+  /// wrong type and language codes that are not in [Catalog.languages] fall
+  /// back to the defaults; the speed is clamped to [minSpeechSpeed] to
+  /// [maxSpeechSpeed].
+  factory AppSettings.fromJson(Map<String, Object?> json) {
+    const defaults = AppSettings();
+    String language(Object? value, String fallback) =>
+        value is String && Catalog.languages.any((l) => l.code == value)
+        ? value
+        : fallback;
+    final speed = json['speechSpeed'];
+    return AppSettings(
+      topLanguage: language(json['topLanguage'], defaults.topLanguage),
+      bottomLanguage: language(json['bottomLanguage'], defaults.bottomLanguage),
+      useNemotron: json['useNemotron'] is bool
+          ? json['useNemotron']! as bool
+          : defaults.useNemotron,
+      speechSpeed: speed is num && speed.isFinite
+          ? speed.toDouble().clamp(minSpeechSpeed, maxSpeechSpeed)
+          : defaults.speechSpeed,
+    );
+  }
+
+  /// Slowest allowed speech speed.
+  static const double minSpeechSpeed = 0.5;
+
+  /// Fastest allowed speech speed.
+  static const double maxSpeechSpeed = 2.0;
+
+  /// Language code of the top (rotated) half.
+  final String topLanguage;
+
+  /// Language code of the bottom half.
+  final String bottomLanguage;
+
+  /// Use the multilingual Nemotron recognizer (high-tier devices).
+  final bool useNemotron;
+
+  /// Speech speed factor, 1.0 being normal.
+  final double speechSpeed;
+
+  /// A copy with the given fields replaced.
+  AppSettings copyWith({
+    String? topLanguage,
+    String? bottomLanguage,
+    bool? useNemotron,
+    double? speechSpeed,
+  }) => AppSettings(
+    topLanguage: topLanguage ?? this.topLanguage,
+    bottomLanguage: bottomLanguage ?? this.bottomLanguage,
+    useNemotron: useNemotron ?? this.useNemotron,
+    speechSpeed: speechSpeed ?? this.speechSpeed,
+  );
+
+  /// JSON representation.
+  Map<String, Object?> toJson() => {
+    'topLanguage': topLanguage,
+    'bottomLanguage': bottomLanguage,
+    'useNemotron': useNemotron,
+    'speechSpeed': speechSpeed,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is AppSettings &&
+      other.topLanguage == topLanguage &&
+      other.bottomLanguage == bottomLanguage &&
+      other.useNemotron == useNemotron &&
+      other.speechSpeed == speechSpeed;
+
+  @override
+  int get hashCode =>
+      Object.hash(topLanguage, bottomLanguage, useNemotron, speechSpeed);
+
+  @override
+  String toString() => 'AppSettings(${toJson()})';
+}
+
+/// Holds the [AppSettings] and saves them to `<supportDir>/settings.json`.
+class SettingsStore extends ChangeNotifier {
+  /// Creates a store that keeps its file in [supportDir].
+  SettingsStore(String supportDir) : _file = File('$supportDir/settings.json');
+
+  final File _file;
+  AppSettings _value = const AppSettings();
+  Future<void> _writing = Future<void>.value();
+
+  /// The current settings.
+  AppSettings get value => _value;
+
+  /// Reads the file. A missing or corrupt file gives the defaults.
+  Future<void> load() async {
+    var loaded = const AppSettings();
+    try {
+      final decoded = jsonDecode(await _file.readAsString());
+      if (decoded is Map<String, Object?>) {
+        loaded = AppSettings.fromJson(decoded);
+      } else if (decoded is Map) {
+        loaded = AppSettings.fromJson(decoded.cast<String, Object?>());
+      }
+    } on Object {
+      // Missing, unreadable or corrupt: keep the defaults.
+    }
+    _value = loaded;
+    notifyListeners();
+  }
+
+  /// Makes [settings] current, tells the listeners and saves them.
+  Future<void> update(AppSettings settings) async {
+    if (settings == _value) return;
+    _value = settings;
+    notifyListeners();
+    final snapshot = jsonEncode(settings.toJson());
+    // Writes run one after the other so the last update wins.
+    final previous = _writing;
+    _writing = () async {
+      try {
+        await previous;
+      } on Object {
+        // That update reported its own failure.
+      }
+      await _write(snapshot);
+    }();
+    await _writing;
+  }
+
+  Future<void> _write(String contents) async {
+    await _file.parent.create(recursive: true);
+    final temp = File('${_file.path}.tmp');
+    await temp.writeAsString(contents, flush: true);
+    await temp.rename(_file.path);
+  }
+}

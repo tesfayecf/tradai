@@ -1,0 +1,353 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tradai/catalog/catalog.dart';
+import 'package:tradai/catalog/pack_installer.dart';
+import 'package:tradai/catalog/pack_store.dart';
+import 'package:tradai/core/download/downloader.dart';
+
+void main() {
+  group('Catalog', () {
+    test('pack ids are unique', () {
+      // Catalog.packs is keyed by id, so a duplicate id would make it
+      // smaller than the sum of the typed model tables plus the VAD.
+      final expected =
+          Catalog.recognizers.length +
+          Catalog.voices.length +
+          Catalog.translations.length +
+          1;
+      expect(Catalog.packs, hasLength(expected));
+      for (final entry in Catalog.packs.entries) {
+        expect(entry.value.id, entry.key);
+      }
+    });
+
+    test('every language has an asr pack, a voice pack and English MT', () {
+      for (final language in Catalog.languages) {
+        expect(
+          Catalog.packs,
+          contains(language.asrPackId),
+          reason: language.code,
+        );
+        expect(Catalog.packs, contains(language.voicePackId));
+        expect(Catalog.recognizers, contains(language.asrPackId));
+        expect(Catalog.voices, contains(language.voicePackId));
+        expect(Catalog.pack(language.asrPackId).kind, PackKind.asr);
+        expect(Catalog.pack(language.voicePackId).kind, PackKind.voice);
+        if (language.code == pivotLanguage) continue;
+        expect(
+          Catalog.hasDirectTranslation(language.code, pivotLanguage),
+          isTrue,
+          reason: '${language.code} -> en',
+        );
+        expect(
+          Catalog.hasDirectTranslation(pivotLanguage, language.code),
+          isTrue,
+          reason: 'en -> ${language.code}',
+        );
+        expect(
+          Catalog.pack(translationPackId(language.code, 'en')).kind,
+          PackKind.translation,
+        );
+      }
+    });
+
+    test('every pack referenced by a model exists', () {
+      for (final model in [
+        ...Catalog.recognizers.values.map((m) => m.packId),
+        ...Catalog.voices.values.map((m) => m.packId),
+        ...Catalog.translations.values.map((m) => m.packId),
+        Catalog.vad.packId,
+      ]) {
+        expect(Catalog.packs, contains(model));
+      }
+    });
+
+    test(
+      'translationRoute goes through English when there is no direct pair',
+      () {
+        expect(Catalog.translationRoute('es', 'es'), isEmpty);
+        expect(Catalog.translationRoute('es', 'en').map((m) => m.packId), [
+          'mt-es-en',
+        ]);
+        expect(Catalog.translationRoute('es', 'fr').map((m) => m.packId), [
+          'mt-es-en',
+          'mt-en-fr',
+        ]);
+      },
+    );
+
+    test('requiredPacks for es and fr lists every needed pack', () {
+      final ids = Catalog.requiredPacks(
+        'es',
+        'fr',
+        useNemotron: false,
+      ).map((p) => p.id).toList();
+      expect(ids, hasLength(9));
+      expect(
+        ids,
+        unorderedEquals([
+          vadPackId,
+          'asr-es',
+          'asr-fr',
+          'voice-es',
+          'voice-fr',
+          'mt-es-en',
+          'mt-en-fr',
+          'mt-fr-en',
+          'mt-en-es',
+        ]),
+      );
+    });
+
+    test('requiredPacks with Nemotron shares one recognizer', () {
+      final ids = Catalog.requiredPacks(
+        'es',
+        'fr',
+        useNemotron: true,
+      ).map((p) => p.id);
+      expect(ids.where((id) => id.startsWith('asr-')), [nemotronPackId]);
+    });
+
+    test('every ArchiveSource topDir matches the archive name in its URL', () {
+      var archives = 0;
+      for (final pack in Catalog.packs.values) {
+        for (final source in pack.sources) {
+          if (source is! ArchiveSource) continue;
+          archives++;
+          final name = Uri.parse(source.url).pathSegments.last;
+          expect(name, '${source.topDir}.tar.bz2', reason: pack.id);
+          expect(source.bytes, greaterThan(0));
+        }
+      }
+      expect(archives, greaterThan(10));
+    });
+
+    test('file sources stay inside their pack and sizes are positive', () {
+      for (final pack in Catalog.packs.values) {
+        for (final source in pack.sources) {
+          expect(source.bytes, greaterThan(0), reason: pack.id);
+          expect(Uri.parse(source.url).scheme, 'https', reason: pack.id);
+          if (source is FileSource) {
+            expect(source.path, isNot(startsWith('/')));
+            expect(source.path.split('/'), isNot(contains('..')));
+          }
+        }
+      }
+    });
+  });
+
+  group('PackInstaller', () {
+    late Directory work;
+    late HttpServer server;
+    late String archivePath;
+    late int archiveSize;
+    var archiveRequests = 0;
+
+    setUp(() async {
+      work = Directory.systemTemp.createTempSync('pack_installer_test');
+      archiveRequests = 0;
+      final src = Directory('${work.path}/src/top-dir')
+        ..createSync(recursive: true);
+      File('${src.path}/model.onnx').writeAsStringSync('model');
+      File('${src.path}/tokens.txt').writeAsStringSync('tokens');
+      Directory('${src.path}/skipme').createSync();
+      File('${src.path}/skipme/x').writeAsStringSync('x');
+      archivePath = '${work.path}/top-dir.tar.bz2';
+      final tar = Process.runSync('tar', [
+        'cjf',
+        archivePath,
+        '-C',
+        '${work.path}/src',
+        'top-dir',
+      ]);
+      expect(tar.exitCode, 0);
+      archiveSize = File(archivePath).lengthSync();
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        final response = request.response;
+        switch (request.uri.path) {
+          case '/archive':
+            archiveRequests++;
+            final bytes = File(archivePath).readAsBytesSync();
+            response
+              ..contentLength = bytes.length
+              ..add(bytes);
+          case '/hello':
+            response
+              ..contentLength = 5
+              ..write('hello');
+          default:
+            response.statusCode = HttpStatus.notFound;
+        }
+        await response.close();
+      });
+    });
+
+    tearDown(() async {
+      await server.close(force: true);
+      work.deleteSync(recursive: true);
+    });
+
+    String url(String path) => 'http://127.0.0.1:${server.port}$path';
+
+    ModelPack pack({int helloBytes = 5, String helloPath = 'sub/hello.txt'}) =>
+        ModelPack(
+          id: 'test-pack',
+          kind: PackKind.asr,
+          title: 'Test',
+          memoryBytes: 1,
+          licence: 'none',
+          sources: [
+            ArchiveSource(
+              url: url('/archive'),
+              bytes: archiveSize,
+              topDir: 'top-dir',
+              skipPrefixes: const ['skipme/'],
+            ),
+            FileSource(url: url('/hello'), bytes: helloBytes, path: helloPath),
+          ],
+        );
+
+    test('installs, reports progress, writes the marker last', () async {
+      final installer = PackInstaller('${work.path}/packs');
+      final events = <InstallProgress>[];
+      expect(installer.isInstalled('test-pack'), isFalse);
+      await installer.install(pack(), onProgress: events.add);
+
+      final dir = installer.dirOf('test-pack');
+      expect(installer.isInstalled('test-pack'), isTrue);
+      expect(File('$dir/model.onnx').readAsStringSync(), 'model');
+      expect(File('$dir/tokens.txt').readAsStringSync(), 'tokens');
+      expect(File('$dir/sub/hello.txt').readAsStringSync(), 'hello');
+      expect(Directory('$dir/skipme').existsSync(), isFalse);
+      expect(Directory('${work.path}/packs/.downloads').existsSync(), isFalse);
+      expect(installer.diskUsage('test-pack'), greaterThan(0));
+      expect(events.map((e) => e.stage).toSet(), {'download', 'extract'});
+      expect(events.every((e) => e.packId == 'test-pack'), isTrue);
+      expect(events.last.received, events.last.total);
+    });
+
+    test('is idempotent', () async {
+      final installer = PackInstaller('${work.path}/packs');
+      await installer.install(pack());
+      await installer.install(pack());
+      expect(archiveRequests, 1);
+    });
+
+    test('a failure leaves no marker and the next install resumes', () async {
+      final installer = PackInstaller('${work.path}/packs');
+      await expectLater(
+        installer.install(pack(helloBytes: 4)),
+        throwsA(isA<DownloadException>()),
+      );
+      expect(installer.isInstalled('test-pack'), isFalse);
+      expect(archiveRequests, 1);
+
+      await installer.install(pack());
+      expect(installer.isInstalled('test-pack'), isTrue);
+      // The archive was deleted after extraction, so the retry fetches it
+      // again; the finished file download is kept.
+      expect(archiveRequests, 2);
+    });
+
+    test('remove deletes the pack', () async {
+      final installer = PackInstaller('${work.path}/packs');
+      await installer.install(pack());
+      await installer.remove('test-pack');
+      expect(installer.isInstalled('test-pack'), isFalse);
+      expect(Directory(installer.dirOf('test-pack')).existsSync(), isFalse);
+      expect(installer.diskUsage('test-pack'), 0);
+    });
+
+    test('rejects a file path that leaves the pack folder', () async {
+      final installer = PackInstaller('${work.path}/packs');
+      await expectLater(
+        installer.install(pack(helloPath: '../escape.txt')),
+        throwsArgumentError,
+      );
+    });
+
+    test('a cancelled install throws DownloadCancelled', () async {
+      final installer = PackInstaller('${work.path}/packs');
+      final cancel = CancelSignal()..cancel();
+      await expectLater(
+        installer.install(pack(), cancel: cancel),
+        throwsA(isA<DownloadCancelled>()),
+      );
+      expect(installer.isInstalled('test-pack'), isFalse);
+    });
+  });
+
+  group('PackStore', () {
+    late Directory work;
+    late HttpServer server;
+
+    setUp(() async {
+      work = Directory.systemTemp.createTempSync('pack_store_test');
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        if (request.uri.path == '/ok') {
+          request.response
+            ..contentLength = 5
+            ..write('hello');
+        } else {
+          request.response.statusCode = HttpStatus.internalServerError;
+        }
+        await request.response.close();
+      });
+    });
+
+    tearDown(() async {
+      await server.close(force: true);
+      work.deleteSync(recursive: true);
+    });
+
+    ModelPack pack(String id, String path) => ModelPack(
+      id: id,
+      kind: PackKind.vad,
+      title: id,
+      memoryBytes: 1,
+      licence: 'none',
+      sources: [
+        FileSource(
+          url: 'http://127.0.0.1:${server.port}/$path',
+          bytes: 5,
+          path: 'f.txt',
+        ),
+      ],
+    );
+
+    test('installs, notifies and survives a reload', () async {
+      final store = PackStore('${work.path}/packs');
+      await store.load();
+      final good = pack('good', 'ok');
+      expect(store.missing([good]), [good]);
+      var notified = 0;
+      store.addListener(() => notified++);
+      await store.install(good);
+      expect(store.isInstalled('good'), isTrue);
+      expect(store.errorOf('good'), isNull);
+      expect(store.progressOf('good'), isNull);
+      expect(store.busy, isFalse);
+      expect(notified, greaterThanOrEqualTo(2));
+      expect(store.missing([good]), isEmpty);
+      expect(File('${store.dirOf('good')}/f.txt').existsSync(), isTrue);
+    });
+
+    test('installAll stops at the first error and skips installed', () async {
+      final store = PackStore('${work.path}/packs');
+      await store.load();
+      final first = pack('first', 'ok');
+      final bad = pack('bad', 'nope');
+      final last = pack('last', 'ok');
+      await store.install(first);
+      await store.installAll([first, bad, last]);
+      expect(store.errorOf('bad'), contains('500'));
+      expect(store.isInstalled('bad'), isFalse);
+      expect(store.isInstalled('last'), isFalse);
+      await store.remove('first');
+      expect(store.isInstalled('first'), isFalse);
+    });
+  });
+}
