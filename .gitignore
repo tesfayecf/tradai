@@ -20,3 +20,6 @@ ios/Flutter/Generated.xcconfig
 ios/Flutter/flutter_export_environment.sh
 # Downloaded models never go in git
 models/
+
+# Toolchain, caches and SDKs (tool/setup_sdk.sh; source tool/env.sh)
+.sdk/

@@ -11,7 +11,9 @@ set -euo pipefail
 packs="${1:?usage: tool/model_tests.sh <packs-dir> [flutter test arguments]}"
 shift
 root="$(cd "$(dirname "$0")/.." && pwd)"
-pub="${PUB_CACHE:-$HOME/.pub-cache}/hosted/pub.dev"
+# shellcheck source=tool/env.sh
+. "$root/tool/env.sh"
+pub="$PUB_CACHE/hosted/pub.dev"
 
 locked() { # prints the locked version of a package
   awk -v p="  $1:" '$0 == p {f=1} f && /version:/ {gsub(/"/, "", $2); print $2; exit}' \

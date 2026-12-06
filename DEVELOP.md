@@ -5,16 +5,21 @@ How to set up, test and change the app. What it is: [`README.md`](README.md); ho
 
 ## Toolchain
 
-- Flutter 3.50.2 (Dart 3.14.2). On the development machine it lives in `~/sdk/flutter`; put
-  `~/sdk/flutter/bin` on `PATH`.
-- Android SDK in `~/sdk/android` (`ANDROID_HOME`), platform 36, Java 21.
-- Node (any recent version) for `cmd/check-docs.mjs`.
+Everything the build needs lives in the project's git-ignored `.sdk/` folder, nothing in the home
+folder: Flutter 3.50.2 (Dart 3.14.2) in `.sdk/flutter`, the Android SDK (platform 36, build-tools
+36.0.0, NDK 28.2) in `.sdk/android`, Temurin JDK 21 in `.sdk/jdk`, and the pub cache, Gradle home,
+Android user folder and the Python environment of `tool/opus_mt` beside them.
+`tool/setup_sdk.sh` installs whatever is missing (pinned versions, checksums verified);
+`tool/env.sh` points every tool at it and must be sourced in each shell.
+
+- Host tools that are not in `.sdk/`: git, curl, unzip, Node (any recent version) for
+  `cmd/check-docs.mjs`, Docker for the emulator, and `uv` or Python 3.12 for `--with-python`.
 - iOS needs macOS and Xcode and is not set up yet
   ([decision 0004](_agents/decisions/0004-android-first-ios-later.md)).
 
 ```bash
-export PATH=$HOME/sdk/flutter/bin:$PATH ANDROID_HOME=$HOME/sdk/android
-flutter pub get
+tool/setup_sdk.sh            # once; add --with-python for the model export tool
+. tool/env.sh                # in every shell
 ```
 
 ## Running
@@ -66,13 +71,13 @@ Tests for a model whose pack is missing fail with the missing pack named.
 Xenova publishes no ONNX export for the Opus-MT models of Catalan and Slovak, so we export
 `Helsinki-NLP/opus-mt-en-ca`, `-ca-en`, `-en-sk` and `-sk-en` ourselves
 ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)). The export
-needs Python 3.12; use a throwaway environment with the pinned versions:
+needs Python 3.12 and the pinned versions in `tool/opus_mt/requirements.txt`, installed into
+`.sdk/venv`:
 
 ```bash
-uv venv --python 3.12 .venv-export
-uv pip install --python .venv-export/bin/python -r tool/opus_mt/requirements.txt   # torch (CPU), optimum-onnx, onnxruntime, sentencepiece
+tool/setup_sdk.sh --with-python
 for p in en-ca ca-en en-sk sk-en; do
-  .venv-export/bin/python -I tool/opus_mt/export.py $p out/mt-$p    # about 10 minutes each
+  "$TRADAI_VENV/bin/python" -I tool/opus_mt/export.py $p out/mt-$p    # about 10 minutes each
 done
 ```
 

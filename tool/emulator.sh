@@ -21,7 +21,9 @@ VOLUME=${NAME}-avd
 PORT=${TRADAI_EMULATOR_PORT:-15555}
 SERIAL=127.0.0.1:$PORT
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-ADB=${ADB:-$(command -v adb || echo "${ANDROID_HOME:-$HOME/sdk/android}/platform-tools/adb")}
+# shellcheck source=tool/env.sh
+. "$ROOT/tool/env.sh"
+ADB=${ADB:-$ANDROID_HOME/platform-tools/adb}
 APP=com.tradai.tradai
 
 die() { echo "emulator.sh: $*" >&2; exit 1; }

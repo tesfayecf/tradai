@@ -2,8 +2,7 @@
 # checks of the translation tests). See DEVELOP.md, "Exporting translation
 # models". Versions are the ones the published exports were made with.
 #
-#   uv venv --python 3.12 .venv-export
-#   uv pip install --python .venv-export/bin/python -r tool/opus_mt/requirements.txt
+#   tool/setup_sdk.sh --with-python     # creates .sdk/venv from this file
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch==2.15.0
 transformers==4.57.6
