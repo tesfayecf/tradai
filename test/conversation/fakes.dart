@@ -1,0 +1,177 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:tradai/catalog/catalog.dart';
+import 'package:tradai/catalog/pack_store.dart';
+import 'package:tradai/conversation/ports.dart';
+import 'package:tradai/core/storage/settings_store.dart';
+import 'package:tradai/pipeline/listen_worker.dart';
+import 'package:tradai/pipeline/speak_worker.dart';
+
+/// Lets queued microtasks and zero-delay events run.
+Future<void> settle() async {
+  for (var i = 0; i < 5; i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
+class FakeAudio implements AudioPort {
+  bool permission = true;
+  int startCalls = 0;
+  int stopCalls = 0;
+  int stopPlaybackCalls = 0;
+  final List<bool> keepScreenOn = [];
+  int frameListens = 0;
+  int frameCancels = 0;
+  final List<Completer<bool>> plays = [];
+  final List<int> playedLengths = [];
+
+  late final StreamController<Float32List> frames =
+      StreamController<Float32List>.broadcast(
+        onListen: () => frameListens++,
+        onCancel: () => frameCancels++,
+      );
+
+  @override
+  Future<bool> ensureMicPermission() async => permission;
+
+  @override
+  Stream<Float32List> get micFrames => frames.stream;
+
+  @override
+  Future<void> startCapture() async => startCalls++;
+
+  @override
+  Future<void> stopCapture() async => stopCalls++;
+
+  @override
+  Future<bool> play(Float32List samples, int sampleRate) {
+    playedLengths.add(samples.length);
+    final completer = Completer<bool>();
+    plays.add(completer);
+    return completer.future;
+  }
+
+  @override
+  Future<void> stopPlayback() async {
+    stopPlaybackCalls++;
+    for (final play in plays) {
+      if (!play.isCompleted) play.complete(false);
+    }
+  }
+
+  @override
+  Future<void> setKeepScreenOn(bool on) async => keepScreenOn.add(on);
+}
+
+class FakeListen implements ListenEngine {
+  final StreamController<ListenEvent> controller =
+      StreamController<ListenEvent>.broadcast();
+  final List<String> log = [];
+  final List<Float32List> fed = [];
+  Completer<void>? languageGate;
+  bool disposed = false;
+
+  @override
+  Stream<ListenEvent> get events => controller.stream;
+
+  @override
+  Future<void> setLanguage(String language) async {
+    log.add('setLanguage:$language');
+    await languageGate?.future;
+  }
+
+  @override
+  void feed(Float32List frame) => fed.add(frame);
+
+  @override
+  void flush() => log.add('flush');
+
+  @override
+  void reset() => log.add('reset');
+
+  @override
+  Future<void> dispose() async {
+    disposed = true;
+    log.add('dispose');
+  }
+
+  int count(String entry) => log.where((e) => e == entry).length;
+}
+
+class FakeSpeak implements SpeakEngine {
+  final StreamController<SpeakEvent> controller =
+      StreamController<SpeakEvent>.broadcast();
+  final List<SpeakRequest> requests = [];
+  final List<int> cancelled = [];
+  final List<String> preloads = [];
+  bool disposed = false;
+
+  @override
+  Stream<SpeakEvent> get events => controller.stream;
+
+  @override
+  void request(SpeakRequest r) => requests.add(r);
+
+  @override
+  void cancel(int id) => cancelled.add(id);
+
+  @override
+  Future<void> preload(String from, String to) async =>
+      preloads.add('$from>$to');
+
+  @override
+  Future<void> dispose() async => disposed = true;
+
+  void sentence(int id, int index, String source, String translation) =>
+      controller.add(
+        SpeakSentence(
+          requestId: id,
+          index: index,
+          source: source,
+          translation: translation,
+        ),
+      );
+
+  void audio(int id, int index, [int length = 4]) => controller.add(
+    SpeakAudio(
+      requestId: id,
+      index: index,
+      samples: Float32List(length),
+      sampleRate: 22050,
+    ),
+  );
+
+  void done(int id, {bool cancelled = false}) =>
+      controller.add(SpeakDone(requestId: id, cancelled: cancelled));
+
+  void error(int id, String message) =>
+      controller.add(SpeakError(requestId: id, message: message));
+}
+
+/// Marks the packs of [languages] as installed in [packsDir] and loads them.
+Future<PackStore> installedPackStore(
+  String packsDir, {
+  List<String> languages = const ['es', 'en'],
+  bool useNemotron = false,
+}) async {
+  final packs = Catalog.requiredPacks(
+    languages[0],
+    languages[1],
+    useNemotron: useNemotron,
+  );
+  for (final pack in packs) {
+    final dir = Directory('$packsDir/${pack.id}')..createSync(recursive: true);
+    File('${dir.path}/.installed').writeAsStringSync('');
+  }
+  final store = PackStore(packsDir);
+  await store.load();
+  return store;
+}
+
+Future<SettingsStore> settingsStoreIn(String dir) async {
+  final store = SettingsStore(dir);
+  await store.load();
+  return store;
+}

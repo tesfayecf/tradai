@@ -1,0 +1,165 @@
+/// The objects the app is built from, and how to reach them.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:piper_phonemize/piper_phonemize.dart' as piper;
+
+import '../catalog/catalog.dart';
+import '../catalog/pack_store.dart';
+import '../conversation/conversation_controller.dart';
+import '../conversation/worker_engines.dart';
+import '../core/platform/native_bridge.dart';
+import '../core/storage/settings_store.dart';
+import '../pipeline/listen_worker.dart';
+import '../pipeline/speak_worker.dart';
+
+/// How much memory the device can give to models.
+enum DeviceTier {
+  /// Below 5.5 GB of RAM.
+  standard(520 * _mb),
+
+  /// 5.5 GB of RAM or more.
+  high(1400 * _mb);
+
+  const DeviceTier(this.budgetBytes);
+
+  /// Total bytes of loaded models, split between [listenBudgetBytes] and
+  /// [speakBudgetBytes].
+  final int budgetBytes;
+
+  /// The listen isolate's share, 45 %: enough for the recognizers of both
+  /// sides of most pairs on the standard tier, so switching speakers does not
+  /// reload a model.
+  int get listenBudgetBytes => budgetBytes * 45 ~/ 100;
+
+  /// The speak isolate's share, 55 %: two translation directions and two
+  /// voices on the standard tier.
+  int get speakBudgetBytes => budgetBytes - listenBudgetBytes;
+
+  /// Smallest total RAM of the [high] tier.
+  static const int highTierRamBytes = 5632 * _mb;
+
+  /// The tier of a device with [totalRamBytes] of RAM.
+  static DeviceTier forRam(int totalRamBytes) =>
+      totalRamBytes >= highTierRamBytes ? high : standard;
+}
+
+const int _mb = 1024 * 1024;
+
+/// Everything the screens need: settings, packs, the conversation and facts
+/// about the device.
+class AppServices {
+  /// Creates services from ready parts (tests and [create]).
+  AppServices({
+    required this.tier,
+    required this.totalRamBytes,
+    required this.packsDir,
+    required this.settings,
+    required this.packs,
+    required this.controller,
+  });
+
+  /// Reads the device, loads settings and packs, prepares the phonemizer data
+  /// and builds the conversation controller.
+  static Future<AppServices> create({NativeBridge? bridge}) async {
+    final native = bridge ?? NativeBridge.instance;
+    final info = await native.deviceInfo();
+    final tier = DeviceTier.forRam(info.totalRamBytes);
+    final settings = SettingsStore(info.supportDir);
+    await settings.load();
+    final packs = PackStore(info.packsDir);
+    await packs.load();
+    final espeakDataDir = await piper.extractEspeakNgData();
+    registerModelLicences();
+    final controller = ConversationController(
+      settings: settings,
+      packs: packs,
+      audio: native,
+      listenFactory: (useNemotron) => WorkerListenEngine.spawn(
+        ListenConfig(
+          packsDir: info.packsDir,
+          budgetBytes: tier.listenBudgetBytes,
+          useNemotron: useNemotron,
+        ),
+      ),
+      speakFactory: () => WorkerSpeakEngine.spawn(
+        SpeakConfig(
+          packsDir: info.packsDir,
+          budgetBytes: tier.speakBudgetBytes,
+          espeakDataDir: espeakDataDir,
+        ),
+      ),
+    );
+    return AppServices(
+      tier: tier,
+      totalRamBytes: info.totalRamBytes,
+      packsDir: info.packsDir,
+      settings: settings,
+      packs: packs,
+      controller: controller,
+    );
+  }
+
+  /// The device tier.
+  final DeviceTier tier;
+
+  /// Total RAM of the device in bytes.
+  final int totalRamBytes;
+
+  /// Folder holding the language packs.
+  final String packsDir;
+
+  /// User settings.
+  final SettingsStore settings;
+
+  /// Installed packs and downloads.
+  final PackStore packs;
+
+  /// The conversation.
+  final ConversationController controller;
+
+  /// Frees the controller (and its isolates) and the stores.
+  void dispose() {
+    controller.dispose();
+    packs.dispose();
+    settings.dispose();
+  }
+}
+
+bool _licencesRegistered = false;
+
+/// Adds the licence of every model pack to the licences page, under the
+/// package name "Language models". Does nothing after the first call.
+void registerModelLicences() {
+  if (_licencesRegistered) return;
+  _licencesRegistered = true;
+  LicenseRegistry.addLicense(() async* {
+    for (final pack in Catalog.packs.values) {
+      yield LicenseEntryWithLineBreaks([
+        'Language models',
+      ], '${pack.title}\n\n${pack.licence}');
+    }
+  });
+}
+
+/// Gives widgets access to the [AppServices].
+class AppScope extends InheritedWidget {
+  /// Makes [services] available below [child].
+  const AppScope({super.key, required this.services, required super.child});
+
+  /// The services.
+  final AppServices services;
+
+  /// The services of the closest [AppScope].
+  static AppServices of(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
+    assert(scope != null, 'No AppScope above this widget');
+    return scope!.services;
+  }
+
+  @override
+  bool updateShouldNotify(AppScope oldWidget) => services != oldWidget.services;
+}

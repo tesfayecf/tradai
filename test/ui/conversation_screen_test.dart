@@ -1,0 +1,170 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tradai/app/services.dart';
+import 'package:tradai/catalog/pack_store.dart';
+import 'package:tradai/conversation/conversation_controller.dart';
+import 'package:tradai/core/storage/settings_store.dart';
+import 'package:tradai/ui/conversation_screen.dart';
+import 'package:tradai/ui/speaker_panel.dart';
+
+import '../conversation/fakes.dart';
+
+import 'package:tradai/pipeline/listen_worker.dart';
+
+void main() {
+  late Directory dir;
+  late AppServices services;
+  late FakeListen listen;
+
+  /// Builds the services with fakes; [installed] decides whether the packs
+  /// of Spanish and English are on disk.
+  Future<void> setUpServices(WidgetTester tester, {required bool installed}) {
+    return tester.runAsync(() async {
+      dir = Directory.systemTemp.createTempSync('tradai_screen_test');
+      final SettingsStore settings = await settingsStoreIn(dir.path);
+      final PackStore packs = installed
+          ? await installedPackStore('${dir.path}/packs')
+          : PackStore('${dir.path}/packs');
+      listen = FakeListen();
+      final controller = ConversationController(
+        settings: settings,
+        packs: packs,
+        audio: FakeAudio(),
+        listenFactory: (_) async => listen,
+        speakFactory: () async => FakeSpeak(),
+      );
+      services = AppServices(
+        tier: DeviceTier.standard,
+        totalRamBytes: 4 * 1024 * 1024 * 1024,
+        packsDir: '${dir.path}/packs',
+        settings: settings,
+        packs: packs,
+        controller: controller,
+      );
+    });
+  }
+
+  Future<void> pumpScreen(WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AppScope(services: services, child: const ConversationScreen()),
+      ),
+    );
+  }
+
+  tearDown(() {
+    services.controller.dispose();
+    services.packs.dispose();
+    services.settings.dispose();
+    dir.deleteSync(recursive: true);
+  });
+
+  testWidgets('shows two panels and the top one is rotated', (tester) async {
+    await setUpServices(tester, installed: true);
+    await pumpScreen(tester);
+
+    expect(find.byType(SpeakerPanel), findsNWidgets(2));
+    final rotated = find.ancestor(
+      of: find.byType(SpeakerPanel).first,
+      matching: find.byWidgetPredicate(
+        (w) => w is RotatedBox && w.quarterTurns == 2,
+      ),
+    );
+    expect(rotated, findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.byType(SpeakerPanel).last,
+        matching: find.byType(RotatedBox),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('each panel shows its language and its hint', (tester) async {
+    await setUpServices(tester, installed: true);
+    await pumpScreen(tester);
+
+    // Defaults: Spanish on top, English at the bottom.
+    expect(find.text('Español'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
+    expect(find.text('Toca para hablar'), findsOneWidget);
+    expect(find.text('Tap to speak'), findsOneWidget);
+    expect(find.textContaining('Language packs needed'), findsNothing);
+  });
+
+  testWidgets('tapping a mic listens and shows the hint in its language', (
+    tester,
+  ) async {
+    await setUpServices(tester, installed: true);
+    await pumpScreen(tester);
+
+    final topMic = find.descendant(
+      of: find.byType(SpeakerPanel).first,
+      matching: find.byIcon(Icons.mic),
+    );
+    await tester.tap(topMic);
+    await tester.pump();
+    await tester.pump();
+
+    expect(services.controller.phase, ConversationPhase.listening);
+    expect(find.text('Escuchando…'), findsOneWidget);
+    expect(find.text('Tap to speak'), findsOneWidget);
+  });
+
+  testWidgets('the middle bar has swap, packs and settings buttons', (
+    tester,
+  ) async {
+    await setUpServices(tester, installed: true);
+    await pumpScreen(tester);
+
+    expect(find.byTooltip('Swap languages'), findsOneWidget);
+    expect(find.byTooltip('Language packs'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(find.byType(Badge), findsOneWidget);
+    expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
+  });
+
+  testWidgets('shows the missing-packs card and disables the mic', (
+    tester,
+  ) async {
+    await setUpServices(tester, installed: false);
+    await pumpScreen(tester);
+
+    expect(find.textContaining('Language packs needed: '), findsNWidgets(2));
+    expect(find.text('Get language packs'), findsNWidgets(2));
+    expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isTrue);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SpeakerPanel).last,
+        matching: find.byIcon(Icons.mic),
+      ),
+    );
+    await tester.pump();
+    expect(services.controller.phase, ConversationPhase.idle);
+  });
+
+  testWidgets('shows turns and the live caption of the listening side', (
+    tester,
+  ) async {
+    await setUpServices(tester, installed: true);
+    await pumpScreen(tester);
+    await services.controller.toggle(Side.bottom);
+    await tester.pump();
+
+    listen.controller.add(const ListenFinal('hello there', 'en'));
+    await tester.pump();
+    await tester.pump();
+    // Own panel shows the source; the other panel shows it as the original.
+    expect(find.text('hello there'), findsNWidgets(2));
+
+    listen.controller.add(const ListenPartial('how are'));
+    await tester.pump();
+    await tester.pump();
+    final caption = tester.widget<Text>(find.text('how are'));
+    expect(caption.style?.fontStyle, FontStyle.italic);
+    expect(find.text('how are'), findsOneWidget);
+  });
+}
