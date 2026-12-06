@@ -71,6 +71,7 @@ class FakeListen implements ListenEngine {
   final List<String> log = [];
   final List<Float32List> fed = [];
   Completer<void>? languageGate;
+  Object? languageError;
   bool disposed = false;
 
   @override
@@ -80,6 +81,8 @@ class FakeListen implements ListenEngine {
   Future<void> setLanguage(String language) async {
     log.add('setLanguage:$language');
     await languageGate?.future;
+    final error = languageError;
+    if (error != null) throw error;
   }
 
   @override

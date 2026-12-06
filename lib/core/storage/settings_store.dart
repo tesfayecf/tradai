@@ -9,12 +9,15 @@ import '../../catalog/catalog.dart';
 @immutable
 class AppSettings {
   /// Creates settings; the defaults are Spanish on top, English at the
-  /// bottom, the standard recognizers and normal speech speed.
+  /// bottom, the standard recognizers, normal speech speed, hands-free
+  /// turn-taking and the normal pause.
   const AppSettings({
     this.topLanguage = 'es',
     this.bottomLanguage = 'en',
     this.useNemotron = false,
     this.speechSpeed = 1.0,
+    this.handsFree = true,
+    this.pause = PauseLength.normal,
   });
 
   /// Reads settings from decoded JSON. Missing or unknown keys, values of the
@@ -37,6 +40,13 @@ class AppSettings {
       speechSpeed: speed is num && speed.isFinite
           ? speed.toDouble().clamp(minSpeechSpeed, maxSpeechSpeed)
           : defaults.speechSpeed,
+      handsFree: json['handsFree'] is bool
+          ? json['handsFree']! as bool
+          : defaults.handsFree,
+      pause: PauseLength.values.firstWhere(
+        (p) => p.name == json['pause'],
+        orElse: () => defaults.pause,
+      ),
     );
   }
 
@@ -58,17 +68,28 @@ class AppSettings {
   /// Speech speed factor, 1.0 being normal.
   final double speechSpeed;
 
+  /// After a translation was spoken, listen to the other person without a
+  /// tap.
+  final bool handsFree;
+
+  /// How long a silence ends what someone says.
+  final PauseLength pause;
+
   /// A copy with the given fields replaced.
   AppSettings copyWith({
     String? topLanguage,
     String? bottomLanguage,
     bool? useNemotron,
     double? speechSpeed,
+    bool? handsFree,
+    PauseLength? pause,
   }) => AppSettings(
     topLanguage: topLanguage ?? this.topLanguage,
     bottomLanguage: bottomLanguage ?? this.bottomLanguage,
     useNemotron: useNemotron ?? this.useNemotron,
     speechSpeed: speechSpeed ?? this.speechSpeed,
+    handsFree: handsFree ?? this.handsFree,
+    pause: pause ?? this.pause,
   );
 
   /// JSON representation.
@@ -77,6 +98,8 @@ class AppSettings {
     'bottomLanguage': bottomLanguage,
     'useNemotron': useNemotron,
     'speechSpeed': speechSpeed,
+    'handsFree': handsFree,
+    'pause': pause.name,
   };
 
   @override
@@ -85,14 +108,42 @@ class AppSettings {
       other.topLanguage == topLanguage &&
       other.bottomLanguage == bottomLanguage &&
       other.useNemotron == useNemotron &&
-      other.speechSpeed == speechSpeed;
+      other.speechSpeed == speechSpeed &&
+      other.handsFree == handsFree &&
+      other.pause == pause;
 
   @override
-  int get hashCode =>
-      Object.hash(topLanguage, bottomLanguage, useNemotron, speechSpeed);
+  int get hashCode => Object.hash(
+    topLanguage,
+    bottomLanguage,
+    useNemotron,
+    speechSpeed,
+    handsFree,
+    pause,
+  );
 
   @override
   String toString() => 'AppSettings(${toJson()})';
+}
+
+/// How long a silence must last before what was said is translated.
+///
+/// Short pauses translate sooner; long ones let people stop to think in
+/// the middle of a sentence without it being cut in two.
+enum PauseLength {
+  /// 0.5 s.
+  short(0.5),
+
+  /// 0.8 s.
+  normal(0.8),
+
+  /// 1.3 s.
+  long(1.3);
+
+  const PauseLength(this.seconds);
+
+  /// The silence, in seconds, that ends an utterance.
+  final double seconds;
 }
 
 /// Holds the [AppSettings] and saves them to `<supportDir>/settings.json`.

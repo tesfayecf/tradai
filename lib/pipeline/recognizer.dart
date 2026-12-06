@@ -17,13 +17,15 @@ String _inPack(String packDir, String file) =>
 /// is created. Call [free] when it is no longer needed.
 class SileroSpeechDetector implements SpeechDetector {
   /// Loads the Silero model at [modelPath] for 16 kHz audio.
-  SileroSpeechDetector(String modelPath)
+  ///
+  /// [minSilenceSeconds] is the silence that ends speech.
+  SileroSpeechDetector(String modelPath, {double minSilenceSeconds = 0.8})
     : _vad = sherpa.VoiceActivityDetector(
         config: sherpa.VadModelConfig(
           sileroVad: sherpa.SileroVadModelConfig(
             model: modelPath,
             threshold: 0.5,
-            minSilenceDuration: 0.6,
+            minSilenceDuration: minSilenceSeconds,
             minSpeechDuration: 0.25,
             windowSize: 512,
             // Longer than the segmenter's own limit, so the detector never
@@ -38,8 +40,14 @@ class SileroSpeechDetector implements SpeechDetector {
       );
 
   /// Loads the detector described by [model] from the pack in [packDir].
-  factory SileroSpeechDetector.fromPack(VadModel model, String packDir) =>
-      SileroSpeechDetector(_inPack(packDir, model.model));
+  factory SileroSpeechDetector.fromPack(
+    VadModel model,
+    String packDir, {
+    double minSilenceSeconds = 0.8,
+  }) => SileroSpeechDetector(
+    _inPack(packDir, model.model),
+    minSilenceSeconds: minSilenceSeconds,
+  );
 
   final sherpa.VoiceActivityDetector _vad;
 

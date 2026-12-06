@@ -22,7 +22,8 @@ void main() {
   late ConversationController controller;
   late int listenCreated;
   late int speakCreated;
-  late List<bool> listenFactoryArgs;
+  late List<ListenOptions> listenFactoryArgs;
+  late DateTime now;
 
   setUp(() async {
     dir = Directory.systemTemp.createTempSync('tradai_controller_test');
@@ -35,13 +36,15 @@ void main() {
     listenCreated = 0;
     speakCreated = 0;
     listenFactoryArgs = [];
+    now = DateTime(2026);
     controller = ConversationController(
+      clock: () => now,
       settings: settings,
       packs: packs,
       audio: audio,
-      listenFactory: (useNemotron) async {
+      listenFactory: (options) async {
         listenCreated++;
-        listenFactoryArgs.add(useNemotron);
+        listenFactoryArgs.add(options);
         return listenCreated == 1 ? listen : secondListen;
       },
       speakFactory: () async {
@@ -136,17 +139,17 @@ void main() {
       expect(listenCreated, 1);
     });
 
-    test('permission denied sets lastError and does not capture', () async {
+    test('permission denied is a problem and does not capture', () async {
       audio.permission = false;
       await controller.toggle(Side.top);
 
-      expect(controller.lastError, isNotNull);
+      expect(controller.problem?.kind, ProblemKind.microphone);
       expect(controller.phase, ConversationPhase.idle);
       expect(audio.startCalls, 0);
       expect(listenCreated, 0);
     });
 
-    test('missing packs set lastError', () async {
+    test('missing packs are a problem', () async {
       final empty = PackStore('${dir.path}/none');
       final c = ConversationController(
         settings: settings,
@@ -157,7 +160,7 @@ void main() {
       );
       expect(c.ready, isFalse);
       await c.toggle(Side.top);
-      expect(c.lastError, isNotNull);
+      expect(c.problem?.kind, ProblemKind.packs);
       expect(audio.startCalls, 0);
       c.dispose();
       empty.dispose();
@@ -174,15 +177,44 @@ void main() {
       await failing.toggle(Side.top);
 
       expect(failing.phase, ConversationPhase.error);
-      expect(failing.lastError, contains('no model'));
+      expect(failing.problem?.kind, ProblemKind.other);
+      expect(failing.problem?.message, contains('no model'));
       expect(audio.stopCalls, 1);
       expect(audio.keepScreenOn.last, isFalse);
       failing.dispose();
     });
 
-    test('clearError forgets the message', () async {
+    test('a recognizer that cannot load points at the packs', () async {
+      final failing = ConversationController(
+        settings: settings,
+        packs: packs,
+        audio: audio,
+        listenFactory: (_) async => listen,
+        speakFactory: () async => speak,
+      );
+      listen.languageError = StateError(
+        'Cannot load the recognizer for es: Load model failed',
+      );
+      await failing.toggle(Side.top);
+
+      expect(failing.phase, ConversationPhase.error);
+      expect(failing.problem?.kind, ProblemKind.packs);
+      failing.dispose();
+    });
+
+    test('a successful start clears the problem', () async {
       audio.permission = false;
       await controller.toggle(Side.top);
+      expect(controller.problem, isNotNull);
+      audio.permission = true;
+      await startTop();
+      expect(controller.problem, isNull);
+    });
+
+    test('clearError forgets the message', () async {
+      await startTop();
+      listen.controller.add(const ListenError('model broke'));
+      await settle();
       controller.clearError();
       expect(controller.lastError, isNull);
     });
@@ -297,6 +329,8 @@ void main() {
 
   group('speaking', () {
     Future<void> say() async {
+      // Playback mechanics only: no hand-over to the other side.
+      await settings.update(settings.value.copyWith(handsFree: false));
       await startTop();
       listen.controller.add(const ListenFinal('hola. adios.', 'es'));
       await settle();
@@ -491,7 +525,7 @@ void main() {
 
         expect(listen.disposed, isTrue);
         expect(listenCreated, 2);
-        expect(listenFactoryArgs, [false, true]);
+        expect(listenFactoryArgs.map((o) => o.useNemotron), [false, true]);
         expect(secondListen.log, ['setLanguage:es']);
         expect(controller.phase, ConversationPhase.listening);
 
@@ -501,6 +535,16 @@ void main() {
         expect(listen.fed, isEmpty);
       },
     );
+
+    test('a changed pause recreates the listen engine with it', () async {
+      await startTop();
+      await settings.update(settings.value.copyWith(pause: PauseLength.long));
+      await settle();
+
+      expect(listen.disposed, isTrue);
+      expect(listenFactoryArgs.map((o) => o.pauseSeconds), [0.8, 1.3]);
+      expect(controller.phase, ConversationPhase.listening);
+    });
 
     test('requiredPacks follows the languages and the recognizer', () async {
       expect(controller.requiredPacks().map((p) => p.id), contains('asr-es'));
@@ -517,6 +561,235 @@ void main() {
       expect(listen.disposed, isTrue);
       expect(speak.disposed, isTrue);
       expect(audio.stopCalls, greaterThanOrEqualTo(1));
+    });
+  });
+
+  group('turn-taking', () {
+    /// Top says something, its translation is made and played to the end.
+    Future<void> topSpeaksAndIsTranslated() async {
+      await startTop();
+      listen.controller.add(const ListenFinal('hola', 'es'));
+      await settle();
+      final id = controller.turns.last.id;
+      speak
+        ..sentence(id, 0, 'hola', 'Hello')
+        ..audio(id, 0)
+        ..done(id);
+      await settle();
+      audio.plays.last.complete(true);
+      await settle();
+    }
+
+    test('hands-free: the other side listens after the translation', () async {
+      await topSpeaksAndIsTranslated();
+
+      expect(controller.speaking, isFalse);
+      expect(controller.activeSide, Side.bottom);
+      expect(controller.phase, ConversationPhase.listening);
+      expect(controller.handedOver, Side.bottom);
+      expect(listen.log.last, 'setLanguage:en');
+      // Still one microphone session.
+      expect(audio.startCalls, 1);
+    });
+
+    test('hands-free off: the same side keeps listening', () async {
+      await settings.update(settings.value.copyWith(handsFree: false));
+      await topSpeaksAndIsTranslated();
+
+      expect(controller.activeSide, Side.top);
+      expect(controller.handedOver, isNull);
+    });
+
+    test('no hand-over after the listening side was stopped', () async {
+      await startTop();
+      listen.controller.add(const ListenFinal('hola', 'es'));
+      await settle();
+      await controller.stop();
+      speak
+        ..audio(0, 0)
+        ..done(0);
+      await settle();
+      audio.plays.last.complete(true);
+      await settle();
+
+      expect(controller.phase, ConversationPhase.idle);
+      expect(controller.activeSide, isNull);
+    });
+
+    test('speech on the new side clears the hand-over hint', () async {
+      await topSpeaksAndIsTranslated();
+      listen.controller.add(const ListenSpeechStarted());
+      await settle();
+
+      expect(controller.handedOver, isNull);
+      expect(controller.hearing, isTrue);
+    });
+
+    test('a tap while speaking interrupts and listens to that side', () async {
+      await startTop();
+      listen.controller.add(const ListenFinal('hola', 'es'));
+      await settle();
+      speak.audio(0, 0);
+      await settle();
+      expect(controller.speaking, isTrue);
+
+      await controller.tap(Side.bottom);
+      await settle();
+
+      expect(audio.stopPlaybackCalls, 1);
+      expect(speak.cancelled, [0]);
+      expect(controller.speaking, isFalse);
+      expect(controller.activeSide, Side.bottom);
+      expect(controller.phase, ConversationPhase.listening);
+    });
+
+    test('a tap on the listening side while speaking only stops', () async {
+      await startTop();
+      listen.controller.add(const ListenFinal('hola', 'es'));
+      await settle();
+      speak.audio(0, 0);
+      await settle();
+
+      await controller.tap(Side.top);
+      await settle();
+
+      expect(controller.speaking, isFalse);
+      expect(controller.activeSide, Side.top);
+      expect(controller.phase, ConversationPhase.listening);
+    });
+
+    test('a tap while talking ends the utterance now', () async {
+      await startTop();
+      listen.controller.add(const ListenSpeechStarted());
+      await settle();
+      expect(controller.hearing, isTrue);
+
+      await controller.tap(Side.top);
+
+      expect(listen.log.last, 'flush');
+      expect(controller.phase, ConversationPhase.listening);
+      expect(controller.activeSide, Side.top);
+    });
+
+    test('a tap between utterances stops listening', () async {
+      await startTop();
+      await controller.tap(Side.top);
+      expect(controller.phase, ConversationPhase.idle);
+    });
+  });
+
+  group('what was heard', () {
+    test('long speech that gave no text is reported as not heard', () async {
+      await startTop();
+      listen.controller.add(const ListenSpeechStarted());
+      await settle();
+      now = now.add(const Duration(seconds: 2));
+      listen.controller.add(const ListenFinal('', 'es'));
+      await settle();
+
+      expect(controller.notHeard, Side.top);
+      expect(controller.turns, isEmpty);
+      expect(controller.hearing, isFalse);
+    });
+
+    test('a short noise is ignored silently', () async {
+      await startTop();
+      listen.controller.add(const ListenSpeechStarted());
+      await settle();
+      now = now.add(const Duration(milliseconds: 300));
+      listen.controller.add(const ListenFinal('m', 'es'));
+      await settle();
+
+      expect(controller.notHeard, isNull);
+      expect(controller.turns, isEmpty);
+    });
+
+    test('a real turn clears the not-heard hint', () async {
+      await startTop();
+      listen.controller.add(const ListenSpeechStarted());
+      await settle();
+      now = now.add(const Duration(seconds: 2));
+      listen.controller.add(const ListenFinal('', 'es'));
+      await settle();
+      listen.controller.add(const ListenFinal('hola', 'es'));
+      await settle();
+
+      expect(controller.notHeard, isNull);
+      expect(controller.turns, hasLength(1));
+    });
+
+    test('isMeaningful', () {
+      expect(ConversationController.isMeaningful(''), isFalse);
+      expect(ConversationController.isMeaningful('a'), isFalse);
+      expect(ConversationController.isMeaningful('. ,'), isFalse);
+      expect(ConversationController.isMeaningful('sí'), isTrue);
+      expect(ConversationController.isMeaningful('no'), isTrue);
+      expect(ConversationController.isMeaningful('是'), isTrue);
+    });
+
+    test('the input level follows the microphone while listening', () async {
+      await startTop();
+      final loud = Float32List(1600)..fillRange(0, 1600, 0.3);
+      audio.frames.add(loud);
+      await settle();
+      expect(controller.inputLevel.value, greaterThan(0.8));
+
+      audio.frames.add(Float32List(1600));
+      await settle();
+      // Falls slowly, not at once.
+      expect(controller.inputLevel.value, greaterThan(0.5));
+
+      await controller.stop();
+      expect(controller.inputLevel.value, 0);
+    });
+  });
+
+  group('replay', () {
+    test('plays a spoken translation again', () async {
+      await settings.update(settings.value.copyWith(handsFree: false));
+      await startTop();
+      listen.controller.add(const ListenFinal('hola', 'es'));
+      await settle();
+      final turn = controller.turns.single;
+      expect(controller.canReplay(turn), isFalse);
+      speak
+        ..audio(0, 0, 5)
+        ..done(0);
+      await settle();
+      audio.plays.last.complete(true);
+      await settle();
+      expect(controller.canReplay(turn), isTrue);
+
+      controller.replay(turn);
+      await settle();
+      expect(audio.playedLengths, [5, 5]);
+      expect(controller.speaking, isTrue);
+      audio.plays.last.complete(true);
+      await settle();
+
+      expect(controller.speaking, isFalse);
+      expect(turn.status, TurnStatus.done);
+      expect(controller.activeSide, Side.top);
+    });
+
+    test('a replay does not hand the turn over', () async {
+      await startTop();
+      listen.controller.add(const ListenFinal('hola', 'es'));
+      await settle();
+      speak
+        ..audio(0, 0)
+        ..done(0);
+      await settle();
+      audio.plays.last.complete(true);
+      await settle();
+      expect(controller.activeSide, Side.bottom);
+
+      controller.replay(controller.turns.single);
+      await settle();
+      audio.plays.last.complete(true);
+      await settle();
+
+      expect(controller.activeSide, Side.bottom);
     });
   });
 }

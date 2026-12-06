@@ -17,6 +17,7 @@ class ListenConfig {
     required this.packsDir,
     required this.budgetBytes,
     this.useNemotron = false,
+    this.minSilenceSeconds = 0.8,
     this.sherpaLibPath,
   });
 
@@ -29,6 +30,9 @@ class ListenConfig {
   /// Use the multilingual Nemotron recognizer instead of one model per
   /// language.
   final bool useNemotron;
+
+  /// The silence, in seconds, that ends an utterance.
+  final double minSilenceSeconds;
 
   /// Folder holding the sherpa-onnx C library, passed to
   /// `sherpa_onnx.initBindings`; null on Android and iOS, where the library
@@ -354,6 +358,7 @@ class _ListenIsolate {
     final vad = _vad ??= SileroSpeechDetector.fromPack(
       Catalog.vad,
       _packDir(Catalog.vad.packId),
+      minSilenceSeconds: _config.minSilenceSeconds,
     );
     // A model larger than the budget (Omnilingual, 366 MB) evicts every
     // other recognizer and is then loaded on its own: see ModelCache.

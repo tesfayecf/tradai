@@ -78,11 +78,12 @@ class AppServices {
       settings: settings,
       packs: packs,
       audio: native,
-      listenFactory: (useNemotron) => WorkerListenEngine.spawn(
+      listenFactory: (options) => WorkerListenEngine.spawn(
         ListenConfig(
           packsDir: info.packsDir,
           budgetBytes: tier.listenBudgetBytes,
-          useNemotron: useNemotron,
+          useNemotron: options.useNemotron,
+          minSilenceSeconds: options.pauseSeconds,
         ),
       ),
       speakFactory: () => WorkerSpeakEngine.spawn(

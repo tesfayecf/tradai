@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:collection';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -16,35 +17,87 @@ import 'turn.dart';
 
 export 'turn.dart';
 
-/// Creates the listen engine; [useNemotron] selects the recognizer family.
-typedef ListenEngineFactory = Future<ListenEngine> Function(bool useNemotron);
+/// What the listen engine is created with.
+@immutable
+class ListenOptions {
+  /// Creates the options.
+  const ListenOptions({required this.useNemotron, required this.pauseSeconds});
+
+  /// Use the multilingual Nemotron recognizer.
+  final bool useNemotron;
+
+  /// The silence, in seconds, that ends an utterance.
+  final double pauseSeconds;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ListenOptions &&
+      other.useNemotron == useNemotron &&
+      other.pauseSeconds == pauseSeconds;
+
+  @override
+  int get hashCode => Object.hash(useNemotron, pauseSeconds);
+}
+
+/// Creates the listen engine.
+typedef ListenEngineFactory = Future<ListenEngine> Function(
+  ListenOptions options,
+);
+
+/// What kind of [ConversationProblem] it is, so the screen can say it in
+/// each person's language and offer the fix.
+enum ProblemKind {
+  /// A language pack is missing or cannot be loaded: reinstall it.
+  packs,
+
+  /// The microphone permission was refused.
+  microphone,
+
+  /// Anything else: [ConversationProblem.message] says what.
+  other,
+}
+
+/// A problem that keeps a side from listening, shown until the next start.
+@immutable
+class ConversationProblem {
+  /// Creates the problem.
+  const ConversationProblem(this.kind, this.message);
+
+  /// What kind of problem it is.
+  final ProblemKind kind;
+
+  /// What went wrong, in English, for the log and for [ProblemKind.other].
+  final String message;
+}
 
 /// Creates the speak engine.
 typedef SpeakEngineFactory = Future<SpeakEngine> Function();
 
 /// Drives a two-person conversation.
 ///
-/// One side at a time listens: [toggle] starts capture and recognition for
-/// that side. Each final text becomes a [Turn], is translated and spoken
-/// sentence by sentence while the listener keeps listening. Audio plays
-/// through one first-in first-out queue and the recognizer is reset when it
-/// drains, so the app never hears itself.
+/// One side at a time listens: [tap] and [toggle] start capture and
+/// recognition for that side. Each final text becomes a [Turn], is
+/// translated and spoken sentence by sentence. The microphone is ignored
+/// while the app speaks, so it never hears itself. With hands-free
+/// turn-taking, once the translation of a side's words has been spoken the
+/// other side listens, so a conversation needs no taps after the first.
 ///
 /// Nothing is thrown at the caller; failures end up in [lastError].
 class ConversationController extends ChangeNotifier {
   /// Creates a controller. The engines are created lazily by the factories
-  /// on the first [toggle].
+  /// on the first [toggle]. `clock` gives the time (tests replace it).
   ConversationController({
     required SettingsStore settings,
     required this._packs,
     required this._audio,
     required this._listenFactory,
     required this._speakFactory,
+    this._clock = DateTime.now,
   }) : _settings = settings {
     final value = settings.value;
     _appliedTop = value.topLanguage;
     _appliedBottom = value.bottomLanguage;
-    _appliedNemotron = value.useNemotron;
+    _appliedListen = _listenOptions(value);
     _settings.addListener(_onSettings);
     _packs.addListener(notifyListeners);
   }
@@ -52,15 +105,26 @@ class ConversationController extends ChangeNotifier {
   /// Number of turns that are kept.
   static const int maxTurns = 50;
 
+  /// Number of recent turns whose audio is kept for [replay].
+  static const int replayTurns = 10;
+
+  /// Speech that lasted at least this long and gave no text is reported
+  /// with [notHeard]; shorter detections are taken for noise.
+  static const Duration noticeableSpeech = Duration(milliseconds: 900);
+
+  /// How long [notHeard] and [handedOver] are shown.
+  static const Duration hintDuration = Duration(seconds: 4);
+
   final SettingsStore _settings;
   final PackStore _packs;
   final AudioPort _audio;
   final ListenEngineFactory _listenFactory;
   final SpeakEngineFactory _speakFactory;
+  final DateTime Function() _clock;
 
   late String _appliedTop;
   late String _appliedBottom;
-  late bool _appliedNemotron;
+  late ListenOptions _appliedListen;
 
   ListenEngine? _listen;
   SpeakEngine? _speak;
@@ -76,6 +140,7 @@ class ConversationController extends ChangeNotifier {
   final Set<int> _finished = {};
   final Set<int> _cancelled = {};
   final Queue<_Clip> _clips = Queue();
+  final Map<int, List<_Clip>> _played = {};
 
   ConversationPhase _phase = ConversationPhase.idle;
   Side? _activeSide;
@@ -83,6 +148,15 @@ class ConversationController extends ChangeNotifier {
   String _partial = '';
   bool _speaking = false;
   bool _pumping = false;
+  bool _hearing = false;
+  DateTime? _hearingSince;
+  Side? _notHeard;
+  Side? _handedOver;
+  Timer? _notHeardTimer;
+  Timer? _handedOverTimer;
+  Side? _playingSpeaker;
+  ConversationProblem? _problem;
+  final ValueNotifier<double> _level = ValueNotifier(0);
   String? _lastError;
   int _nextTurnId = 0;
   int _session = 0;
@@ -101,6 +175,27 @@ class ConversationController extends ChangeNotifier {
 
   /// Whether translated audio is playing (or about to continue).
   bool get speaking => _speaking;
+
+  /// Whether the active side is talking right now (voice detected, the
+  /// utterance not ended yet).
+  bool get hearing => _hearing;
+
+  /// The microphone level of the active side, 0 (silence) to 1 (loud),
+  /// updated with every audio frame while listening.
+  ValueListenable<double> get inputLevel => _level;
+
+  /// The side that spoke but was not understood, for a few seconds.
+  Side? get notHeard => _notHeard;
+
+  /// The side that started listening on its own after the other side's
+  /// translation was spoken (hands-free), for a few seconds.
+  Side? get handedOver => _handedOver;
+
+  /// Why listening could not start, until it starts again.
+  ConversationProblem? get problem => _problem;
+
+  /// Whether [turn]'s spoken translation can be played again.
+  bool canReplay(Turn turn) => _played[turn.id]?.isNotEmpty ?? false;
 
   /// The latest turns, latest last; at most [maxTurns].
   List<Turn> get turns => UnmodifiableListView(_turns);
@@ -136,6 +231,46 @@ class ConversationController extends ChangeNotifier {
     _notify();
   }
 
+  /// What a tap on [side]'s microphone button does, depending on the moment:
+  ///
+  /// - while the app speaks: stops speaking and listens to [side] (a tap is
+  ///   how people interrupt);
+  /// - while [side] is talking: ends what it says now instead of waiting for
+  ///   the pause;
+  /// - otherwise [toggle]: starts listening, or stops when [side] listens.
+  Future<void> tap(Side side) async {
+    if (_speaking) {
+      await stopSpeaking();
+      if (_activeSide == side && _phase == ConversationPhase.listening) return;
+      return toggle(side);
+    }
+    if (_activeSide == side &&
+        _phase == ConversationPhase.listening &&
+        _hearing) {
+      finishUtterance();
+      return;
+    }
+    return toggle(side);
+  }
+
+  /// Ends the utterance in progress now; listening continues.
+  void finishUtterance() {
+    if (!_hearing) return;
+    _listen?.flush();
+  }
+
+  /// Plays [turn]'s translation again, after whatever is playing.
+  void replay(Turn turn) {
+    final clips = _played[turn.id];
+    if (clips == null || clips.isEmpty) return;
+    for (final clip in clips) {
+      _clips.add(
+        _Clip(clip.turnId, clip.samples, clip.sampleRate, replay: true),
+      );
+    }
+    unawaited(_pump());
+  }
+
   /// Starts listening on [side], or stops when it already listens.
   Future<void> toggle(Side side) async {
     if (_activeSide == side &&
@@ -146,12 +281,20 @@ class ConversationController extends ChangeNotifier {
     final session = ++_session;
     try {
       if (!ready) {
-        _setError('The language packs are not installed.');
+        _problem = const ConversationProblem(
+          ProblemKind.packs,
+          'The language packs are not installed.',
+        );
+        _notify();
         return;
       }
       if (!await _audio.ensureMicPermission()) {
         if (session != _session) return;
-        _setError('Microphone permission was denied.');
+        _problem = const ConversationProblem(
+          ProblemKind.microphone,
+          'Microphone permission was denied.',
+        );
+        _notify();
         return;
       }
       if (session != _session) return;
@@ -160,6 +303,9 @@ class ConversationController extends ChangeNotifier {
       _activeSide = side;
       _lastSide = side;
       _partial = '';
+      _problem = null;
+      _setHearing(false);
+      if (_handedOver != side) _clearHandedOver();
       _notify();
       await _startCapture();
       if (session != _session) {
@@ -196,6 +342,9 @@ class ConversationController extends ChangeNotifier {
       _partial = '';
       _phase = ConversationPhase.idle;
       _activeSide = null;
+      _setHearing(false);
+      _clearHandedOver();
+      _level.value = 0;
       _notify();
       await _stopCapture();
       await _audio.setKeepScreenOn(false);
@@ -223,6 +372,7 @@ class ConversationController extends ChangeNotifier {
       _clips.clear();
       _clipsLeft.clear();
       _speaking = false;
+      _playingSpeaker = null;
       _notify();
       await _audio.stopPlayback();
       _listen?.reset();
@@ -238,10 +388,11 @@ class ConversationController extends ChangeNotifier {
     final languagesChanged =
         value.topLanguage != _appliedTop ||
         value.bottomLanguage != _appliedBottom;
-    final engineChanged = value.useNemotron != _appliedNemotron;
+    final options = _listenOptions(value);
+    final engineChanged = options != _appliedListen;
     _appliedTop = value.topLanguage;
     _appliedBottom = value.bottomLanguage;
-    _appliedNemotron = value.useNemotron;
+    _appliedListen = options;
     if (!languagesChanged && !engineChanged) {
       _notify();
       return;
@@ -249,6 +400,7 @@ class ConversationController extends ChangeNotifier {
     final session = _session;
     try {
       _partial = '';
+      _setHearing(false);
       if (engineChanged) {
         await _disposeListen();
       } else {
@@ -283,6 +435,10 @@ class ConversationController extends ChangeNotifier {
     unawaited(_frameSub?.cancel().catchError((Object _) {}));
     _frameSub = null;
     _clips.clear();
+    _played.clear();
+    _notHeardTimer?.cancel();
+    _handedOverTimer?.cancel();
+    _level.dispose();
     unawaited(_audio.stopPlayback().catchError((Object _) {}));
     unawaited(_audio.stopCapture().catchError((Object _) {}));
     unawaited(_audio.setKeepScreenOn(false).catchError((Object _) {}));
@@ -293,11 +449,17 @@ class ConversationController extends ChangeNotifier {
 
   void _onSettings() => unawaited(applySettings());
 
+  static ListenOptions _listenOptions(AppSettings value) => ListenOptions(
+    useNemotron: value.useNemotron,
+    pauseSeconds: value.pause.seconds,
+  );
+
   Future<void> _prepare(ListenEngine listen, Side side, int session) async {
     await listen.setLanguage(language(side));
     if (session != _session) return;
     _phase = ConversationPhase.listening;
     _activeSide = side;
+    _problem = null;
     _notify();
     unawaited(_preloadSpeech(side));
   }
@@ -315,7 +477,9 @@ class ConversationController extends ChangeNotifier {
     _phase = ConversationPhase.error;
     _activeSide = null;
     _partial = '';
-    _lastError = message;
+    _setHearing(false);
+    _level.value = 0;
+    _problem = _describeProblem(message);
     _notify();
     try {
       await _stopCapture();
@@ -352,13 +516,30 @@ class ConversationController extends ChangeNotifier {
   void _onFrame(Float32List frame) {
     if (_phase == ConversationPhase.listening && !_speaking) {
       _listen?.feed(frame);
+      _level.value = _nextLevel(_level.value, frame);
+    } else if (_level.value != 0) {
+      _level.value = 0;
     }
+  }
+
+  /// A level meter that rises at once and falls slowly: the frame's RMS on a
+  /// -55 dBFS (0) to -15 dBFS (1) scale, against the previous value decayed.
+  static double _nextLevel(double previous, Float32List frame) {
+    if (frame.isEmpty) return previous * 0.7;
+    var sum = 0.0;
+    for (final v in frame) {
+      sum += v * v;
+    }
+    final rms = math.sqrt(sum / frame.length);
+    final db = 20 * math.log(rms + 1e-9) / math.ln10;
+    final level = ((db + 55) / 40).clamp(0.0, 1.0);
+    return math.max(level, previous * 0.7);
   }
 
   Future<ListenEngine> _ensureListen() => _listenInit ??= () async {
     final generation = _listenGeneration;
     try {
-      final engine = await _listenFactory(_settings.value.useNemotron);
+      final engine = await _listenFactory(_listenOptions(_settings.value));
       // Disposed while starting: the disposer frees the engine.
       if (_disposed || generation != _listenGeneration) return engine;
       _listen = engine;
@@ -420,15 +601,28 @@ class ConversationController extends ChangeNotifier {
   void _onListenEvent(ListenEvent event) {
     switch (event) {
       case ListenSpeechStarted():
-        break;
+        if (_phase != ConversationPhase.listening) return;
+        _setHearing(true);
+        _clearHandedOver();
+        _notify();
       case ListenPartial(:final text):
         if (_phase != ConversationPhase.listening) return;
         _partial = text;
         _notify();
       case ListenFinal(:final text, :final language):
+        final since = _hearingSince;
         _partial = '';
+        _setHearing(false);
         final trimmed = text.trim();
-        if (trimmed.isEmpty) {
+        if (!isMeaningful(trimmed)) {
+          // Noise (a cough, a door) gives nothing or a stray letter: ignore
+          // it, but tell people when they clearly spoke and nothing came.
+          final side = _activeSide ?? _lastSide;
+          if (side != null &&
+              since != null &&
+              _clock().difference(since) >= noticeableSpeech) {
+            _showNotHeard(side);
+          }
           _notify();
           return;
         }
@@ -438,12 +632,26 @@ class ConversationController extends ChangeNotifier {
     }
   }
 
+  /// Whether recognized [text] is worth translating: at least two letters,
+  /// or one Han, Hiragana or Katakana character.
+  static bool isMeaningful(String text) {
+    if (_ideograph.hasMatch(text)) return true;
+    return _letter.allMatches(text).length >= 2;
+  }
+
+  static final RegExp _letter = RegExp(r'\p{L}', unicode: true);
+  static final RegExp _ideograph = RegExp(
+    r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]',
+    unicode: true,
+  );
+
   void _startTurn(String text, String recognizedLanguage) {
     final side = _speakerOf(recognizedLanguage);
     if (side == null) {
       _notify();
       return;
     }
+    _clearNotHeard();
     final turn = Turn(
       id: _nextTurnId++,
       speaker: side,
@@ -458,6 +666,7 @@ class ConversationController extends ChangeNotifier {
       _turnsById.remove(old.id);
       _clipsLeft.remove(old.id);
       _finished.remove(old.id);
+      _played.remove(old.id);
     }
     _notify();
     unawaited(_requestSpeech(turn));
@@ -522,7 +731,9 @@ class ConversationController extends ChangeNotifier {
         if (turn == null) return;
         turn.status = TurnStatus.speaking;
         _clipsLeft[id] = (_clipsLeft[id] ?? 0) + 1;
-        _clips.add(_Clip(id, samples, sampleRate));
+        final clip = _Clip(id, samples, sampleRate);
+        _clips.add(clip);
+        _keepForReplay(clip);
         _notify();
         unawaited(_pump());
       case SpeakDone():
@@ -580,17 +791,25 @@ class ConversationController extends ChangeNotifier {
     try {
       while (_clips.isNotEmpty) {
         final clip = _clips.removeFirst();
+        if (!clip.replay) _playingSpeaker = _turnsById[clip.turnId]?.speaker;
         try {
           await _audio.play(clip.samples, clip.sampleRate);
         } on Object catch (e) {
           _setError('$e');
         }
-        _clipPlayed(clip.turnId);
+        if (!clip.replay) _clipPlayed(clip.turnId);
       }
     } finally {
       _pumping = false;
     }
     _settle();
+  }
+
+  void _keepForReplay(_Clip clip) {
+    (_played[clip.turnId] ??= []).add(clip);
+    while (_played.length > replayTurns) {
+      _played.remove(_played.keys.first);
+    }
   }
 
   void _clipPlayed(int id) {
@@ -619,7 +838,72 @@ class ConversationController extends ChangeNotifier {
     if (waiting) return;
     if (!_speaking) return;
     _speaking = false;
+    final spoke = _playingSpeaker;
+    _playingSpeaker = null;
     _notify();
+    _handOver(spoke);
+  }
+
+  /// Hands-free turn-taking: the translation of what the listening side
+  /// said has been spoken, so the other person answers now.
+  void _handOver(Side? spoke) {
+    final side = _activeSide;
+    if (!_settings.value.handsFree ||
+        side == null ||
+        side != spoke ||
+        _phase != ConversationPhase.listening ||
+        _disposed) {
+      return;
+    }
+    final next = side.other;
+    _handedOver = next;
+    _handedOverTimer?.cancel();
+    _handedOverTimer = Timer(hintDuration, _clearHandedOver);
+    unawaited(toggle(next));
+  }
+
+  void _setHearing(bool value) {
+    _hearing = value;
+    _hearingSince = value ? _clock() : null;
+  }
+
+  void _showNotHeard(Side side) {
+    _notHeard = side;
+    _notHeardTimer?.cancel();
+    _notHeardTimer = Timer(hintDuration, _clearNotHeard);
+  }
+
+  void _clearNotHeard() {
+    _notHeardTimer?.cancel();
+    _notHeardTimer = null;
+    if (_notHeard == null) return;
+    _notHeard = null;
+    _notify();
+  }
+
+  void _clearHandedOver() {
+    _handedOverTimer?.cancel();
+    _handedOverTimer = null;
+    if (_handedOver == null) return;
+    _handedOver = null;
+    _notify();
+  }
+
+  /// Turns a start failure into something people can act on. A model that
+  /// cannot be loaded means a damaged or incomplete pack.
+  static ConversationProblem _describeProblem(String message) {
+    final lower = message.toLowerCase();
+    if (lower.contains('protobuf') ||
+        lower.contains('load model') ||
+        lower.contains('failed to create') ||
+        lower.contains('cannot load the recognizer') ||
+        lower.contains('no such file')) {
+      return ConversationProblem(ProblemKind.packs, message);
+    }
+    if (lower.contains('permission')) {
+      return ConversationProblem(ProblemKind.microphone, message);
+    }
+    return ConversationProblem(ProblemKind.other, message);
   }
 
   void _setError(String message) {
@@ -633,9 +917,18 @@ class ConversationController extends ChangeNotifier {
 }
 
 class _Clip {
-  const _Clip(this.turnId, this.samples, this.sampleRate);
+  const _Clip(
+    this.turnId,
+    this.samples,
+    this.sampleRate, {
+    this.replay = false,
+  });
 
   final int turnId;
   final Float32List samples;
   final int sampleRate;
+
+  /// Played again on request: it does not count towards the turn's
+  /// progress and does not hand the turn over.
+  final bool replay;
 }
