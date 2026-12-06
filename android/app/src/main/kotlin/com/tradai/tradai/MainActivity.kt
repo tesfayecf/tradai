@@ -1,0 +1,256 @@
+package com.tradai.tradai
+
+import android.Manifest
+import android.app.ActivityManager
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.WindowManager
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import kotlin.concurrent.thread
+
+/**
+ * Hosts the Flutter UI and exposes the platform services Dart needs: permissions, device
+ * information, microphone capture, speaker playback, the screen-on flag and the import of language
+ * packs from a folder the user picks.
+ */
+class MainActivity : FlutterActivity() {
+    private var methodChannel: MethodChannel? = null
+    private var micChannel: EventChannel? = null
+    private var importChannel: EventChannel? = null
+    private var pendingPermission: MethodChannel.Result? = null
+    private var pendingImport: MethodChannel.Result? = null
+    private var importSink: EventChannel.EventSink? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        methodChannel = MethodChannel(messenger, "tradai/native").also {
+            it.setMethodCallHandler(::onMethodCall)
+        }
+        micChannel = EventChannel(messenger, "tradai/mic").also {
+            it.setStreamHandler(
+                object : EventChannel.StreamHandler {
+                    override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                        TradaiAudio.sink = events
+                    }
+
+                    override fun onCancel(arguments: Any?) {
+                        TradaiAudio.sink = null
+                    }
+                },
+            )
+        }
+        importChannel = EventChannel(messenger, "tradai/import").also {
+            it.setStreamHandler(
+                object : EventChannel.StreamHandler {
+                    override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                        importSink = events
+                    }
+
+                    override fun onCancel(arguments: Any?) {
+                        importSink = null
+                    }
+                },
+            )
+        }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        methodChannel?.setMethodCallHandler(null)
+        micChannel?.setStreamHandler(null)
+        importChannel?.setStreamHandler(null)
+        methodChannel = null
+        micChannel = null
+        importChannel = null
+        importSink = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onDestroy() {
+        TradaiAudio.release()
+        stopService(Intent(this, CaptureService::class.java))
+        pendingPermission?.success(false)
+        pendingPermission = null
+        // A copy that is still running finishes on its own; its reply is dropped.
+        pendingImport = null
+        super.onDestroy()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != IMPORT_REQUEST_CODE) return
+        val result = pendingImport ?: return
+        val tree = data?.data
+        if (resultCode != RESULT_OK || tree == null) {
+            pendingImport = null
+            result.success(null)
+            return
+        }
+        copyPacks(tree, result)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != PERMISSION_REQUEST_CODE) return
+        val micIndex = permissions.indexOf(Manifest.permission.RECORD_AUDIO)
+        val granted = micIndex >= 0 && grantResults[micIndex] == PackageManager.PERMISSION_GRANTED
+        pendingPermission?.success(granted)
+        pendingPermission = null
+    }
+
+    private fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "ensureMicPermission" -> ensureMicPermission(result)
+            "deviceInfo" -> result.success(deviceInfo())
+            "startCapture" -> startCapture(result)
+            "stopCapture" -> {
+                TradaiAudio.stopCapture()
+                stopService(Intent(this, CaptureService::class.java))
+                result.success(null)
+            }
+            "play" -> play(call, result)
+            "stopPlayback" -> {
+                TradaiAudio.stopPlayback()
+                result.success(null)
+            }
+            "importPacks" -> importPacks(result)
+            "setKeepScreenOn" -> {
+                val on = call.argument<Boolean>("on") ?: false
+                if (on) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                result.success(null)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun hasMicPermission(): Boolean =
+        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    /** Replies with whether the microphone is permitted, asking the user first when needed. */
+    private fun ensureMicPermission(result: MethodChannel.Result) {
+        if (hasMicPermission()) {
+            result.success(true)
+            return
+        }
+        if (pendingPermission != null) {
+            result.error("PERMISSION_REQUEST_PENDING", "A permission request is already open", null)
+            return
+        }
+        pendingPermission = result
+        val permissions = buildList {
+            add(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        requestPermissions(permissions.toTypedArray(), PERMISSION_REQUEST_CODE)
+    }
+
+    private fun deviceInfo(): Map<String, Any> {
+        val memory = ActivityManager.MemoryInfo()
+        getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
+        val packs = File(getExternalFilesDir(null) ?: filesDir, "packs").apply { mkdirs() }
+        return mapOf(
+            "totalRamBytes" to memory.totalMem,
+            "packsDir" to packs.absolutePath,
+            "supportDir" to filesDir.absolutePath,
+            "cacheDir" to cacheDir.absolutePath,
+            "sdkInt" to Build.VERSION.SDK_INT,
+            "abi" to Build.SUPPORTED_ABIS[0],
+        )
+    }
+
+    /** Lets the user pick a folder of packs and copies it; replies with null when cancelled. */
+    @Suppress("DEPRECATION")
+    private fun importPacks(result: MethodChannel.Result) {
+        if (pendingImport != null) {
+            result.error("IMPORT_PENDING", "An import is already running", null)
+            return
+        }
+        pendingImport = result
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            startActivityForResult(intent, IMPORT_REQUEST_CODE)
+        } catch (e: ActivityNotFoundException) {
+            pendingImport = null
+            result.error("IMPORT_FAILED", "No folder picker is available on this device", null)
+        }
+    }
+
+    /** Copies the packs in [tree] on a background thread and replies on the main thread. */
+    private fun copyPacks(tree: Uri, result: MethodChannel.Result) {
+        val packsDir = File(getExternalFilesDir(null) ?: filesDir, "packs").apply { mkdirs() }
+        val resolver = contentResolver
+        thread(name = "pack-import") {
+            val outcome = runCatching {
+                PackImporter(resolver, packsDir) { bytes, files ->
+                    mainHandler.post { importSink?.success(mapOf("bytes" to bytes, "files" to files)) }
+                }.import(tree)
+            }
+            mainHandler.post {
+                if (pendingImport !== result) return@post
+                pendingImport = null
+                outcome.onSuccess {
+                    result.success(mapOf("packs" to it.packs, "files" to it.files, "bytes" to it.bytes))
+                }.onFailure {
+                    result.error("IMPORT_FAILED", it.message ?: it.javaClass.simpleName, null)
+                }
+            }
+        }
+    }
+
+    private fun startCapture(result: MethodChannel.Result) {
+        if (!hasMicPermission()) {
+            result.error("NO_PERMISSION", "Microphone permission is not granted", null)
+            return
+        }
+        val service = Intent(this, CaptureService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(service)
+        } else {
+            startService(service)
+        }
+        try {
+            TradaiAudio.startCapture()
+            result.success(null)
+        } catch (e: IllegalStateException) {
+            stopService(service)
+            result.error("CAPTURE_FAILED", e.message, null)
+        }
+    }
+
+    private fun play(call: MethodCall, result: MethodChannel.Result) {
+        val samples = call.argument<ByteArray>("samples")
+        val sampleRate = call.argument<Int>("sampleRate")
+        if (samples == null || sampleRate == null || sampleRate <= 0) {
+            result.error("BAD_ARGUMENTS", "play needs samples and a positive sampleRate", null)
+            return
+        }
+        TradaiAudio.play(samples, sampleRate) { completed -> result.success(completed) }
+    }
+
+    private companion object {
+        const val PERMISSION_REQUEST_CODE = 1
+        const val IMPORT_REQUEST_CODE = 2
+    }
+}

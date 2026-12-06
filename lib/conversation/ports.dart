@@ -1,0 +1,77 @@
+/// The interfaces the conversation controller depends on.
+///
+/// They are implemented by the platform bridge and the isolate workers in the
+/// app, and by fakes in tests.
+library;
+
+import 'dart:typed_data';
+
+import '../pipeline/listen_worker.dart';
+import '../pipeline/speak_worker.dart';
+
+/// Microphone capture, playback and screen control of the platform.
+abstract interface class AudioPort {
+  /// Asks for the microphone permission; true when it is granted.
+  Future<bool> ensureMicPermission();
+
+  /// Frames of 16 kHz mono audio while capture runs.
+  ///
+  /// Every new listener starts a new native subscription, so listen once per
+  /// capture session and cancel the subscription when capture stops.
+  Stream<Float32List> get micFrames;
+
+  /// Starts capturing.
+  Future<void> startCapture();
+
+  /// Stops capturing.
+  Future<void> stopCapture();
+
+  /// Plays [samples] at [sampleRate] hertz; completes when the clip ended.
+  /// Returns false when playback was stopped before the end.
+  Future<bool> play(Float32List samples, int sampleRate);
+
+  /// Stops the clip being played.
+  Future<void> stopPlayback();
+
+  /// Keeps the screen on while [on] is true.
+  Future<void> setKeepScreenOn(bool on);
+}
+
+/// Voice activity detection and recognition.
+abstract interface class ListenEngine {
+  /// Speech, caption and final-text events.
+  Stream<ListenEvent> get events;
+
+  /// Loads the recognizer for [language]; completes when ready to listen.
+  Future<void> setLanguage(String language);
+
+  /// Feeds one microphone frame.
+  void feed(Float32List frame);
+
+  /// Ends the utterance in progress so its words are finalized.
+  void flush();
+
+  /// Drops the utterance in progress and all detector state.
+  void reset();
+
+  /// Frees the models.
+  Future<void> dispose();
+}
+
+/// Translation and speech synthesis.
+abstract interface class SpeakEngine {
+  /// Progress and result events of all requests.
+  Stream<SpeakEvent> get events;
+
+  /// Queues [r] behind the requests already made.
+  void request(SpeakRequest r);
+
+  /// Cancels the request [id].
+  void cancel(int id);
+
+  /// Loads what is needed to speak [from] to [to] ahead of the first request.
+  Future<void> preload(String from, String to);
+
+  /// Frees the models.
+  Future<void> dispose();
+}
