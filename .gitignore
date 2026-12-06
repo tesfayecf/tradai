@@ -1,0 +1,22 @@
+.claude/settings.local.json
+.tmp/
+# Flutter/Dart
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+*.iml
+.idea/
+# Android
+android/.gradle/
+android/local.properties
+android/key.properties
+*.jks
+# iOS
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+# Downloaded models never go in git
+models/
