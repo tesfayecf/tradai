@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/services.dart';
 import '../catalog/catalog.dart';
 import '../conversation/turn.dart';
+import '../core/storage/settings_store.dart';
 import 'language_selection.dart';
 
 /// Minimum and maximum of the speech speed slider.
@@ -66,6 +67,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     : null,
               ),
               const Divider(),
+              SwitchListTile(
+                title: const Text('Hands-free turn-taking'),
+                subtitle: const Text(
+                  'After a translation is spoken, listen to the other '
+                  'person without a tap.',
+                ),
+                value: settings.handsFree,
+                onChanged: (on) =>
+                    store.update(settings.copyWith(handsFree: on)),
+              ),
+              ListTile(
+                title: const Text('Pause before translating'),
+                subtitle: const Text(
+                  'A longer pause lets people stop to think in the middle '
+                  'of a sentence.',
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: SegmentedButton<PauseLength>(
+                  segments: [
+                    for (final pause in PauseLength.values)
+                      ButtonSegment(
+                        value: pause,
+                        label: Text(
+                          '${_pauseNames[pause]} '
+                          '(${pause.seconds.toStringAsFixed(1)} s)',
+                        ),
+                      ),
+                  ],
+                  selected: {settings.pause},
+                  onSelectionChanged: (selected) =>
+                      store.update(settings.copyWith(pause: selected.single)),
+                ),
+              ),
+              const Divider(),
               ListTile(
                 title: const Text('Speech speed'),
                 subtitle: Slider(
@@ -102,6 +139,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 }
+
+const Map<PauseLength, String> _pauseNames = {
+  PauseLength.short: 'Short',
+  PauseLength.normal: 'Normal',
+  PauseLength.long: 'Long',
+};
 
 class _LanguageTile extends StatelessWidget {
   const _LanguageTile({

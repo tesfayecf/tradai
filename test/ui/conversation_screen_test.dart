@@ -109,8 +109,16 @@ void main() {
     await tester.pump();
 
     expect(services.controller.phase, ConversationPhase.listening);
-    expect(find.text('Escuchando…'), findsOneWidget);
+    expect(find.text('Habla ahora'), findsOneWidget);
     expect(find.text('Tap to speak'), findsOneWidget);
+
+    // A voice is detected: the hint and an empty caption show it.
+    listen.controller.add(const ListenSpeechStarted());
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Escuchando…'), findsOneWidget);
+    expect(find.text('…'), findsOneWidget);
+    expect(find.bySemanticsLabel('Finish speaking'), findsOneWidget);
   });
 
   testWidgets('the middle bar has swap, packs and settings buttons', (
@@ -163,8 +171,59 @@ void main() {
     listen.controller.add(const ListenPartial('how are'));
     await tester.pump();
     await tester.pump();
-    final caption = tester.widget<Text>(find.text('how are'));
+    final caption = tester.widget<Text>(find.text('how are …'));
     expect(caption.style?.fontStyle, FontStyle.italic);
-    expect(find.text('how are'), findsOneWidget);
+    expect(find.text('how are …'), findsOneWidget);
+  });
+
+  testWidgets('a start problem is shown in each language with its fix', (
+    tester,
+  ) async {
+    await setUpServices(tester, installed: true);
+    await pumpScreen(tester);
+    listen.languageError = StateError('Load model failed: protobuf');
+    await tester.runAsync(() => services.controller.toggle(Side.bottom));
+    await tester.pump();
+
+    expect(services.controller.phase, ConversationPhase.error);
+    expect(find.text('A language pack is missing or damaged.'), findsOneWidget);
+    expect(
+      find.text('Falta un paquete de idioma o está dañado.'),
+      findsOneWidget,
+    );
+    expect(find.text('Language packs'), findsWidgets);
+
+    // Fixed: a new start clears the card.
+    listen.languageError = null;
+    await tester.runAsync(() => services.controller.toggle(Side.bottom));
+    await tester.pump();
+    expect(find.text('A language pack is missing or damaged.'), findsNothing);
+    expect(find.text('Speak now'), findsOneWidget);
+  });
+
+  testWidgets('speech that was not understood is pointed out', (tester) async {
+    await setUpServices(tester, installed: true);
+    await pumpScreen(tester);
+    await services.controller.toggle(Side.bottom);
+    await tester.pump();
+
+    listen.controller.add(const ListenSpeechStarted());
+    await tester.pump();
+    // Real time passes between the two events.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 950)),
+    );
+    listen.controller.add(const ListenFinal('', 'en'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      find.text("Didn't catch that. Please say it again."),
+      findsOneWidget,
+    );
+    // The hint goes away by itself.
+    await tester.pump(ConversationController.hintDuration);
+    await tester.pump();
+    expect(find.text('Speak now'), findsOneWidget);
   });
 }

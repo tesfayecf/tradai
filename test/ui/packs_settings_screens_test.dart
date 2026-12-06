@@ -7,10 +7,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tradai/app/services.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
 import 'package:tradai/core/platform/native_bridge.dart';
+import 'package:tradai/core/storage/settings_store.dart';
 import 'package:tradai/ui/packs_screen.dart';
 import 'package:tradai/ui/settings_screen.dart';
 
 import '../conversation/fakes.dart';
+
+Finder nemotronSwitch() => find.ancestor(
+  of: find.textContaining('Nemotron'),
+  matching: find.byType(SwitchListTile),
+);
 
 void main() {
   late Directory dir;
@@ -170,7 +176,7 @@ void main() {
     await setUpServices(tester, DeviceTier.standard);
     await pumpScreen(tester, const SettingsScreen());
 
-    final tile = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+    final tile = tester.widget<SwitchListTile>(nemotronSwitch());
     expect(tile.onChanged, isNull);
     expect(find.textContaining('8.0 GB RAM, standard tier'), findsOneWidget);
     expect(find.byType(Slider), findsOneWidget);
@@ -183,8 +189,27 @@ void main() {
     await setUpServices(tester, DeviceTier.high);
     await pumpScreen(tester, const SettingsScreen());
 
-    final tile = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+    final tile = tester.widget<SwitchListTile>(nemotronSwitch());
     expect(tile.onChanged, isNotNull);
     expect(find.textContaining('8.0 GB RAM, high tier'), findsOneWidget);
+  });
+
+  testWidgets('settings screen changes hands-free and the pause', (
+    tester,
+  ) async {
+    await setUpServices(tester, DeviceTier.standard);
+    await pumpScreen(tester, const SettingsScreen());
+    final settings = AppScope.of(tester.element(find.byType(SettingsScreen)))
+        .settings;
+    expect(settings.value.handsFree, isTrue);
+    expect(settings.value.pause, PauseLength.normal);
+
+    await tester.tap(find.text('Hands-free turn-taking'));
+    await tester.pump();
+    expect(settings.value.handsFree, isFalse);
+
+    await tester.tap(find.text('Long (1.3 s)'));
+    await tester.pump();
+    expect(settings.value.pause, PauseLength.long);
   });
 }
