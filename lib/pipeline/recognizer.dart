@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 import '../catalog/catalog.dart';
+import 'audio_utils.dart';
 import 'utterance_segmenter.dart';
 
 /// Joins a pack folder and a file name relative to it.
@@ -65,11 +66,39 @@ class SileroSpeechDetector implements SpeechDetector {
   void free() => _vad.free();
 }
 
+/// A [StreamingRecognizer] that the listen worker can keep in its model
+/// cache: it is told the language and freed when evicted.
+abstract interface class ListenRecognizer implements StreamingRecognizer {
+  /// Selects the language of the next audio, for models that need it. Throws
+  /// an [ArgumentError] for a language the model does not support.
+  void setLanguage(String language);
+
+  /// Releases the native resources.
+  void free();
+
+  /// Loads the recognizer [model] from the pack folder [packDir].
+  factory ListenRecognizer.fromPack(
+    AsrModel model,
+    String packDir, {
+    String? language,
+  }) => switch (model.kind) {
+    AsrKind.streamingTransducer => SherpaStreamingRecognizer(
+      model,
+      packDir,
+      language: language,
+    ),
+    AsrKind.offlineOmnilingualCtc => OfflineBufferedRecognizer(
+      SherpaOfflineDecoder(model, packDir),
+      languages: model.languages,
+    ),
+  };
+}
+
 /// A [StreamingRecognizer] backed by a sherpa-onnx streaming transducer.
 ///
 /// sherpa-onnx bindings must be initialized in the current isolate before it
 /// is created. Call [free] when it is no longer needed.
-class SherpaStreamingRecognizer implements StreamingRecognizer {
+class SherpaStreamingRecognizer implements ListenRecognizer {
   /// Loads [model] from the pack folder [packDir].
   ///
   /// A multilingual model needs [language] (a code from
@@ -81,9 +110,9 @@ class SherpaStreamingRecognizer implements StreamingRecognizer {
         sherpa.OnlineRecognizerConfig(
           model: sherpa.OnlineModelConfig(
             transducer: sherpa.OnlineTransducerModelConfig(
-              encoder: _inPack(packDir, model.encoder),
-              decoder: _inPack(packDir, model.decoder),
-              joiner: _inPack(packDir, model.joiner),
+              encoder: _inPack(packDir, model.encoder!),
+              decoder: _inPack(packDir, model.decoder!),
+              joiner: _inPack(packDir, model.joiner!),
             ),
             tokens: _inPack(packDir, model.tokens),
             numThreads: 2,
@@ -119,6 +148,7 @@ class SherpaStreamingRecognizer implements StreamingRecognizer {
   ///
   /// Does nothing for single-language models. Throws an [ArgumentError] for a
   /// language the model does not support.
+  @override
   void setLanguage(String language) {
     if (!model.isMultilingual) return;
     final option = model.languageOptions[language];
@@ -175,8 +205,150 @@ class SherpaStreamingRecognizer implements StreamingRecognizer {
   }
 
   /// Releases the native stream and recognizer.
+  @override
   void free() {
     _stream.free();
     _recognizer.free();
+  }
+}
+
+/// Decodes a whole utterance at once.
+///
+/// This is the part of an offline recognizer that holds the native model, so
+/// [OfflineBufferedRecognizer] can be tested with a fake.
+abstract interface class OfflineDecoder {
+  /// Returns the text of [samples], mono audio at [sampleRate].
+  String decode(Float32List samples, int sampleRate);
+
+  /// Releases the native model.
+  void free();
+}
+
+/// An [OfflineDecoder] backed by the sherpa-onnx offline Omnilingual CTC
+/// model, which serves its 1600 languages without a language option.
+///
+/// sherpa-onnx bindings must be initialized in the current isolate before it
+/// is created.
+class SherpaOfflineDecoder implements OfflineDecoder {
+  /// Loads [model], an [AsrKind.offlineOmnilingualCtc] model, from the pack
+  /// folder [packDir].
+  SherpaOfflineDecoder(AsrModel model, String packDir)
+    : _recognizer = sherpa.OfflineRecognizer(
+        sherpa.OfflineRecognizerConfig(
+          model: sherpa.OfflineModelConfig(
+            omnilingual: sherpa.OfflineOmnilingualAsrCtcModelConfig(
+              model: _inPack(packDir, model.model!),
+            ),
+            tokens: _inPack(packDir, model.tokens),
+            numThreads: 2,
+            debug: false,
+          ),
+        ),
+      ) {
+    assert(model.kind == AsrKind.offlineOmnilingualCtc);
+  }
+
+  final sherpa.OfflineRecognizer _recognizer;
+
+  @override
+  String decode(Float32List samples, int sampleRate) {
+    final stream = _recognizer.createStream();
+    try {
+      stream.acceptWaveform(samples: samples, sampleRate: sampleRate);
+      _recognizer.decode(stream);
+      return _recognizer.getResult(stream).text;
+    } finally {
+      stream.free();
+    }
+  }
+
+  @override
+  void free() => _recognizer.free();
+}
+
+/// Turns an [OfflineDecoder] into a [StreamingRecognizer]: it buffers the
+/// utterance's audio and decodes the whole buffer again for each caption.
+///
+/// [text] decodes at most once per [partialInterval] of new audio and
+/// otherwise returns the last text, so live captions cost a bounded amount of
+/// work. [finish] decodes everything that was buffered.
+class OfflineBufferedRecognizer implements ListenRecognizer {
+  /// Creates a recognizer over [decoder] for audio at [sampleRate].
+  ///
+  /// [languages] are the codes [setLanguage] accepts; null accepts any.
+  OfflineBufferedRecognizer(
+    this._decoder, {
+    this.sampleRate = 16000,
+    this.partialInterval = const Duration(milliseconds: 1200),
+    this.languages,
+  }) : _intervalSamples =
+           sampleRate * partialInterval.inMicroseconds ~/ 1000000;
+
+  final OfflineDecoder _decoder;
+
+  /// Sample rate of the audio fed in.
+  final int sampleRate;
+
+  /// Minimum amount of new audio between two caption decodes.
+  final Duration partialInterval;
+
+  /// Languages [setLanguage] accepts, or null for any.
+  final Set<String>? languages;
+
+  final int _intervalSamples;
+  final List<Float32List> _chunks = [];
+  int _bufferedSamples = 0;
+  int _decodedAtSamples = 0;
+  String _lastText = '';
+
+  /// Seconds of audio buffered for the current utterance.
+  double get bufferedSeconds => _bufferedSamples / sampleRate;
+
+  @override
+  void setLanguage(String language) {
+    final supported = languages;
+    if (supported != null && !supported.contains(language)) {
+      throw ArgumentError.value(language, 'language', 'is not supported');
+    }
+  }
+
+  @override
+  void accept(Float32List samples) {
+    if (samples.isEmpty) return;
+    // Copied: the caller may reuse its array.
+    _chunks.add(Float32List.fromList(samples));
+    _bufferedSamples += samples.length;
+  }
+
+  @override
+  String get text {
+    if (_bufferedSamples - _decodedAtSamples >= _intervalSamples) {
+      _lastText = _decodeBuffer();
+      _decodedAtSamples = _bufferedSamples;
+    }
+    return _lastText;
+  }
+
+  @override
+  String finish() {
+    final result = _bufferedSamples == 0 ? '' : _decodeBuffer().trim();
+    reset();
+    return result;
+  }
+
+  @override
+  void reset() {
+    _chunks.clear();
+    _bufferedSamples = 0;
+    _decodedAtSamples = 0;
+    _lastText = '';
+  }
+
+  String _decodeBuffer() => _decoder.decode(concatFloat32(_chunks), sampleRate);
+
+  @override
+  void free() {
+    reset();
+    _decoder.free();
   }
 }

@@ -54,6 +54,43 @@ void main() {
     expect(disposed, ['A', 'BIG']);
   });
 
+  test('an entry larger than the budget loads alone and stays cached', () {
+    // The Omnilingual recognizer (366 MB) against a 234 MB budget.
+    final cache = ModelCache(234);
+    cache.obtain('en', 70, () => 'EN', dispose);
+    cache.obtain('es', 155, () => 'ES', dispose);
+    final loads = <String>[];
+    expect(cache.obtain('omni', 366, loader('OMNI', loads), dispose), 'OMNI');
+    expect(disposed, ['EN', 'ES']);
+    expect(cache.length, 1);
+    expect(cache.usedBytes, 366);
+    // Asking again does not load or evict anything.
+    expect(cache.obtain('omni', 366, loader('OMNI2', loads), dispose), 'OMNI');
+    expect(loads, ['OMNI']);
+    expect(disposed, ['EN', 'ES']);
+    // The next model evicts it, even though it would fit next to it.
+    cache.obtain('fr', 70, () => 'FR', dispose);
+    expect(disposed, ['EN', 'ES', 'OMNI']);
+    expect(cache.usedBytes, 70);
+  });
+
+  test('a failed load of an oversize entry leaves the cache empty', () {
+    final cache = ModelCache(100);
+    cache.obtain('a', 40, () => 'A', dispose);
+    expect(
+      () => cache.obtain<String>(
+        'big',
+        500,
+        () => throw StateError('x'),
+        dispose,
+      ),
+      throwsStateError,
+    );
+    expect(disposed, ['A']);
+    expect(cache.length, 0);
+    expect(cache.usedBytes, 0);
+  });
+
   test('evict and clear dispose entries and free their bytes', () {
     final cache = ModelCache(100);
     cache.obtain('a', 10, () => 'A', dispose);

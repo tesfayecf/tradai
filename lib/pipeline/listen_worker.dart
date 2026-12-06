@@ -355,10 +355,12 @@ class _ListenIsolate {
       Catalog.vad,
       _packDir(Catalog.vad.packId),
     );
-    final asr = _cache.obtain<SherpaStreamingRecognizer>(
+    // A model larger than the budget (Omnilingual, 366 MB) evicts every
+    // other recognizer and is then loaded on its own: see ModelCache.
+    final asr = _cache.obtain<ListenRecognizer>(
       model.packId,
       Catalog.pack(model.packId).memoryBytes,
-      () => SherpaStreamingRecognizer(
+      () => ListenRecognizer.fromPack(
         model,
         _packDir(model.packId),
         language: language,
