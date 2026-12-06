@@ -1,0 +1,30 @@
+# Project context
+
+Current as of 2026-12-06. Read this for the "why" and the boundaries of the app. For how it is built
+see [`ARCHITECTURE.md`](../../ARCHITECTURE.md); for setup see the root [`README.md`](../../README.md).
+
+## What Tradai is
+
+An offline conversation translator for two people sharing one phone. Each person has half of the
+screen and a button; what one says is recognized, translated and spoken aloud in the other's
+language. All models run on the phone; language packs are downloaded once (or imported from a folder copied to the phone) and
+the app then works without any network.
+
+## Users
+
+- **Two people without a common language**, face to face, often where there is no data connection
+  (travel, fieldwork). The phone may be a budget Android phone with 4 GB of RAM.
+- **The owner**: a software engineer who builds the app with coding agents and wants to own the code.
+
+## Status
+
+- First version, Android only. Languages: English, Spanish, French, German, Russian, Chinese.
+- Tested on the development machine and on an Android emulator, not yet on a physical phone; see
+  [open questions](open-questions.md).
+
+## Non-goals
+
+- A single speech-to-speech model or an LLM translator (memory and latency on 4 GB phones).
+- Cloud fallback of any kind.
+- Automatic language detection: each half of the screen has a fixed language.
+- Models with non-commercial licences (NLLB, SeamlessM4T).

@@ -1,0 +1,21 @@
+# Decision log
+
+Significant decisions about how Tradai is built, and why. One file per decision, named
+`NNNN-<title>.md`, written from [`TEMPLATE.md`](TEMPLATE.md).
+
+Rules: decisions are **append-only**. A decision that changes is **superseded** by a new record
+(set the old status to `Superseded by NNNN`); it is never edited or deleted. A change records its
+significant decisions here before it is delivered. Rationale must come from evidence in the
+repository or from the project owner; where it is unknown the record says "Rationale not
+documented" and the item is listed in [`../memory/open-questions.md`](../memory/open-questions.md).
+
+| ID | Title | Status | Date |
+| --- | --- | --- | --- |
+| [0001](0001-context-system-agents-docs-and-prds.md) | One context system: `AGENTS.md`, `_agents/`, `DEVELOP.md`, `ARCHITECTURE.md` | Accepted | 2026-12-06 |
+| [0002](0002-flutter-for-android-and-ios.md) | Flutter for one Android and iOS code base | Accepted | 2026-12-06 |
+| [0003](0003-minimal-dependencies-own-platform-code.md) | Minimal dependencies; platform code is our own | Accepted | 2026-12-06 |
+| [0004](0004-android-first-ios-later.md) | Android first; iOS later | Accepted | 2026-12-06 |
+| [0005](0005-speech-models-and-tiers.md) | Speech models and device tiers | Accepted | 2026-12-06 |
+| [0006](0006-opus-mt-onnx-through-our-own-ffi.md) | Translation with Opus-MT ONNX models through our own ONNX Runtime FFI | Accepted | 2026-12-06 |
+| [0007](0007-piper-voices-and-gpl-licence.md) | Piper voices with piper_phonemize; the app is GPL-3.0 | Accepted | 2026-12-06 |
+| [0008](0008-pack-delivery-download-or-folder-import.md) | Packs are downloaded in the app or imported from a folder | Accepted | 2026-12-06 |
