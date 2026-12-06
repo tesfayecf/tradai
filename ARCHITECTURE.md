@@ -19,7 +19,7 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
 
 - **Voice activity detection:** Silero VAD through sherpa-onnx. It decides when speech starts
   (a 0.6 s pre-roll is fed to the recognizer so the first word is not cut) and when the utterance
-  ends (0.6 s of silence). The recognizer then gets 1.5 s of silence padding so the last syllables
+  ends (0.8 s of silence by default; 0.5 or 1.3 s in the settings). The recognizer then gets 1.5 s of silence padding so the last syllables
   are decoded, and a fresh stream is created for the next utterance.
 - **Speech recognition:** sherpa-onnx `OnlineRecognizer`, one streaming transducer per language
   (Zipformer) for English, Spanish, French, German, Russian and Chinese. On devices with at least 6 GB of RAM, the multilingual Nemotron 3.5 streaming model can
@@ -49,6 +49,13 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   language of each half is fixed; there is no automatic language detection.
 - **Half-duplex.** While the app speaks, the microphone frames are dropped natively and the
   recognizer is reset afterwards, so the app never translates its own voice.
+- **Turn-taking** ([decision 0011](_agents/decisions/0011-hands-free-turn-taking-and-one-button-per-moment.md)).
+  With hands-free turn-taking (the default), when the translation of the listening side has been
+  spoken the other side listens by itself. A tap on a button means what the moment needs
+  (`ConversationController.tap`): interrupt the app while it speaks, end the utterance now while
+  the person talks, otherwise start or stop listening. A start failure stays on screen as a
+  `ConversationProblem` until the next start. Speech that gives no text is pointed out, and finals
+  with fewer than two letters are dropped as noise.
 - **Latency.** Captions update while words are recognized; translation starts when the speaker
   pauses; the translation is split into sentences and each is synthesized and played as soon as it
   is ready, while the next one is synthesized.

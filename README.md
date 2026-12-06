@@ -2,7 +2,9 @@
 
 An offline conversation translator for two people sharing one phone. Each person gets half of the
 screen and a microphone button. What one says is shown as live captions, translated when they pause,
-and spoken aloud in the other person's language. Speech recognition, translation and speech synthesis
+and spoken aloud in the other person's language. Then the other person's half listens by itself, so after the
+first tap the conversation goes back and forth hands-free; a tap interrupts the app or ends a
+sentence early. Speech recognition, translation and speech synthesis
 all run on the phone; nothing is sent anywhere.
 
 Languages: English, Spanish, French, German, Russian, Chinese, Catalan and Slovak, in any pair

@@ -102,6 +102,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0008 pack delivery](_agents/decisions/0008-pack-delivery-download-or-folder-import.md) | Changing how packs are downloaded, imported or marked installed |
 | [0009 Docker emulator](_agents/decisions/0009-docker-emulator-for-end-to-end-tests.md) | Changing the emulator image or the end-to-end tests |
 | [0010 offline recognizer, own exports](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md) | Touching Catalan or Slovak, the offline recognizer, or the Opus-MT exports |
+| [0011 hands-free turn-taking](_agents/decisions/0011-hands-free-turn-taking-and-one-button-per-moment.md) | Changing how turns start and end, the microphone button, the pause or the conversation hints |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

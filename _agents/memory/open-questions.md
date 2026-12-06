@@ -45,3 +45,16 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   gRPC `streamAudio` peaks around -27 dBFS (about -40 dBFS RMS) at any media volume. Not checked on
   a phone whether the app's playback level is low.
 
+- **Turn-taking thresholds (2026-12-06).** Hands-free turn-taking and its thresholds
+  ([decision 0011](../decisions/0011-hands-free-turn-taking-and-one-button-per-moment.md)) are
+  not tried with real users:
+  - the pause lengths (0.5, 0.8, 1.3 s);
+  - 0.9 s of speech before "Didn't catch that";
+  - two letters before a final counts as speech.
+
+  Unknown: whether hands-free hand-over misfires in a noisy room (the other side listens, and
+  background talk becomes a turn), and whether a vibration is enough of a cue when the phone lies
+  on a table.
+- **Localized accessibility labels (2026-12-06).** The microphone button's labels ("Start
+  listening", "Stop listening", "Finish speaking", "Stop speaking") are English in both halves;
+  the end-to-end test finds the button by them.
