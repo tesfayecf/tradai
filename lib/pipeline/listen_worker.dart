@@ -1,0 +1,397 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
+
+import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
+
+import '../catalog/catalog.dart';
+import 'model_cache.dart';
+import 'recognizer.dart';
+import 'utterance_segmenter.dart';
+
+/// Settings of a [ListenWorker].
+class ListenConfig {
+  /// Creates the settings.
+  const ListenConfig({
+    required this.packsDir,
+    required this.budgetBytes,
+    this.useNemotron = false,
+    this.sherpaLibPath,
+  });
+
+  /// Folder holding the installed packs, one subfolder per pack id.
+  final String packsDir;
+
+  /// Memory budget of the recognizer cache.
+  final int budgetBytes;
+
+  /// Use the multilingual Nemotron recognizer instead of one model per
+  /// language.
+  final bool useNemotron;
+
+  /// Folder holding the sherpa-onnx C library, passed to
+  /// `sherpa_onnx.initBindings`; null on Android and iOS, where the library
+  /// is part of the app.
+  final String? sherpaLibPath;
+}
+
+/// Something the [ListenWorker] reports.
+sealed class ListenEvent {
+  const ListenEvent();
+}
+
+/// Speech started; the caption can start to appear.
+final class ListenSpeechStarted extends ListenEvent {
+  /// Creates the event.
+  const ListenSpeechStarted();
+}
+
+/// The running utterance's hypothesis changed.
+final class ListenPartial extends ListenEvent {
+  /// Creates the event.
+  const ListenPartial(this.text);
+
+  /// The current hypothesis.
+  final String text;
+}
+
+/// An utterance ended.
+final class ListenFinal extends ListenEvent {
+  /// Creates the event.
+  const ListenFinal(this.text, this.language);
+
+  /// The final text; empty when nothing was recognized.
+  final String text;
+
+  /// The language that was set when the utterance ended.
+  final String language;
+}
+
+/// Something went wrong; the worker keeps running.
+final class ListenError extends ListenEvent {
+  /// Creates the event.
+  const ListenError(this.message);
+
+  /// A description of the failure.
+  final String message;
+}
+
+/// Runs voice activity detection and streaming recognition in a background
+/// isolate.
+///
+/// Audio frames go in with [feed]; [events] reports speech, captions and
+/// final texts. Frames fed before the first [setLanguage] are dropped.
+class ListenWorker {
+  ListenWorker._(
+    this._isolate,
+    this._commands,
+    this._receive,
+    this._events,
+    this._replies,
+  );
+
+  /// Starts the isolate and initializes sherpa-onnx in it.
+  ///
+  /// Throws a [StateError] when the native library cannot be loaded.
+  static Future<ListenWorker> spawn(ListenConfig config) async {
+    final receive = ReceivePort();
+    final events = StreamController<ListenEvent>();
+    final ready = Completer<SendPort>();
+    final replies = <int, Completer<void>>{};
+
+    receive.listen((Object? message) {
+      switch (message) {
+        case SendPort():
+          ready.complete(message);
+        case String():
+          ready.completeError(StateError(message));
+        case _Reply(:final id, :final error):
+          final completer = replies.remove(id);
+          if (error == null) {
+            completer?.complete();
+          } else {
+            completer?.completeError(StateError(error));
+          }
+        case ListenEvent():
+          if (!events.isClosed) events.add(message);
+        case List<Object?>():
+          // Uncaught error forwarded by the isolate's error port. Errors are
+          // fatal, so the isolate is gone: fail whatever still waits on it.
+          final failure = StateError('${message.first}');
+          if (!ready.isCompleted) ready.completeError(failure);
+          for (final completer in replies.values) {
+            completer.completeError(failure);
+          }
+          replies.clear();
+          if (!events.isClosed) events.add(ListenError('${message.first}'));
+      }
+    });
+
+    final isolate = await Isolate.spawn(
+      _listenMain,
+      _ListenInit(receive.sendPort, config),
+      onError: receive.sendPort,
+      debugName: 'tradai-listen',
+    );
+    final SendPort commands;
+    try {
+      commands = await ready.future;
+    } on Object {
+      isolate.kill(priority: Isolate.immediate);
+      receive.close();
+      await events.close();
+      rethrow;
+    }
+    return ListenWorker._(isolate, commands, receive, events, replies);
+  }
+
+  final Isolate _isolate;
+  final SendPort _commands;
+  final ReceivePort _receive;
+  final StreamController<ListenEvent> _events;
+  final Map<int, Completer<void>> _replies;
+  int _nextId = 0;
+  bool _disposed = false;
+
+  /// Speech, caption and final-text events.
+  Stream<ListenEvent> get events => _events.stream;
+
+  Future<void> _request(_Command Function(int id) build) {
+    if (_disposed) return Future.error(StateError('Worker is disposed'));
+    final id = _nextId++;
+    final completer = Completer<void>();
+    _replies[id] = completer;
+    _commands.send(build(id));
+    return completer.future;
+  }
+
+  /// Loads the recognizer for [language] (through the model cache), resets
+  /// the segmenter and completes when ready to listen.
+  ///
+  /// When loading fails the future completes with an error and a
+  /// [ListenError] is also emitted.
+  Future<void> setLanguage(String language) =>
+      _request((id) => _SetLanguage(id, language));
+
+  /// Feeds one frame of 16 kHz mono audio. The array is copied, not shared.
+  void feed(Float32List frame) {
+    if (_disposed) return;
+    _commands.send(_Feed(TransferableTypedData.fromList([frame])));
+  }
+
+  /// Ends the utterance in progress, if any (for example when the speaker
+  /// lets go of the button).
+  void flush() {
+    if (!_disposed) _commands.send(const _Flush());
+  }
+
+  /// Drops the utterance in progress and all detector state, for example
+  /// after the app has spoken.
+  void reset() {
+    if (!_disposed) _commands.send(const _Reset());
+  }
+
+  /// Frees the models and stops the isolate.
+  Future<void> dispose() async {
+    if (_disposed) return;
+    try {
+      await _request(_Dispose.new).timeout(const Duration(seconds: 5));
+    } on Object {
+      // Kill the isolate below regardless.
+    }
+    _disposed = true;
+    _isolate.kill(priority: Isolate.immediate);
+    _receive.close();
+    await _events.close();
+  }
+}
+
+class _ListenInit {
+  const _ListenInit(this.reply, this.config);
+
+  final SendPort reply;
+  final ListenConfig config;
+}
+
+sealed class _Command {
+  const _Command();
+}
+
+class _SetLanguage extends _Command {
+  const _SetLanguage(this.id, this.language);
+
+  final int id;
+  final String language;
+}
+
+class _Feed extends _Command {
+  const _Feed(this.data);
+
+  final TransferableTypedData data;
+}
+
+class _Flush extends _Command {
+  const _Flush();
+}
+
+class _Reset extends _Command {
+  const _Reset();
+}
+
+class _Dispose extends _Command {
+  const _Dispose(this.id);
+
+  final int id;
+}
+
+class _Reply {
+  const _Reply(this.id, [this.error]);
+
+  final int id;
+  final String? error;
+}
+
+void _listenMain(_ListenInit init) {
+  final commands = ReceivePort();
+  try {
+    sherpa.initBindings(init.config.sherpaLibPath);
+  } on Object catch (e) {
+    init.reply.send('Failed to load sherpa-onnx: $e');
+    return;
+  }
+  final isolate = _ListenIsolate(init.config, init.reply);
+  init.reply.send(commands.sendPort);
+  commands.listen((Object? message) {
+    if (message is _Command) isolate.handle(message, commands.close);
+  });
+}
+
+/// The state and logic that live inside the listen isolate.
+class _ListenIsolate {
+  _ListenIsolate(this._config, this._out)
+    : _cache = ModelCache(_config.budgetBytes);
+
+  final ListenConfig _config;
+  final SendPort _out;
+  final ModelCache _cache;
+
+  SileroSpeechDetector? _vad;
+  UtteranceSegmenter? _segmenter;
+  String? _language;
+  String? _lastError;
+
+  String _packDir(String packId) =>
+      '${_config.packsDir}${Platform.pathSeparator}$packId';
+
+  void handle(_Command command, void Function() closePort) {
+    switch (command) {
+      case _SetLanguage(:final id, :final language):
+        try {
+          _setLanguage(language);
+          _lastError = null;
+          _out.send(_Reply(id));
+        } on Object catch (e) {
+          _segmenter = null;
+          _language = null;
+          _fail('Cannot load the recognizer for $language: $e');
+          _out.send(_Reply(id, '$e'));
+        }
+      case _Feed(:final data):
+        final segmenter = _segmenter;
+        final language = _language;
+        if (segmenter == null || language == null) return;
+        try {
+          final frame = data.materialize().asFloat32List();
+          _publish(segmenter.feed(frame), language);
+        } on Object catch (e) {
+          _fail('Recognition failed: $e');
+        }
+      case _Flush():
+        final segmenter = _segmenter;
+        final language = _language;
+        if (segmenter == null || language == null) return;
+        try {
+          _publish(segmenter.flush(), language);
+        } on Object catch (e) {
+          _fail('Recognition failed: $e');
+        }
+      case _Reset():
+        try {
+          _segmenter?.reset();
+        } on Object catch (e) {
+          _fail('Reset failed: $e');
+        }
+      case _Dispose(:final id):
+        _segmenter = null;
+        try {
+          _cache.clear();
+          _vad?.free();
+        } on Object catch (e) {
+          _out.send(_Reply(id, '$e'));
+          closePort();
+          return;
+        }
+        _vad = null;
+        _out.send(_Reply(id));
+        closePort();
+    }
+  }
+
+  void _setLanguage(String language) {
+    // Detach first: loading may evict the recognizer the segmenter holds.
+    _segmenter = null;
+    _language = null;
+    final model = Catalog.recognizerFor(
+      language,
+      useNemotron: _config.useNemotron,
+    );
+    if (!model.languages.contains(language)) {
+      throw ArgumentError.value(language, 'language', 'not supported');
+    }
+    // The detector is small and needed for every language, so it is kept
+    // outside the cache where it cannot be evicted by a large recognizer.
+    final vad = _vad ??= SileroSpeechDetector.fromPack(
+      Catalog.vad,
+      _packDir(Catalog.vad.packId),
+    );
+    final asr = _cache.obtain<SherpaStreamingRecognizer>(
+      model.packId,
+      Catalog.pack(model.packId).memoryBytes,
+      () => SherpaStreamingRecognizer(
+        model,
+        _packDir(model.packId),
+        language: language,
+      ),
+      (r) => r.free(),
+    );
+    asr.setLanguage(language);
+    // The detector reports speech 0.3 to 0.4 s after it begins, so a 0.4 s
+    // pre-roll sometimes clips the first word; 0.6 s did not in testing.
+    final segmenter = UtteranceSegmenter(
+      vad,
+      asr,
+      preRoll: const Duration(milliseconds: 600),
+    )..reset();
+    _segmenter = segmenter;
+    _language = language;
+  }
+
+  void _publish(List<SegmenterEvent> events, String language) {
+    for (final event in events) {
+      _out.send(switch (event) {
+        SpeechStarted() => const ListenSpeechStarted(),
+        PartialText(:final text) => ListenPartial(text),
+        UtteranceEnded(:final text) => ListenFinal(text, language),
+      });
+    }
+  }
+
+  /// Reports an error, skipping exact repeats (a broken model would
+  /// otherwise report on every frame).
+  void _fail(String message) {
+    if (message == _lastError) return;
+    _lastError = message;
+    _out.send(ListenError(message));
+  }
+}

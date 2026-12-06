@@ -1,0 +1,79 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tradai/pipeline/model_cache.dart';
+
+void main() {
+  late List<String> disposed;
+  String Function() loader(String value, List<String> loads) => () {
+    loads.add(value);
+    return value;
+  };
+  void dispose(String value) => disposed.add(value);
+
+  setUp(() => disposed = []);
+
+  test('loads once and returns the cached value', () {
+    final cache = ModelCache(100);
+    final loads = <String>[];
+    expect(cache.obtain('a', 40, loader('A', loads), dispose), 'A');
+    expect(cache.obtain('a', 40, loader('A2', loads), dispose), 'A');
+    expect(loads, ['A']);
+    expect(cache.usedBytes, 40);
+  });
+
+  test('evicts the least recently used entries until the new one fits', () {
+    final cache = ModelCache(100);
+    final loads = <String>[];
+    cache.obtain('a', 40, loader('A', loads), dispose);
+    cache.obtain('b', 40, loader('B', loads), dispose);
+    cache.obtain('a', 40, loader('A', loads), dispose); // a is now newest
+    cache.obtain('c', 40, loader('C', loads), dispose);
+    expect(disposed, ['B']);
+    expect(cache.usedBytes, 80);
+    cache.obtain('b', 40, loader('B', loads), dispose);
+    expect(disposed, ['B', 'A']);
+    expect(loads, ['A', 'B', 'C', 'B']);
+  });
+
+  test('evicts several entries for one large entry', () {
+    final cache = ModelCache(100);
+    cache.obtain('a', 30, () => 'A', dispose);
+    cache.obtain('b', 30, () => 'B', dispose);
+    cache.obtain('c', 30, () => 'C', dispose);
+    cache.obtain('d', 80, () => 'D', dispose);
+    expect(disposed, ['A', 'B', 'C']);
+    expect(cache.usedBytes, 80);
+  });
+
+  test('always allows one entry larger than the budget', () {
+    final cache = ModelCache(10);
+    cache.obtain('a', 5, () => 'A', dispose);
+    expect(cache.obtain('big', 50, () => 'BIG', dispose), 'BIG');
+    expect(disposed, ['A']);
+    expect(cache.usedBytes, 50);
+    cache.obtain('b', 5, () => 'B', dispose);
+    expect(disposed, ['A', 'BIG']);
+  });
+
+  test('evict and clear dispose entries and free their bytes', () {
+    final cache = ModelCache(100);
+    cache.obtain('a', 10, () => 'A', dispose);
+    cache.obtain('b', 20, () => 'B', dispose);
+    cache.evict('a');
+    cache.evict('missing');
+    expect(disposed, ['A']);
+    expect(cache.usedBytes, 20);
+    cache.clear();
+    expect(disposed, ['A', 'B']);
+    expect(cache.usedBytes, 0);
+  });
+
+  test('a failing load caches nothing', () {
+    final cache = ModelCache(100);
+    expect(
+      () => cache.obtain<String>('a', 10, () => throw StateError('x'), dispose),
+      throwsStateError,
+    );
+    expect(cache.usedBytes, 0);
+    expect(cache.contains('a'), isFalse);
+  });
+}

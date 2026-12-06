@@ -1,0 +1,483 @@
+// Opt-in tests that run the real speech models through the real sherpa-onnx,
+// piper-phonemize and ONNX Runtime libraries.
+//
+// They are skipped unless all of these variables are set:
+//   TRADAI_SHERPA_LIB      folder holding libsherpa-onnx-c-api.so
+//   TRADAI_PHONEMIZE_LIB   folder holding libpiper_phonemize_core.so
+//   TRADAI_ESPEAK_DATA     the espeak-ng-data folder
+//   TRADAI_ORT_LIB         the libonnxruntime.so file (use the one that sits
+//                          next to the sherpa-onnx library)
+//   TRADAI_PACKS_ROOT      folder with the installed packs
+// A path to a library file is accepted where a folder is expected.
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
+import 'package:tradai/catalog/catalog.dart';
+import 'package:tradai/pipeline/audio_utils.dart';
+import 'package:tradai/pipeline/listen_worker.dart';
+import 'package:tradai/pipeline/recognizer.dart';
+import 'package:tradai/pipeline/speak_worker.dart';
+import 'package:tradai/pipeline/synthesizer.dart';
+import 'package:tradai/pipeline/utterance_segmenter.dart';
+
+const _variables = [
+  'TRADAI_SHERPA_LIB',
+  'TRADAI_PHONEMIZE_LIB',
+  'TRADAI_ESPEAK_DATA',
+  'TRADAI_ORT_LIB',
+  'TRADAI_PACKS_ROOT',
+];
+
+String? _env(String name) {
+  final value = Platform.environment[name];
+  return value == null || value.isEmpty ? null : value;
+}
+
+/// Timings go to stdout so they show up in the test output.
+void _report(String message) => stdout.writeln(message);
+
+String _folderOf(String path) =>
+    path.endsWith('.so') ? File(path).parent.path : path;
+
+String _packDir(String packId) =>
+    '${_env('TRADAI_PACKS_ROOT')}${Platform.pathSeparator}$packId';
+
+void _requirePacks(List<String> ids) {
+  for (final id in ids) {
+    expect(
+      File('${_packDir(id)}${Platform.pathSeparator}.installed').existsSync(),
+      isTrue,
+      reason: 'pack $id is not installed in ${_env('TRADAI_PACKS_ROOT')}',
+    );
+  }
+}
+
+/// 16 kHz audio of [text] spoken by the voice of [language], padded with one
+/// second of silence on each side.
+({Float32List audio, double speechSeconds, double rtf}) _speak(
+  String language,
+  String text,
+) {
+  final voice = Catalog.voiceFor(language);
+  final tts = Synthesizer(voice, _packDir(voice.packId));
+  try {
+    final watch = Stopwatch()..start();
+    final samples = tts.synthesize(text);
+    watch.stop();
+    final seconds = samples.length / tts.sampleRate;
+    expect(samples, isNotEmpty);
+    final rtf = watch.elapsedMicroseconds / 1e6 / seconds;
+    _report(
+      'TTS $language: ${seconds.toStringAsFixed(2)} s of speech in '
+      '${watch.elapsedMilliseconds} ms (real-time factor '
+      '${rtf.toStringAsFixed(2)}, ${tts.sampleRate} Hz)',
+    );
+    final resampled = resampleLinear(samples, tts.sampleRate, 16000);
+    return (
+      audio: _padWithSilence(resampled),
+      speechSeconds: seconds,
+      rtf: rtf,
+    );
+  } finally {
+    tts.free();
+  }
+}
+
+Float32List _padWithSilence(Float32List speech) =>
+    concatFloat32([Float32List(16000), speech, Float32List(16000)]);
+
+/// Frames of 100 ms.
+Iterable<Float32List> _frames(Float32List audio) sync* {
+  for (var i = 0; i < audio.length; i += 1600) {
+    final end = i + 1600 > audio.length ? audio.length : i + 1600;
+    yield Float32List.sublistView(audio, i, end);
+  }
+}
+
+class _Run {
+  _Run(this.events, this.elapsed);
+
+  final List<SegmenterEvent> events;
+  final Duration elapsed;
+
+  List<String> get finals => [
+    for (final e in events)
+      if (e is UtteranceEnded) e.text,
+  ];
+}
+
+_Run _recognize(UtteranceSegmenter segmenter, Float32List audio) {
+  final events = <SegmenterEvent>[];
+  final watch = Stopwatch()..start();
+  for (final frame in _frames(audio)) {
+    events.addAll(segmenter.feed(frame));
+  }
+  events.addAll(segmenter.flush());
+  watch.stop();
+  return _Run(events, watch.elapsed);
+}
+
+void _reportAsr(String label, _Run run, Float32List audio) {
+  final seconds = audio.length / 16000;
+  _report(
+    'ASR $label: ${run.elapsed.inMilliseconds} ms for '
+    '${seconds.toStringAsFixed(2)} s of audio '
+    '(${(run.elapsed.inMilliseconds / seconds).toStringAsFixed(0)} ms per '
+    'second), final: "${run.finals.join(' | ')}"',
+  );
+}
+
+void main() {
+  final missing = [
+    for (final v in _variables)
+      if (_env(v) == null) v,
+  ];
+  final skip = missing.isEmpty
+      ? false
+      : 'Set ${missing.join(', ')} to run the model tests.';
+
+  setUpAll(() {
+    if (missing.isNotEmpty) return;
+    sherpa.initBindings(_folderOf(_env('TRADAI_SHERPA_LIB')!));
+    Synthesizer.initializePhonemizer(
+      espeakDataDir: _env('TRADAI_ESPEAK_DATA')!,
+      libraryDir: _folderOf(_env('TRADAI_PHONEMIZE_LIB')!),
+    );
+  });
+
+  /// Speaks [text] with the voice of [language], then recognizes it with
+  /// [asrModel] through the segmenter and checks the text.
+  void roundTrip({
+    required String language,
+    required String text,
+    required AsrModel asrModel,
+    required List<String> expected,
+  }) {
+    _requirePacks([vadPackId, Catalog.voiceFor(language).packId]);
+    _requirePacks([asrModel.packId]);
+    final spoken = _speak(language, text);
+    final vad = SileroSpeechDetector.fromPack(Catalog.vad, _packDir(vadPackId));
+    final asr = SherpaStreamingRecognizer(
+      asrModel,
+      _packDir(asrModel.packId),
+      language: language,
+    );
+    try {
+      final segmenter = UtteranceSegmenter(vad, asr);
+      final run = _recognize(segmenter, spoken.audio);
+      _reportAsr('${asrModel.packId} $language', run, spoken.audio);
+      expect(run.finals, hasLength(1), reason: '${run.events}');
+      final result = run.finals.single.toLowerCase();
+      for (final word in expected) {
+        expect(result, contains(word));
+      }
+      expect(run.events.first, isA<SpeechStarted>());
+      expect(run.events.whereType<PartialText>(), isNotEmpty);
+
+      // The recognizer must be reusable for a second utterance.
+      final again = _recognize(segmenter, spoken.audio);
+      expect(again.finals, hasLength(1), reason: '${again.events}');
+      for (final word in expected) {
+        expect(again.finals.single.toLowerCase(), contains(word));
+      }
+    } finally {
+      asr.free();
+      vad.free();
+    }
+  }
+
+  group('round trip: TTS, VAD and streaming ASR', () {
+    test(
+      'English',
+      () {
+        roundTrip(
+          language: 'en',
+          text: 'Good morning, where is the train station?',
+          asrModel: Catalog.recognizers['asr-en']!,
+          expected: ['morning', 'station'],
+        );
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+
+    test(
+      'Spanish',
+      () {
+        roundTrip(
+          language: 'es',
+          text: '¿Dónde está la estación de tren?',
+          asrModel: Catalog.recognizers['asr-es']!,
+          expected: ['estación'],
+        );
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+
+    test(
+      'Nemotron English',
+      () {
+        roundTrip(
+          language: 'en',
+          text: 'Good morning, where is the train station?',
+          asrModel: Catalog.recognizers[nemotronPackId]!,
+          expected: ['morning', 'station'],
+        );
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 5)),
+    );
+
+    test(
+      'Nemotron Spanish',
+      () {
+        roundTrip(
+          language: 'es',
+          text: '¿Dónde está la estación de tren?',
+          asrModel: Catalog.recognizers[nemotronPackId]!,
+          expected: ['estación'],
+        );
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 5)),
+    );
+  });
+
+  test(
+    'SpeakWorker translates es to fr through English and speaks',
+    () async {
+      _requirePacks(['mt-es-en', 'mt-en-fr', Catalog.voiceFor('fr').packId]);
+      final worker = await SpeakWorker.spawn(
+        SpeakConfig(
+          packsDir: _env('TRADAI_PACKS_ROOT')!,
+          budgetBytes: 600 * 1024 * 1024,
+          espeakDataDir: _env('TRADAI_ESPEAK_DATA')!,
+          ortLibPath: _env('TRADAI_ORT_LIB'),
+          sherpaLibPath: _folderOf(_env('TRADAI_SHERPA_LIB')!),
+          phonemizeLibPath: _folderOf(_env('TRADAI_PHONEMIZE_LIB')!),
+        ),
+      );
+      final events = <SpeakEvent>[];
+      final finished = <int, Completer<void>>{
+        7: Completer<void>(),
+        8: Completer<void>(),
+      };
+      final clock = Stopwatch()..start();
+      final stamps = <int>[];
+      final subscription = worker.events.listen((event) {
+        events.add(event);
+        stamps.add(clock.elapsedMilliseconds);
+        if (event is SpeakDone || event is SpeakError) {
+          finished[event.requestId]?.complete();
+        }
+      });
+      try {
+        final preload = Stopwatch()..start();
+        await worker.preload('es', 'fr');
+        _report(
+          'SpeakWorker preload es->fr: ${preload.elapsedMilliseconds} ms',
+        );
+
+        final watch = Stopwatch()..start();
+        worker.request(
+          const SpeakRequest(
+            id: 7,
+            text: 'Hola, ¿cómo estás? Me llamo Ana.',
+            from: 'es',
+            to: 'fr',
+          ),
+        );
+        await finished[7]!.future.timeout(const Duration(minutes: 2));
+        _report(
+          'SpeakWorker request (2 sentences, models already loaded): '
+          '${watch.elapsedMilliseconds} ms',
+        );
+
+        expect(events.whereType<SpeakError>(), isEmpty, reason: '$events');
+        expect(events.every((e) => e.requestId == 7), isTrue);
+        final sentences = events.whereType<SpeakSentence>().toList();
+        final audio = events.whereType<SpeakAudio>().toList();
+        expect(sentences, hasLength(2));
+        expect(audio, hasLength(2));
+        for (final s in sentences) {
+          _report('  ${s.index}: "${s.source}" -> "${s.translation}"');
+          expect(s.translation.trim(), isNotEmpty);
+        }
+        for (final a in audio) {
+          expect(a.sampleRate, 22050);
+          expect(a.samples, isNotEmpty);
+        }
+        expect(events.last, isA<SpeakDone>());
+        // Each sentence is reported before its audio.
+        expect(events.indexOf(sentences[0]) < events.indexOf(audio[0]), isTrue);
+
+        // A second request on the warm worker.
+        events.clear();
+        stamps.clear();
+        final warmStart = clock.elapsedMilliseconds;
+        final warm = Stopwatch()..start();
+        worker.request(
+          const SpeakRequest(
+            id: 8,
+            text: 'Buenos días. ¿Dónde está la estación?',
+            from: 'es',
+            to: 'fr',
+          ),
+        );
+        await finished[8]!.future.timeout(const Duration(minutes: 1));
+        _report(
+          'SpeakWorker second request, 2 sentences (translate + synthesize): '
+          '${warm.elapsedMilliseconds} ms',
+        );
+        // Time between consecutive events: translation (sentence after the
+        // previous step) and synthesis (audio after its sentence).
+        var previous = warmStart;
+        for (var i = 0; i < events.length; i++) {
+          final event = events[i];
+          if (event is SpeakSentence) {
+            _report(
+              '  sentence ${event.index}: translation '
+              '${stamps[i] - previous} ms',
+            );
+          } else if (event is SpeakAudio) {
+            _report(
+              '  sentence ${event.index}: synthesis ${stamps[i] - previous} '
+              'ms for ${(event.samples.length / event.sampleRate).toStringAsFixed(2)} s of audio',
+            );
+          }
+          previous = stamps[i];
+        }
+        expect(events.last, isA<SpeakDone>());
+      } finally {
+        await subscription.cancel();
+        await worker.dispose();
+      }
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  test(
+    'SpeakWorker cancels between sentences and skips same-language '
+    'translation',
+    () async {
+      _requirePacks([Catalog.voiceFor('en').packId]);
+      final worker = await SpeakWorker.spawn(
+        SpeakConfig(
+          packsDir: _env('TRADAI_PACKS_ROOT')!,
+          budgetBytes: 600 * 1024 * 1024,
+          espeakDataDir: _env('TRADAI_ESPEAK_DATA')!,
+          ortLibPath: _env('TRADAI_ORT_LIB'),
+          sherpaLibPath: _folderOf(_env('TRADAI_SHERPA_LIB')!),
+          phonemizeLibPath: _folderOf(_env('TRADAI_PHONEMIZE_LIB')!),
+        ),
+      );
+      final events = <SpeakEvent>[];
+      final finished = <int>{};
+      final both = Completer<void>();
+      final subscription = worker.events.listen((event) {
+        events.add(event);
+        if (event is SpeakAudio && event.requestId == 1 && event.index == 0) {
+          worker.cancel(1);
+        }
+        if (event is SpeakDone) {
+          finished.add(event.requestId);
+          if (finished.length == 2) both.complete();
+        }
+      });
+      try {
+        worker.request(
+          const SpeakRequest(
+            id: 1,
+            text: 'First sentence here. Second sentence here. Third one here.',
+            from: 'en',
+            to: 'en',
+          ),
+        );
+        worker.request(
+          const SpeakRequest(
+            id: 2,
+            text: 'Just one sentence.',
+            from: 'en',
+            to: 'en',
+          ),
+        );
+        await both.future.timeout(const Duration(minutes: 2));
+        final first = events.where((e) => e.requestId == 1);
+        expect(first.whereType<SpeakAudio>().length, lessThan(3));
+        expect(first.whereType<SpeakDone>().single.cancelled, isTrue);
+        final sentences = events.whereType<SpeakSentence>().toList();
+        expect(sentences.first.translation, sentences.first.source);
+        expect(
+          events.where((e) => e.requestId == 2).whereType<SpeakAudio>(),
+          hasLength(1),
+        );
+        // FIFO: request 2 starts after request 1 is done.
+        final doneOne = events.indexWhere(
+          (e) => e is SpeakDone && e.requestId == 1,
+        );
+        final startTwo = events.indexWhere((e) => e.requestId == 2);
+        expect(doneOne < startTwo, isTrue);
+      } finally {
+        await subscription.cancel();
+        await worker.dispose();
+      }
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  test(
+    'ListenWorker recognizes synthesized English in an isolate',
+    () async {
+      _requirePacks([vadPackId, 'asr-en', Catalog.voiceFor('en').packId]);
+      final spoken = _speak('en', 'Good morning, where is the train station?');
+      final worker = await ListenWorker.spawn(
+        ListenConfig(
+          packsDir: _env('TRADAI_PACKS_ROOT')!,
+          budgetBytes: 400 * 1024 * 1024,
+          sherpaLibPath: _folderOf(_env('TRADAI_SHERPA_LIB')!),
+        ),
+      );
+      final events = <ListenEvent>[];
+      final final_ = Completer<ListenFinal>();
+      final subscription = worker.events.listen((event) {
+        events.add(event);
+        if (event is ListenFinal && !final_.isCompleted) final_.complete(event);
+        if (event is ListenError && !final_.isCompleted) {
+          final_.completeError(StateError(event.message));
+        }
+      });
+      try {
+        // Frames before a language is set are dropped.
+        worker.feed(Float32List(1600));
+        final load = Stopwatch()..start();
+        await worker.setLanguage('en');
+        _report('ListenWorker setLanguage en: ${load.elapsedMilliseconds} ms');
+        final watch = Stopwatch()..start();
+        for (final frame in _frames(spoken.audio)) {
+          worker.feed(frame);
+        }
+        final result = await final_.future.timeout(const Duration(minutes: 1));
+        _report(
+          'ListenWorker: final after ${watch.elapsedMilliseconds} ms: '
+          '"${result.text}"',
+        );
+        expect(result.language, 'en');
+        expect(result.text.toLowerCase(), contains('morning'));
+        expect(result.text.toLowerCase(), contains('station'));
+        expect(events.first, isA<ListenSpeechStarted>());
+        expect(events.whereType<ListenPartial>(), isNotEmpty);
+      } finally {
+        await subscription.cancel();
+        await worker.dispose();
+      }
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+}
