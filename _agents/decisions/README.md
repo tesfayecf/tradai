@@ -19,4 +19,5 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0006](0006-opus-mt-onnx-through-our-own-ffi.md) | Translation with Opus-MT ONNX models through our own ONNX Runtime FFI | Accepted | 2026-12-06 |
 | [0007](0007-piper-voices-and-gpl-licence.md) | Piper voices with piper_phonemize; the app is GPL-3.0 | Accepted | 2026-12-06 |
 | [0008](0008-pack-delivery-download-or-folder-import.md) | Packs are downloaded in the app or imported from a folder | Accepted | 2026-12-06 |
+| [0009](0009-docker-emulator-for-end-to-end-tests.md) | End-to-end tests run on an Android emulator in Docker | Accepted | 2026-12-06 |
 | [0010](0010-offline-recognizer-and-own-opus-mt-exports.md) | An offline recognizer for Catalan and Slovak, and our own Opus-MT exports | Accepted | 2026-12-06 |

@@ -108,6 +108,41 @@ flutter test integration_test/device_pipeline_test.dart -d <device id>
 On a 4 GB Android 15 x86_64 emulator (2026-12-06): speak isolate ready in 1.9 s, two sentences
 translated and synthesized in 1.7 s, recognizer ready in 4.1 s, 2.7 s of speech recognized in 0.45 s.
 
+### Emulator in Docker
+
+`tool/emulator.sh` runs a headless Android 15 x86_64 emulator (4 GB RAM) in Docker
+([decision 0009](_agents/decisions/0009-docker-emulator-for-end-to-end-tests.md)). It needs Docker
+and KVM (`/dev/kvm`). The AVD, with installed apps and packs, is kept in a Docker volume.
+
+```bash
+tool/emulator.sh build                  # once: builds the image (about 6 GB)
+tool/emulator.sh up                     # boots and runs adb connect 127.0.0.1:15555
+tool/emulator.sh install                # the x86_64 release APK (build it first)
+tool/emulator.sh screenshot shot.png
+tool/emulator.sh mic speech.wav         # 16-bit WAV into the microphone (gRPC)
+tool/emulator.sh record 10 out.wav      # what the emulator plays, 16 kHz mono
+tool/emulator.sh down                   # stop; reset also deletes the AVD volume
+```
+
+Use `adb -s 127.0.0.1:15555 ...` or `flutter run -d 127.0.0.1:15555` like any device; to see and
+use the screen, run `scrcpy -s 127.0.0.1:15555`.
+
+### End-to-end tests
+
+`tool/e2e/run.sh <packs-dir>` tests the release app on the Docker emulator: it installs it, imports
+the packs through the folder picker, and for English→Spanish, Spanish→English, Catalan→Slovak and
+Slovak→Catalan plays a sentence into the microphone, checks the caption and translation on screen
+and that the translation is played. `E2E_INTEGRATION=1` adds the device test above. Screenshots and
+recordings go to `build/e2e/`. The packs folder must hold the packs the script lists; the speech
+files in `tool/e2e/speech/` are regenerated with
+`tool/model_tests.sh <packs-dir> tool/e2e/speech_fixtures_test.dart`.
+
+```bash
+flutter build apk --release --split-per-abi
+tool/emulator.sh build
+tool/e2e/run.sh <packs-dir>
+```
+
 ## Common tasks
 
 - Add a language: [`add-a-language.md`](_agents/workflows/add-a-language.md).

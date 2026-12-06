@@ -41,3 +41,7 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   loading (about 435 MB PSS with English and Spanish loaded) and the device test. Not verified:
   a real microphone and speaker (half-duplex and echo in a room), ARM performance on a budget phone,
   and armeabi-v7a devices.
+- **Quiet speaker stream in the emulator (2026-12-06).** Speech recorded through the emulator's
+  gRPC `streamAudio` peaks around -27 dBFS (about -40 dBFS RMS) at any media volume. Not checked on
+  a phone whether the app's playback level is low.
+

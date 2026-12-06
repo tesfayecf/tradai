@@ -35,4 +35,15 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
   ([decision 0008](../decisions/0008-pack-delivery-download-or-folder-import.md)).
 - **`flutter test integration_test` uninstalls the app first (2026-12-06),** which deletes its packs;
   the device test installs the packs it needs itself.
+- **The emulator's PulseAudio client does not work in Docker (2026-12-06);** use its gRPC audio API
+  ([decision 0009](../decisions/0009-docker-emulator-for-end-to-end-tests.md)).
+- **uiautomator sees Flutter labels as `content-desc`, not `text` (2026-12-06);** a `Badge` label
+  replaced the packs button's tooltip, so it now has an explicit `Semantics` label.
+- **A split release APK cannot be replaced by a debug build (2026-12-06):** its version code is
+  higher (4001 for x86_64), so uninstall before `flutter test integration_test`.
+- **A pack can be complete in size and wrong in content (2026-12-06).** The Docker emulator's data
+  disk runs with `cache=unsafe`; when the container died right after an import, the Silero VAD file
+  kept its size but not its bytes, sherpa-onnx failed with "Protobuf parsing failed", and a new
+  import skipped the file because the size matched. Installers now fsync before renaming and
+  writing the marker, and the importer always copies.
 
