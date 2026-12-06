@@ -110,29 +110,61 @@ class VadModel {
   final String model;
 }
 
-/// A streaming transducer recognizer inside its pack.
+/// How a recognizer is run.
+enum AsrKind {
+  /// A sherpa-onnx streaming transducer (encoder, decoder and joiner): it
+  /// decodes while the audio arrives.
+  streamingTransducer,
+
+  /// The sherpa-onnx Omnilingual ASR CTC model: it is offline, so it decodes
+  /// the whole utterance buffered so far each time.
+  offlineOmnilingualCtc,
+}
+
+/// A speech recognizer inside its pack.
 class AsrModel {
+  /// A streaming transducer.
   const AsrModel({
     required this.packId,
-    required this.encoder,
-    required this.decoder,
-    required this.joiner,
+    required String this.encoder,
+    required String this.decoder,
+    required String this.joiner,
     required this.tokens,
     required this.languages,
     this.languageOptions = const {},
-  });
+  }) : kind = AsrKind.streamingTransducer,
+       model = null;
+
+  /// The offline Omnilingual CTC model, which is language-agnostic and so
+  /// takes no language option.
+  const AsrModel.omnilingual({
+    required this.packId,
+    required String this.model,
+    required this.tokens,
+    required this.languages,
+  }) : kind = AsrKind.offlineOmnilingualCtc,
+       encoder = null,
+       decoder = null,
+       joiner = null,
+       languageOptions = const {};
 
   /// Pack holding the model.
   final String packId;
 
-  /// Encoder file.
-  final String encoder;
+  /// How the model is run.
+  final AsrKind kind;
 
-  /// Decoder file.
-  final String decoder;
+  /// Encoder file of a streaming transducer, otherwise null.
+  final String? encoder;
 
-  /// Joiner file.
-  final String joiner;
+  /// Decoder file of a streaming transducer, otherwise null.
+  final String? decoder;
+
+  /// Joiner file of a streaming transducer, otherwise null.
+  final String? joiner;
+
+  /// Model file of an offline CTC model, otherwise null.
+  final String? model;
 
   /// Token table.
   final String tokens;
@@ -140,12 +172,18 @@ class AsrModel {
   /// Languages this recognizer understands.
   final Set<String> languages;
 
-  /// For multilingual models: value of the per-stream `language` option for
-  /// each language code. Empty for single-language models.
+  /// For multilingual streaming models: value of the per-stream `language`
+  /// option for each language code. Empty for the other models.
   final Map<String, String> languageOptions;
 
-  /// Whether one model serves several languages.
-  bool get isMultilingual => languages.length > 1;
+  /// Whether one streaming model serves several languages and so needs the
+  /// `language` option. The offline Omnilingual model serves several but
+  /// takes none.
+  bool get isMultilingual =>
+      kind == AsrKind.streamingTransducer && languages.length > 1;
+
+  /// Every file of the model, relative to the pack folder.
+  List<String> get files => [?encoder, ?decoder, ?joiner, ?model, tokens];
 }
 
 /// A Piper VITS voice inside its pack.
@@ -234,6 +272,12 @@ const _sherpaTts =
     'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models';
 const _hf = 'https://huggingface.co/Xenova';
 
+/// GitHub release holding our own Opus-MT ONNX exports, one asset per file
+/// named `opus-mt-<from>-<to>.<file>` (see DEVELOP.md, "Exporting translation
+/// models").
+const _ownModels =
+    'https://github.com/tesfayecf/tradai/releases/download/models-1';
+
 /// Language code of the pivot language for translation.
 const pivotLanguage = 'en';
 
@@ -242,6 +286,9 @@ const vadPackId = 'vad-silero-v5';
 
 /// Pack id of the multilingual high-tier recognizer.
 const nemotronPackId = 'asr-nemotron-3.5-streaming';
+
+/// Pack id of the offline Omnilingual recognizer (Catalan and Slovak).
+const omnilingualPackId = 'asr-omnilingual';
 
 /// Pack id of the translation direction [from] → [to].
 String translationPackId(String from, String to) => 'mt-$from-$to';
@@ -293,6 +340,20 @@ class Catalog {
       nativeName: '中文',
       asrPackId: 'asr-zh',
       voicePackId: 'voice-zh',
+    ),
+    Language(
+      code: 'ca',
+      englishName: 'Catalan',
+      nativeName: 'Català',
+      asrPackId: omnilingualPackId,
+      voicePackId: 'voice-ca',
+    ),
+    Language(
+      code: 'sk',
+      englishName: 'Slovak',
+      nativeName: 'Slovenčina',
+      asrPackId: omnilingualPackId,
+      voicePackId: 'voice-sk',
     ),
   ];
 
@@ -358,7 +419,7 @@ class Catalog {
       decoder: 'decoder.int8.onnx',
       joiner: 'joiner.int8.onnx',
       tokens: 'tokens.txt',
-      languages: {'en', 'es', 'fr', 'de', 'ru', 'zh'},
+      languages: {'en', 'es', 'fr', 'de', 'ru', 'zh', 'sk'},
       languageOptions: {
         'en': 'en',
         'es': 'es',
@@ -366,7 +427,14 @@ class Catalog {
         'de': 'de',
         'ru': 'ru',
         'zh': 'zh',
+        'sk': 'sk',
       },
+    ),
+    omnilingualPackId: AsrModel.omnilingual(
+      packId: omnilingualPackId,
+      model: 'model.int8.onnx',
+      tokens: 'tokens.txt',
+      languages: {'ca', 'sk'},
     ),
   };
 
@@ -420,11 +488,27 @@ class Catalog {
       language: 'zh',
       espeakVoice: 'cmn',
     ),
+    'voice-ca': VoiceModel(
+      packId: 'voice-ca',
+      model: 'ca_ES-upc_ona-medium.onnx',
+      modelConfig: 'ca_ES-upc_ona-medium.onnx.json',
+      tokens: 'tokens.txt',
+      language: 'ca',
+      espeakVoice: 'ca',
+    ),
+    'voice-sk': VoiceModel(
+      packId: 'voice-sk',
+      model: 'sk_SK-lili-medium.onnx',
+      modelConfig: 'sk_SK-lili-medium.onnx.json',
+      tokens: 'tokens.txt',
+      language: 'sk',
+      espeakVoice: 'sk',
+    ),
   };
 
   /// Translation directions by pack id.
   static final Map<String, TranslationModel> translations = {
-    for (final code in ['es', 'fr', 'de', 'ru', 'zh']) ...{
+    for (final code in ['es', 'fr', 'de', 'ru', 'zh', 'ca', 'sk']) ...{
       translationPackId('en', code): TranslationModel(
         packId: translationPackId('en', code),
         from: 'en',
@@ -454,12 +538,15 @@ class Catalog {
   static ModelPack pack(String id) =>
       packs[id] ?? (throw ArgumentError.value(id, 'id', 'unknown pack'));
 
-  /// The recognizer for [language]: Nemotron when [useNemotron] is set,
-  /// otherwise the language's own streaming model.
-  static AsrModel recognizerFor(String language, {required bool useNemotron}) =>
-      useNemotron
-      ? recognizers[nemotronPackId]!
-      : recognizers[Catalog.language(language).asrPackId]!;
+  /// The recognizer for [language]: Nemotron when [useNemotron] is set and it
+  /// understands the language, otherwise the language's own model (for
+  /// Catalan, which Nemotron lacks, the offline Omnilingual one).
+  static AsrModel recognizerFor(String language, {required bool useNemotron}) {
+    final nemotron = recognizers[nemotronPackId]!;
+    return useNemotron && nemotron.languages.contains(language)
+        ? nemotron
+        : recognizers[Catalog.language(language).asrPackId]!;
+  }
 
   /// The voice for [language].
   static VoiceModel voiceFor(String language) =>
@@ -503,7 +590,9 @@ class Catalog {
 }
 
 const _opusMtLicence =
-    'Opus-MT by Helsinki-NLP (CC-BY 4.0), ONNX export by Xenova.';
+    'Opus-MT by Helsinki-NLP (Apache-2.0), ONNX export by Xenova.';
+const _ownOpusMtLicence =
+    'Opus-MT by Helsinki-NLP (Apache-2.0), ONNX export by this project.';
 const _piperLicence = 'Piper voice; see the MODEL_CARD in the pack.';
 
 ModelPack _asrPack(
@@ -536,8 +625,9 @@ ModelPack _voicePack(
   String title,
   String archive,
   int bytes,
-  int memoryBytes,
-) => ModelPack(
+  int memoryBytes, {
+  String licence = _piperLicence,
+}) => ModelPack(
   id: id,
   kind: PackKind.voice,
   title: title,
@@ -550,41 +640,61 @@ ModelPack _voicePack(
     ),
   ],
   memoryBytes: memoryBytes,
-  licence: _piperLicence,
+  licence: licence,
 );
 
 /// Sizes of one Opus-MT direction: config, vocab, source spm, target spm,
 /// encoder, decoder.
 ModelPack _mtPack(String from, String to, List<int> sizes) {
   final repo = '$_hf/opus-mt-$from-$to/resolve/main';
+  return _mtPackFrom(
+    from,
+    to,
+    sizes,
+    url: (file) => file.endsWith('.onnx') ? '$repo/onnx/$file' : '$repo/$file',
+    licence: _opusMtLicence,
+  );
+}
+
+/// Like [_mtPack] for a direction exported by this project (no Xenova export
+/// exists): each file is a release asset named `opus-mt-<from>-<to>.<file>`.
+ModelPack _ownMtPack(String from, String to, List<int> sizes) => _mtPackFrom(
+  from,
+  to,
+  sizes,
+  url: (file) => '$_ownModels/opus-mt-$from-$to.$file',
+  licence: _ownOpusMtLicence,
+);
+
+ModelPack _mtPackFrom(
+  String from,
+  String to,
+  List<int> sizes, {
+  required String Function(String file) url,
+  required String licence,
+}) {
   return ModelPack(
     id: translationPackId(from, to),
     kind: PackKind.translation,
     title: 'Translation ${from.toUpperCase()} → ${to.toUpperCase()}',
     sources: [
-      FileSource(
-        url: '$repo/config.json',
-        bytes: sizes[0],
-        path: 'config.json',
-      ),
-      FileSource(url: '$repo/vocab.json', bytes: sizes[1], path: 'vocab.json'),
-      FileSource(url: '$repo/source.spm', bytes: sizes[2], path: 'source.spm'),
-      FileSource(url: '$repo/target.spm', bytes: sizes[3], path: 'target.spm'),
-      FileSource(
-        url: '$repo/onnx/encoder_model_quantized.onnx',
-        bytes: sizes[4],
-        path: 'encoder_model_quantized.onnx',
-      ),
-      FileSource(
-        url: '$repo/onnx/decoder_model_quantized.onnx',
-        bytes: sizes[5],
-        path: 'decoder_model_quantized.onnx',
-      ),
+      for (final (i, file) in _mtFiles.indexed)
+        FileSource(url: url(file), bytes: sizes[i], path: file),
     ],
     memoryBytes: sizes[4] + sizes[5],
-    licence: _opusMtLicence,
+    licence: licence,
   );
 }
+
+/// The files of an Opus-MT pack, in the order of the sizes list.
+const _mtFiles = [
+  'config.json',
+  'vocab.json',
+  'source.spm',
+  'target.spm',
+  'encoder_model_quantized.onnx',
+  'decoder_model_quantized.onnx',
+];
 
 final List<ModelPack> _packs = [
   const ModelPack(
@@ -658,6 +768,15 @@ final List<ModelPack> _packs = [
     'NVIDIA Nemotron 3.5 ASR (see README in the pack).',
     highTierOnly: true,
   ),
+  _asrPack(
+    omnilingualPackId,
+    'Speech recognition, Catalan and Slovak (Omnilingual)',
+    'sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-v2-int8-2026-02-05',
+    292313120,
+    365841453,
+    'Omnilingual ASR CTC 300M v2 by Meta Platforms (Apache-2.0), int8 '
+        'export by sherpa-onnx.',
+  ),
   _voicePack(
     'voice-en',
     'Voice English (Amy)',
@@ -700,6 +819,24 @@ final List<ModelPack> _packs = [
     67255926,
     63201423,
   ),
+  _voicePack(
+    'voice-ca',
+    'Voice Catalan (Ona)',
+    'vits-piper-ca_ES-upc_ona-medium-int8',
+    21037706,
+    18579711,
+    licence:
+        'Piper voice upc_ona; dataset CC BY-SA 3.0 ES (see the MODEL_CARD '
+        'in the pack).',
+  ),
+  _voicePack(
+    'voice-sk',
+    'Voice Slovak (Lili)',
+    'vits-piper-sk_SK-lili-medium-int8',
+    21281868,
+    18681745,
+    licence: 'Piper voice lili; dataset CC0 (see the MODEL_CARD in the pack).',
+  ),
   _mtPack('en', 'es', [1468, 1720044, 801636, 825924, 52899742, 59842102]),
   _mtPack('es', 'en', [1433, 1720044, 825924, 801636, 52899742, 59842102]),
   _mtPack('en', 'fr', [1411, 1458196, 778395, 802397, 50090398, 57010810]),
@@ -710,4 +847,8 @@ final List<ModelPack> _packs = [
   _mtPack('ru', 'en', [1376, 2726796, 1080169, 802781, 51628446, 58560874]),
   _mtPack('en', 'zh', [1503, 1747795, 806435, 804600, 52899742, 59842102]),
   _mtPack('zh', 'en', [1389, 1747906, 804677, 806530, 52899742, 59842102]),
+  _ownMtPack('en', 'ca', [1381, 1255491, 802656, 814870, 47894829, 83345535]),
+  _ownMtPack('ca', 'en', [1381, 1255491, 814870, 802656, 47894830, 83345536]),
+  _ownMtPack('en', 'sk', [1381, 1461131, 789505, 829895, 50337069, 88272945]),
+  _ownMtPack('sk', 'en', [1381, 1461131, 829895, 789505, 50337070, 88272946]),
 ];

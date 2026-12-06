@@ -171,7 +171,7 @@ Map<String, int?> _expectedFiles(ModelPack pack) {
   if (vad.packId == pack.id) files[vad.model] = null;
   final asr = Catalog.recognizers[pack.id];
   if (asr != null) {
-    for (final f in [asr.encoder, asr.decoder, asr.joiner, asr.tokens]) {
+    for (final f in asr.files) {
       files[f] = null;
     }
   }

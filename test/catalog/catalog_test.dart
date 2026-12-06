@@ -52,6 +52,184 @@ void main() {
       }
     });
 
+    test('Catalan and Slovak are offered with the Omnilingual recognizer', () {
+      for (final (code, native) in [('ca', 'Català'), ('sk', 'Slovenčina')]) {
+        final language = Catalog.language(code);
+        expect(language.nativeName, native);
+        expect(language.asrPackId, omnilingualPackId);
+        expect(language.voicePackId, 'voice-$code');
+        expect(Catalog.voiceFor(code).language, code);
+        expect(Catalog.voiceFor(code).espeakVoice, code);
+      }
+      final omni = Catalog.recognizers[omnilingualPackId]!;
+      expect(omni.kind, AsrKind.offlineOmnilingualCtc);
+      expect(omni.languages, {'ca', 'sk'});
+      expect(omni.model, 'model.int8.onnx');
+      expect(omni.files, ['model.int8.onnx', 'tokens.txt']);
+      expect(omni.isMultilingual, isFalse);
+      expect(omni.languageOptions, isEmpty);
+      final pack = Catalog.pack(omnilingualPackId);
+      expect(pack.kind, PackKind.asr);
+      expect(pack.highTierOnly, isFalse);
+      expect(pack.memoryBytes, 365841453);
+      expect(pack.licence, isNot(contains('see README')));
+      for (final streaming in Catalog.recognizers.values.where(
+        (m) => m.kind == AsrKind.streamingTransducer,
+      )) {
+        expect(streaming.model, isNull, reason: streaming.packId);
+        expect(streaming.files, hasLength(4), reason: streaming.packId);
+      }
+    });
+
+    test('recognizerFor picks Omnilingual for Catalan, with or without '
+        'Nemotron', () {
+      for (final nemotron in [false, true]) {
+        expect(
+          Catalog.recognizerFor('ca', useNemotron: nemotron).packId,
+          omnilingualPackId,
+        );
+      }
+    });
+
+    test('recognizerFor picks Omnilingual for Slovak, Nemotron when asked', () {
+      expect(
+        Catalog.recognizerFor('sk', useNemotron: false).packId,
+        omnilingualPackId,
+      );
+      final nemotron = Catalog.recognizerFor('sk', useNemotron: true);
+      expect(nemotron.packId, nemotronPackId);
+      expect(nemotron.languages, contains('sk'));
+      expect(nemotron.languageOptions['sk'], 'sk');
+    });
+
+    test('Nemotron still serves the first six languages', () {
+      for (final code in ['en', 'es', 'fr', 'de', 'ru', 'zh']) {
+        expect(
+          Catalog.recognizerFor(code, useNemotron: true).packId,
+          nemotronPackId,
+        );
+        expect(
+          Catalog.recognizerFor(code, useNemotron: false).packId,
+          'asr-$code',
+        );
+      }
+      expect(
+        Catalog.recognizers[nemotronPackId]!.languages,
+        isNot(contains('ca')),
+      );
+    });
+
+    test('every language a recognizer serves is in the catalog', () {
+      final codes = Catalog.languages.map((l) => l.code).toSet();
+      for (final model in Catalog.recognizers.values) {
+        expect(
+          codes.containsAll(model.languages),
+          isTrue,
+          reason: model.packId,
+        );
+        expect(
+          model.languageOptions.keys.toSet().difference(model.languages),
+          isEmpty,
+        );
+      }
+      for (final language in Catalog.languages) {
+        for (final nemotron in [false, true]) {
+          expect(
+            Catalog.recognizerFor(
+              language.code,
+              useNemotron: nemotron,
+            ).languages,
+            contains(language.code),
+          );
+        }
+      }
+    });
+
+    test('requiredPacks for ca and sk shares the Omnilingual pack', () {
+      final ids = Catalog.requiredPacks(
+        'ca',
+        'sk',
+        useNemotron: false,
+      ).map((p) => p.id).toList();
+      expect(
+        ids,
+        unorderedEquals([
+          vadPackId,
+          omnilingualPackId,
+          'voice-ca',
+          'voice-sk',
+          'mt-ca-en',
+          'mt-en-sk',
+          'mt-sk-en',
+          'mt-en-ca',
+        ]),
+      );
+    });
+
+    test(
+      'requiredPacks with Nemotron for ca and sk needs both recognizers',
+      () {
+        final ids = Catalog.requiredPacks(
+          'ca',
+          'sk',
+          useNemotron: true,
+        ).map((p) => p.id);
+        expect(ids.where((id) => id.startsWith('asr-')), [
+          omnilingualPackId,
+          nemotronPackId,
+        ]);
+      },
+    );
+
+    test('translationRoute pivots through English for Catalan and Slovak', () {
+      List<String> route(String a, String b) =>
+          Catalog.translationRoute(a, b).map((m) => m.packId).toList();
+      expect(route('ca', 'sk'), ['mt-ca-en', 'mt-en-sk']);
+      expect(route('sk', 'ca'), ['mt-sk-en', 'mt-en-ca']);
+      expect(route('ca', 'es'), ['mt-ca-en', 'mt-en-es']);
+      expect(route('zh', 'sk'), ['mt-zh-en', 'mt-en-sk']);
+      expect(route('en', 'ca'), ['mt-en-ca']);
+      expect(route('sk', 'en'), ['mt-sk-en']);
+      expect(Catalog.hasDirectTranslation('ca', 'sk'), isFalse);
+    });
+
+    test('the new translation models need no target-language token', () {
+      for (final pair in ['en-ca', 'ca-en', 'en-sk', 'sk-en']) {
+        expect(Catalog.translations['mt-$pair']!.targetLanguageToken, isNull);
+      }
+      expect(Catalog.translations['mt-en-zh']!.targetLanguageToken, isNotNull);
+    });
+
+    test('our own exports are release assets with the usual file names', () {
+      const files = [
+        'config.json',
+        'vocab.json',
+        'source.spm',
+        'target.spm',
+        'encoder_model_quantized.onnx',
+        'decoder_model_quantized.onnx',
+      ];
+      for (final pair in ['en-ca', 'ca-en', 'en-sk', 'sk-en']) {
+        final pack = Catalog.pack('mt-$pair');
+        expect(pack.kind, PackKind.translation);
+        expect([for (final s in pack.sources) (s as FileSource).path], files);
+        for (final source in pack.sources) {
+          expect(
+            source.url,
+            'https://github.com/tesfayecf/tradai/releases/download/models-1/'
+            'opus-mt-$pair.${(source as FileSource).path}',
+          );
+        }
+        expect(pack.memoryBytes, pack.sources[4].bytes + pack.sources[5].bytes);
+      }
+      // The Xenova packs keep their Hugging Face addresses.
+      expect(
+        (Catalog.pack('mt-en-es').sources[4] as FileSource).url,
+        'https://huggingface.co/Xenova/opus-mt-en-es/resolve/main/onnx/'
+        'encoder_model_quantized.onnx',
+      );
+    });
+
     test('every pack referenced by a model exists', () {
       for (final model in [
         ...Catalog.recognizers.values.map((m) => m.packId),

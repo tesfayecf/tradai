@@ -356,6 +356,114 @@ const Map<String, List<(String, List<int>, List<String>)>> _cases = {
       ],
     ),
   ],
+  'en-ca': [
+    (
+      'Hello, how are you today?',
+      [1108, 3, 230, 60, 15, 886, 8, 0],
+      ['▁Hello', ',', '▁how', '▁are', '▁you', '▁today', '?'],
+    ),
+    (
+      'Where is the train station?',
+      [500, 32, 6, 3354, 4505, 8, 0],
+      ['▁Where', '▁is', '▁the', '▁train', '▁station', '?'],
+    ),
+    (
+      'The train to Barcelona leaves at 5 pm.',
+      [67, 3354, 13, 7412, 6823, 90, 896, 14779, 2, 0],
+      [
+        '▁The',
+        '▁train',
+        '▁to',
+        '▁Barcelona',
+        '▁leaves',
+        '▁at',
+        '▁5',
+        '▁pm',
+        '.',
+      ],
+    ),
+    (
+      'I don\'t understand.',
+      [10, 106, 4, 22, 666, 2, 0],
+      ['▁I', '▁don', '\'', 't', '▁understand', '.'],
+    ),
+  ],
+  'ca-en': [
+    (
+      'On és l\'estació de tren?',
+      [389, 37, 30, 4, 9436, 7, 3890, 8, 0],
+      ['▁On', '▁és', '▁l', '\'', 'estació', '▁de', '▁tren', '?'],
+    ),
+    ('No ho entenc.', [31, 83, 1994, 2, 0], ['▁No', '▁ho', '▁entenc', '.']),
+    (
+      'Voldria un cafè amb llet, si us plau.',
+      [11023, 29, 4026, 44, 7071, 3, 84, 89, 491, 2, 0],
+      [
+        '▁Voldria',
+        '▁un',
+        '▁cafè',
+        '▁amb',
+        '▁llet',
+        ',',
+        '▁si',
+        '▁us',
+        '▁plau',
+        '.',
+      ],
+    ),
+    (
+      'Bon dia, com estàs avui?',
+      [1729, 332, 3, 68, 649, 1162, 8, 0],
+      ['▁Bon', '▁dia', ',', '▁com', '▁estàs', '▁avui', '?'],
+    ),
+  ],
+  'en-sk': [
+    ('Good morning.', [1591, 3246, 3, 0], ['▁Good', '▁morning', '.']),
+    (
+      'Where is the train station?',
+      [746, 26, 4, 5987, 6244, 19, 0],
+      ['▁Where', '▁is', '▁the', '▁train', '▁station', '?'],
+    ),
+    (
+      'The train to Barcelona leaves at 5 pm.',
+      [44, 5987, 7, 16419, 9160, 77, 166, 172, 30, 3, 0],
+      [
+        '▁The',
+        '▁train',
+        '▁to',
+        '▁Barcelona',
+        '▁leaves',
+        '▁at',
+        '▁5',
+        '▁p',
+        'm',
+        '.',
+      ],
+    ),
+    (
+      'What time is it?',
+      [184, 214, 26, 51, 19, 0],
+      ['▁What', '▁time', '▁is', '▁it', '?'],
+    ),
+  ],
+  'sk-en': [
+    (
+      'Kde je vlaková stanica?',
+      [1925, 28, 19039, 62, 19542, 19, 0],
+      ['▁Kde', '▁je', '▁vlakov', 'á', '▁stanica', '?'],
+    ),
+    ('Nerozumiem.', [393, 25503, 3, 0], ['▁Ne', 'rozumiem', '.']),
+    (
+      'Poprosím si kávu s mliekom.',
+      [233, 2672, 11, 622, 64, 15124, 22, 32272, 3, 0],
+      ['▁Po', 'pro', 's', 'ím', '▁si', '▁kávu', '▁s', '▁mliekom', '.'],
+    ),
+    (
+      'Dobrý deň, ako sa máte dnes?',
+      [7160, 812, 2, 57, 13, 1404, 1176, 19, 0],
+      ['▁Dobrý', '▁deň', ',', '▁ako', '▁sa', '▁máte', '▁dnes', '?'],
+    ),
+  ],
 };
 
 void main() {

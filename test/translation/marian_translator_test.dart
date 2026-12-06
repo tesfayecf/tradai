@@ -74,9 +74,43 @@ const Map<String, List<(String, String)>> _cases = {
     ('Je ne comprends pas.', 'I don\'t understand.'),
     ('Je voudrais un café, s\'il vous plaît.', 'I\'d like a coffee, please.'),
   ],
+  'en-ca': [
+    ('Hello, how are you today?', 'Hola, com estàs avui?'),
+    ('Where is the train station?', 'On és l\'estació de trens?'),
+    (
+      'The train to Barcelona leaves at 5 pm.',
+      'El tren a Barcelona surt a les 5 pm.',
+    ),
+    ('I don\'t understand.', 'No ho entenc.'),
+  ],
+  'ca-en': [
+    ('On és l\'estació de tren?', 'Where\'s the train station?'),
+    ('No ho entenc.', 'I don\'t understand.'),
+    (
+      'Voldria un cafè amb llet, si us plau.',
+      'I\'d like some milk coffee, please.',
+    ),
+    ('Bon dia, com estàs avui?', 'Good morning, how are you today?'),
+  ],
+  'en-sk': [
+    ('Good morning.', 'Dobré ráno.'),
+    ('Where is the train station?', 'Kde je vlaková stanica?'),
+    (
+      'The train to Barcelona leaves at 5 pm.',
+      'Vlak do Barcelony odchádza o 17:00.',
+    ),
+    ('What time is it?', 'Koľko je hodín?'),
+  ],
+  'sk-en': [
+    ('Kde je vlaková stanica?', 'Where\'s the train station?'),
+    ('Nerozumiem.', 'I don\'t understand.'),
+    ('Poprosím si kávu s mliekom.', 'Coffee with milk, please.'),
+    ('Dobrý deň, ako sa máte dnes?', 'Hello, how are you today?'),
+  ],
 };
 
 /// Multi-target models need a target-language token.
+// en-ca, ca-en, en-sk and sk-en have no `>>xxx<<` tokens in their vocabularies.
 const Map<String, String> _targetTokens = {'en-zh': '>>cmn_Hans<<'};
 
 void main() {

@@ -160,7 +160,7 @@ void main() {
     _requirePacks([asrModel.packId]);
     final spoken = _speak(language, text);
     final vad = SileroSpeechDetector.fromPack(Catalog.vad, _packDir(vadPackId));
-    final asr = SherpaStreamingRecognizer(
+    final asr = ListenRecognizer.fromPack(
       asrModel,
       _packDir(asrModel.packId),
       language: language,
@@ -241,6 +241,110 @@ void main() {
           asrModel: Catalog.recognizers[nemotronPackId]!,
           expected: ['estación'],
         );
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 5)),
+    );
+  });
+
+  group('Catalan and Slovak: voices and the offline recognizer', () {
+    const sentences = {
+      'ca': (
+        'On és l\'estació de tren? Voldria un cafè amb llet, si us plau.',
+        ['estació', 'voldria', 'si us plau'],
+      ),
+      'sk': (
+        'Kde je vlaková stanica? Poprosím si kávu s mliekom, ďakujem.',
+        ['kde je', 'poprosím', 'ďakujem'],
+      ),
+    };
+
+    for (final MapEntry(key: language, value: (text, _)) in sentences.entries) {
+      test(
+        'synthesizes $language',
+        () {
+          _requirePacks([Catalog.voiceFor(language).packId]);
+          final spoken = _speak(language, text);
+          // Speech, not silence: about 4 to 8 s of audio with real energy.
+          expect(spoken.speechSeconds, inInclusiveRange(2.5, 12));
+          var energy = 0.0;
+          for (final x in spoken.audio) {
+            energy += x * x;
+          }
+          expect(
+            energy / spoken.audio.length,
+            greaterThan(1e-4),
+            reason: 'the audio is nearly silent',
+          );
+        },
+        skip: skip,
+        timeout: const Timeout(Duration(minutes: 3)),
+      );
+
+      test(
+        'round trip $language through the offline Omnilingual recognizer',
+        () {
+          roundTrip(
+            language: language,
+            text: text,
+            asrModel: Catalog.recognizers[omnilingualPackId]!,
+            expected: sentences[language]!.$2,
+          );
+        },
+        skip: skip,
+        timeout: const Timeout(Duration(minutes: 5)),
+      );
+    }
+
+    test(
+      'ListenWorker loads the recognizer larger than its budget and '
+      'switches back',
+      () async {
+        _requirePacks([vadPackId, omnilingualPackId, 'asr-en']);
+        final spoken = _speak('ca', sentences['ca']!.$1);
+        final worker = await ListenWorker.spawn(
+          ListenConfig(
+            packsDir: _env('TRADAI_PACKS_ROOT')!,
+            // The standard-tier listen budget (45 % of 520 MB).
+            budgetBytes: 234 * 1000 * 1000,
+            sherpaLibPath: _folderOf(_env('TRADAI_SHERPA_LIB')!),
+          ),
+        );
+        final events = <ListenEvent>[];
+        final subscription = worker.events.listen(events.add);
+        try {
+          final load = Stopwatch()..start();
+          await worker.setLanguage('ca');
+          _report(
+            'ListenWorker ca (366 MB model) ready: ${load.elapsedMilliseconds} ms',
+          );
+          final decode = Stopwatch()..start();
+          for (final frame in _frames(spoken.audio)) {
+            worker.feed(frame);
+          }
+          worker.flush();
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          final end = events.whereType<ListenFinal>();
+          for (var i = 0; i < 600 && end.isEmpty; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          }
+          _report('ListenWorker ca: ${decode.elapsedMilliseconds} ms to final');
+          expect(events.whereType<ListenError>(), isEmpty, reason: '$events');
+          expect(end, hasLength(1), reason: '$events');
+          expect(end.single.language, 'ca');
+          _report('ListenWorker ca final: "${end.single.text}"');
+          expect(end.single.text.toLowerCase(), contains('estació'));
+          expect(events.whereType<ListenPartial>(), isNotEmpty);
+
+          // Another language evicts it and still works.
+          events.clear();
+          await worker.setLanguage('en');
+          await worker.setLanguage('sk');
+          expect(events.whereType<ListenError>(), isEmpty, reason: '$events');
+        } finally {
+          await subscription.cancel();
+          await worker.dispose();
+        }
       },
       skip: skip,
       timeout: const Timeout(Duration(minutes: 5)),

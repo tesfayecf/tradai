@@ -72,5 +72,19 @@ class UiStrings {
       speaking: '正在播放…',
       translating: '正在翻译…',
     ),
+    'ca': UiStrings(
+      tap: 'Toca per parlar',
+      listening: 'Escoltant…',
+      preparing: 'Carregant…',
+      speaking: 'Parlant…',
+      translating: 'Traduint…',
+    ),
+    'sk': UiStrings(
+      tap: 'Ťuknite a hovorte',
+      listening: 'Počúvam…',
+      preparing: 'Načítavam…',
+      speaking: 'Hovorím…',
+      translating: 'Prekladám…',
+    ),
   };
 }
