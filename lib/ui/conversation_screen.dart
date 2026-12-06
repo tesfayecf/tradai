@@ -107,10 +107,16 @@ class _MiddleBar extends StatelessWidget {
                 ),
                 IconButton(
                   tooltip: 'Language packs',
-                  icon: Badge(
-                    isLabelVisible: missing > 0,
-                    label: Text('$missing'),
-                    child: const Icon(Icons.download_for_offline_outlined),
+                  icon: Semantics(
+                    label: missing > 0
+                        ? 'Language packs, $missing missing'
+                        : 'Language packs',
+                    excludeSemantics: true,
+                    child: Badge(
+                      isLabelVisible: missing > 0,
+                      label: Text('$missing'),
+                      child: const Icon(Icons.download_for_offline_outlined),
+                    ),
                   ),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
