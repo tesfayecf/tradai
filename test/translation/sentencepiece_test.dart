@@ -126,12 +126,12 @@ const Map<String, List<(String, List<int>, List<String>)>> _cases = {
   'en-es': [
     (
       'Hello, how are you today?',
-      [3923, 2, 370, 53, 40, 1101, 21, 0],
+      [23067, 2, 284, 43, 37, 798, 63, 0],
       ['▁Hello', ',', '▁how', '▁are', '▁you', '▁today', '?'],
     ),
     (
       'The train to Barcelona leaves at 5 pm.',
-      [42, 5177, 13, 1991, 7884, 73, 207, 17306, 3, 0],
+      [32, 2423, 12, 1699, 7507, 77, 271, 898, 153, 4, 0],
       [
         '▁The',
         '▁train',
@@ -140,13 +140,14 @@ const Map<String, List<(String, List<int>, List<String>)>> _cases = {
         '▁leaves',
         '▁at',
         '▁5',
-        '▁pm',
+        '▁p',
+        'm',
         '.',
       ],
     ),
     (
       'I don\'t understand.',
-      [33, 244, 20, 56, 1668, 3, 0],
+      [65, 660, 59, 69, 1402, 4, 0],
       ['▁I', '▁don', '\'', 't', '▁understand', '.'],
     ),
   ],
@@ -207,12 +208,12 @@ const Map<String, List<(String, List<int>, List<String>)>> _cases = {
   'es-en': [
     (
       '¿Dónde está la estación de tren?',
-      [50, 2732, 108, 6, 5369, 4, 6933, 21, 0],
+      [106, 10087, 103, 8, 3075, 3, 3677, 62, 0],
       ['▁¿', 'Dónde', '▁está', '▁la', '▁estación', '▁de', '▁tren', '?'],
     ),
     (
       'Me gustaría un café con leche, por favor.',
-      [377, 3756, 28, 5465, 29, 6983, 2, 36, 601, 3, 0],
+      [651, 5553, 19, 4603, 23, 6212, 2, 30, 1151, 4, 0],
       [
         '▁Me',
         '▁gustaría',
@@ -226,11 +227,10 @@ const Map<String, List<(String, List<int>, List<String>)>> _cases = {
         '.',
       ],
     ),
-    ('No entiendo.', [71, 7444, 3, 0], ['▁No', '▁entiendo', '.']),
-    // The model's character map (NFKC) turns the ellipsis into three dots.
+    ('No entiendo.', [150, 10, 8268, 4, 0], ['▁No', '▁en', 'tiendo', '.']),
     (
       'Bueno… no sé.',
-      [987, 67, 37, 915, 3, 0],
+      [8510, 167, 36, 6110, 4, 0],
       ['▁Bueno', '...', '▁no', '▁sé', '.'],
     ),
   ],
@@ -294,17 +294,17 @@ const Map<String, List<(String, List<int>, List<String>)>> _cases = {
   'en-ca': [
     (
       'Hello, how are you today?',
-      [1108, 3, 230, 60, 15, 886, 8, 0],
+      [23250, 2, 297, 47, 42, 896, 52, 0],
       ['▁Hello', ',', '▁how', '▁are', '▁you', '▁today', '?'],
     ),
     (
       'Where is the train station?',
-      [500, 32, 6, 3354, 4505, 8, 0],
+      [4320, 27, 5, 3422, 3435, 52, 0],
       ['▁Where', '▁is', '▁the', '▁train', '▁station', '?'],
     ),
     (
       'The train to Barcelona leaves at 5 pm.',
-      [67, 3354, 13, 7412, 6823, 90, 896, 14779, 2, 0],
+      [39, 3422, 16, 145, 5512, 81, 418, 1360, 129, 3, 0],
       [
         '▁The',
         '▁train',
@@ -313,26 +313,27 @@ const Map<String, List<(String, List<int>, List<String>)>> _cases = {
         '▁leaves',
         '▁at',
         '▁5',
-        '▁pm',
+        '▁p',
+        'm',
         '.',
       ],
     ),
     (
       'I don\'t understand.',
-      [10, 106, 4, 22, 666, 2, 0],
+      [60, 625, 11, 53, 1111, 3, 0],
       ['▁I', '▁don', '\'', 't', '▁understand', '.'],
     ),
   ],
   'ca-en': [
     (
       'On és l\'estació de tren?',
-      [389, 37, 30, 4, 9436, 7, 3890, 8, 0],
+      [524, 34, 20, 8, 3533, 4, 3397, 49, 0],
       ['▁On', '▁és', '▁l', '\'', 'estació', '▁de', '▁tren', '?'],
     ),
-    ('No ho entenc.', [31, 83, 1994, 2, 0], ['▁No', '▁ho', '▁entenc', '.']),
+    ('No ho entenc.', [165, 315, 23275, 3, 0], ['▁No', '▁ho', '▁entenc', '.']),
     (
       'Voldria un cafè amb llet, si us plau.',
-      [11023, 29, 4026, 44, 7071, 3, 84, 89, 491, 2, 0],
+      [31808, 26, 4313, 29, 6678, 2, 133, 119, 3678, 3, 0],
       [
         '▁Voldria',
         '▁un',
@@ -348,7 +349,7 @@ const Map<String, List<(String, List<int>, List<String>)>> _cases = {
     ),
     (
       'Bon dia, com estàs avui?',
-      [1729, 332, 3, 68, 649, 1162, 8, 0],
+      [5310, 266, 2, 46, 4441, 1193, 49, 0],
       ['▁Bon', '▁dia', ',', '▁com', '▁estàs', '▁avui', '?'],
     ),
   ],

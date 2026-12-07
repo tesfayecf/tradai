@@ -41,7 +41,9 @@ class InstallProgress {
 /// Installs packs into `<packsDir>/<pack id>/`.
 ///
 /// A pack is installed when its folder holds the `.installed` marker, which
-/// is written last, after every download and extraction succeeded.
+/// is written last, after every download and extraction succeeded, and every
+/// single-file source at the size the catalog gives. The size check notices a
+/// pack whose files the catalog has replaced since it was installed.
 class PackInstaller {
   /// Creates an installer for packs below [packsDir].
   ///
@@ -59,8 +61,18 @@ class PackInstaller {
 
   File _marker(String id) => File('${dirOf(id)}/.installed');
 
-  /// Whether the pack [id] is completely installed.
-  bool isInstalled(String id) => _marker(id).existsSync();
+  /// Whether [pack] is completely installed, in its current version.
+  bool isInstalled(ModelPack pack) {
+    if (!_marker(pack.id).existsSync()) return false;
+    final dir = dirOf(pack.id);
+    for (final source in pack.sources) {
+      if (source case FileSource(:final path, :final bytes)) {
+        final file = File('$dir/$path');
+        if (!file.existsSync() || file.lengthSync() != bytes) return false;
+      }
+    }
+    return true;
+  }
 
   /// Installs [pack]; returns at once when it is already installed.
   ///
@@ -69,6 +81,10 @@ class PackInstaller {
   /// downloads resume. On failure the partial files stay for a retry and no
   /// `.installed` marker is written.
   ///
+  /// Updating an older version of a pack downloads only the files that
+  /// changed. For a pack made of single files only, files that are not among
+  /// its sources (left by the older version) are deleted.
+  ///
   /// Throws [DownloadCancelled] when [cancel] fires, [DownloadException] for
   /// network problems and [FormatException] for a broken archive.
   Future<void> install(
@@ -76,9 +92,13 @@ class PackInstaller {
     void Function(InstallProgress)? onProgress,
     CancelSignal? cancel,
   }) async {
-    if (isInstalled(pack.id)) return;
+    if (isInstalled(pack)) return;
     final dir = Directory(dirOf(pack.id));
     await dir.create(recursive: true);
+    // An outdated pack loses its marker first, so that an interrupted update
+    // does not count as installed.
+    final marker = _marker(pack.id);
+    if (marker.existsSync()) await marker.delete();
     final total = pack.downloadBytes;
     final client = _clientFactory?.call();
     try {
@@ -143,6 +163,7 @@ class PackInstaller {
         }
         done += source.bytes;
       }
+      if (pack.sources.every((s) => s is FileSource)) _removeStaleFiles(pack);
       await _writeMarker(pack.id);
       _removeIfEmpty(Directory('$packsDir/.downloads'));
     } finally {
@@ -175,6 +196,19 @@ class PackInstaller {
       if (entity is File) sum += entity.lengthSync();
     }
     return sum;
+  }
+
+  /// Deletes the files in the folder of [pack] that are not among its
+  /// sources.
+  void _removeStaleFiles(ModelPack pack) {
+    final dir = Directory(dirOf(pack.id));
+    final keep = {
+      for (final source in pack.sources)
+        if (source is FileSource) '${dir.path}/${source.path}',
+    };
+    for (final entity in dir.listSync(recursive: true, followLinks: false)) {
+      if (entity is File && !keep.contains(entity.path)) entity.deleteSync();
+    }
   }
 
   Future<void> _writeMarker(String id) async {

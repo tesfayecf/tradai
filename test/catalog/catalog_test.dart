@@ -187,17 +187,23 @@ void main() {
       },
     );
 
-    test('translationRoute pivots through English for Catalan and Slovak', () {
-      List<String> route(String a, String b) =>
-          Catalog.translationRoute(a, b).map((m) => m.packId).toList();
-      expect(route('ca', 'sk'), ['mt-ca-en', 'mt-en-sk']);
-      expect(route('sk', 'ca'), ['mt-sk-en', 'mt-en-ca']);
-      expect(route('ca', 'es'), ['mt-ca-en', 'mt-en-es']);
-      expect(route('fr', 'sk'), ['mt-fr-en', 'mt-en-sk']);
-      expect(route('en', 'ca'), ['mt-en-ca']);
-      expect(route('sk', 'en'), ['mt-sk-en']);
-      expect(Catalog.hasDirectTranslation('ca', 'sk'), isFalse);
-    });
+    test(
+      'translationRoute is direct where a model exists, else via English',
+      () {
+        List<String> route(String a, String b) =>
+            Catalog.translationRoute(a, b).map((m) => m.packId).toList();
+        expect(route('ca', 'sk'), ['mt-ca-en', 'mt-en-sk']);
+        expect(route('sk', 'ca'), ['mt-sk-en', 'mt-en-ca']);
+        expect(route('ca', 'es'), ['mt-ca-es']);
+        expect(route('es', 'ca'), ['mt-es-ca']);
+        expect(route('sk', 'es'), ['mt-sk-es']);
+        expect(route('es', 'sk'), ['mt-es-en', 'mt-en-sk']);
+        expect(route('fr', 'sk'), ['mt-fr-en', 'mt-en-sk']);
+        expect(route('en', 'ca'), ['mt-en-ca']);
+        expect(route('sk', 'en'), ['mt-sk-en']);
+        expect(Catalog.hasDirectTranslation('ca', 'sk'), isFalse);
+      },
+    );
 
     test('our own exports are release assets with the usual file names', () {
       const files = [
@@ -206,27 +212,43 @@ void main() {
         'source.spm',
         'target.spm',
         'encoder_model_quantized.onnx',
-        'decoder_model_quantized.onnx',
+        'decoder_model_merged_quantized.onnx',
       ];
-      for (final pair in ['en-ca', 'ca-en', 'en-sk', 'sk-en']) {
+      for (final pair in [
+        'en-es',
+        'es-en',
+        'en-ca',
+        'ca-en',
+        'es-ca',
+        'ca-es',
+        'en-sk',
+        'sk-en',
+        'sk-es',
+      ]) {
         final pack = Catalog.pack('mt-$pair');
         expect(pack.kind, PackKind.translation);
         expect([for (final s in pack.sources) (s as FileSource).path], files);
         for (final source in pack.sources) {
           expect(
             source.url,
-            'https://github.com/tesfayecf/tradai/releases/download/models-1/'
+            'https://github.com/tesfayecf/tradai/releases/download/models-2/'
             'opus-mt-$pair.${(source as FileSource).path}',
           );
         }
         expect(pack.memoryBytes, pack.sources[4].bytes + pack.sources[5].bytes);
       }
-      // The Xenova packs keep their Hugging Face addresses.
+      // French and German come from Xenova, at a fixed revision.
       expect(
-        (Catalog.pack('mt-en-es').sources[4] as FileSource).url,
-        'https://huggingface.co/Xenova/opus-mt-en-es/resolve/main/onnx/'
-        'encoder_model_quantized.onnx',
+        (Catalog.pack('mt-en-fr').sources[5] as FileSource).url,
+        'https://huggingface.co/Xenova/opus-mt-en-fr/resolve/'
+        '28726206f80896b90035bd99cccd5cc1e151f916/onnx/'
+        'decoder_model_merged_quantized.onnx',
       );
+      for (final pair in ['en-fr', 'fr-en', 'en-de', 'de-en']) {
+        for (final source in Catalog.pack('mt-$pair').sources) {
+          expect(source.url, isNot(contains('/resolve/main/')));
+        }
+      }
     });
 
     test('the Slovak recognizer comes from a fixed Hugging Face revision', () {
@@ -409,11 +431,11 @@ void main() {
     test('installs, reports progress, writes the marker last', () async {
       final installer = PackInstaller('${work.path}/packs');
       final events = <InstallProgress>[];
-      expect(installer.isInstalled('test-pack'), isFalse);
+      expect(installer.isInstalled(pack()), isFalse);
       await installer.install(pack(), onProgress: events.add);
 
       final dir = installer.dirOf('test-pack');
-      expect(installer.isInstalled('test-pack'), isTrue);
+      expect(installer.isInstalled(pack()), isTrue);
       expect(File('$dir/model.onnx').readAsStringSync(), 'model');
       expect(File('$dir/tokens.txt').readAsStringSync(), 'tokens');
       expect(File('$dir/sub/hello.txt').readAsStringSync(), 'hello');
@@ -438,21 +460,52 @@ void main() {
         installer.install(pack(helloBytes: 4)),
         throwsA(isA<DownloadException>()),
       );
-      expect(installer.isInstalled('test-pack'), isFalse);
+      expect(installer.isInstalled(pack()), isFalse);
       expect(archiveRequests, 1);
 
       await installer.install(pack());
-      expect(installer.isInstalled('test-pack'), isTrue);
+      expect(installer.isInstalled(pack()), isTrue);
       // The archive was deleted after extraction, so the retry fetches it
       // again; the finished file download is kept.
       expect(archiveRequests, 2);
+    });
+
+    test('an outdated pack is reinstalled; old files are deleted', () async {
+      final installer = PackInstaller('${work.path}/packs');
+      ModelPack single(String path, int bytes) => ModelPack(
+        id: 'single',
+        kind: PackKind.translation,
+        title: 'Single',
+        memoryBytes: 1,
+        licence: 'none',
+        sources: [FileSource(url: url('/hello'), bytes: bytes, path: path)],
+      );
+      final old = single('old.txt', 5);
+      await installer.install(old);
+      expect(installer.isInstalled(old), isTrue);
+
+      // The catalog now names another file: the pack is outdated.
+      final current = single('new.txt', 5);
+      expect(installer.isInstalled(current), isFalse);
+      await installer.install(current);
+      expect(installer.isInstalled(current), isTrue);
+      final dir = installer.dirOf('single');
+      expect(File('$dir/new.txt').readAsStringSync(), 'hello');
+      expect(File('$dir/old.txt').existsSync(), isFalse);
+
+      // A file whose size no longer matches also makes it outdated.
+      File('$dir/new.txt').writeAsStringSync('hello, world');
+      expect(installer.isInstalled(current), isFalse);
+      await installer.install(current);
+      expect(File('$dir/new.txt').readAsStringSync(), 'hello');
+      expect(installer.isInstalled(current), isTrue);
     });
 
     test('remove deletes the pack', () async {
       final installer = PackInstaller('${work.path}/packs');
       await installer.install(pack());
       await installer.remove('test-pack');
-      expect(installer.isInstalled('test-pack'), isFalse);
+      expect(installer.isInstalled(pack()), isFalse);
       expect(Directory(installer.dirOf('test-pack')).existsSync(), isFalse);
       expect(installer.diskUsage('test-pack'), 0);
     });
@@ -472,7 +525,7 @@ void main() {
         installer.install(pack(), cancel: cancel),
         throwsA(isA<DownloadCancelled>()),
       );
-      expect(installer.isInstalled('test-pack'), isFalse);
+      expect(installer.isInstalled(pack()), isFalse);
     });
   });
 

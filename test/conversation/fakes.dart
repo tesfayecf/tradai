@@ -154,6 +154,9 @@ class FakeSpeak implements SpeakEngine {
 }
 
 /// Marks the packs of [languages] as installed in [packsDir] and loads them.
+///
+/// Single-file sources are created as empty (sparse) files of the catalog
+/// size, which is what [PackInstaller.isInstalled] checks.
 Future<PackStore> installedPackStore(
   String packsDir, {
   List<String> languages = const ['es', 'en'],
@@ -166,6 +169,14 @@ Future<PackStore> installedPackStore(
   );
   for (final pack in packs) {
     final dir = Directory('$packsDir/${pack.id}')..createSync(recursive: true);
+    for (final source in pack.sources) {
+      if (source case FileSource(:final path, :final bytes)) {
+        final file = File('${dir.path}/$path')..createSync(recursive: true);
+        file.openSync(mode: FileMode.write)
+          ..truncateSync(bytes)
+          ..closeSync();
+      }
+    }
     File('${dir.path}/.installed').writeAsStringSync('');
   }
   final store = PackStore(packsDir);

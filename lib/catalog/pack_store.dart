@@ -25,8 +25,8 @@ class PackStore extends ChangeNotifier {
   /// Reads which packs are installed from disk.
   Future<void> load() async {
     final found = <String>{
-      for (final id in Catalog.packs.keys)
-        if (_installer.isInstalled(id)) id,
+      for (final pack in Catalog.packs.values)
+        if (_installer.isInstalled(pack)) pack.id,
     };
     _installed
       ..clear()
