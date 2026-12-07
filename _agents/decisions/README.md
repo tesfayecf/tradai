@@ -20,7 +20,8 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0007](0007-piper-voices-and-gpl-licence.md) | Piper voices with piper_phonemize; the app is GPL-3.0 | Accepted | 2026-12-06 |
 | [0008](0008-pack-delivery-download-or-folder-import.md) | Packs are downloaded in the app or imported from a folder | Accepted | 2026-12-06 |
 | [0009](0009-docker-emulator-for-end-to-end-tests.md) | End-to-end tests run on an Android emulator in Docker | Accepted | 2026-12-06 |
-| [0010](0010-offline-recognizer-and-own-opus-mt-exports.md) | An offline recognizer for Catalan and Slovak, and our own Opus-MT exports | Accepted | 2026-12-06 |
+| [0010](0010-offline-recognizer-and-own-opus-mt-exports.md) | An offline recognizer for Catalan and Slovak, and our own Opus-MT exports | Accepted; Slovak's recognizer superseded by 0014 | 2026-12-06 |
 | [0011](0011-hands-free-turn-taking-and-one-button-per-moment.md) | Hands-free turn-taking, and one button that does what the moment needs | Accepted | 2026-12-06 |
 | [0012](0012-the-repository-is-public.md) | The repository is public | Accepted | 2026-12-07 |
 | [0013](0013-chinese-and-russian-are-no-longer-offered.md) | Chinese and Russian are no longer offered | Accepted | 2026-12-07 |
+| [0014](0014-a-streaming-recognizer-for-slovak.md) | A streaming recognizer for Slovak | Accepted | 2026-12-07 |

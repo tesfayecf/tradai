@@ -20,8 +20,9 @@ the app then works without any network.
 
 - First version, Android only. Languages: English, Spanish, Catalan and Slovak, which must work
   reliably, plus French and German, which are nice to have and are not optimized. Catalan and
-  Slovak use an offline recognizer and our own Opus-MT exports
-  ([decision 0010](../decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)). Chinese and
+  Slovak use our own Opus-MT exports; Catalan uses an offline recognizer
+  ([decision 0010](../decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)), Slovak a
+  streaming one ([decision 0014](../decisions/0014-a-streaming-recognizer-for-slovak.md)). Chinese and
   Russian were dropped ([decision 0013](../decisions/0013-chinese-and-russian-are-no-longer-offered.md)).
 - Tested on the development machine and on an Android emulator, not yet on a physical phone; see
   [open questions](open-questions.md).

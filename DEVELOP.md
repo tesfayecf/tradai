@@ -46,7 +46,7 @@ the helper, which sets the `TRADAI_*` environment variables the tests read:
 ```bash
 dart run tool/fetch_packs.dart ~/tradai-packs vad-silero-v5 asr-en asr-es voice-en voice-es voice-fr \
   mt-en-es mt-es-en mt-en-fr mt-fr-en mt-en-de mt-de-en \
-  asr-omnilingual voice-ca voice-sk mt-en-ca mt-ca-en mt-en-sk mt-sk-en
+  asr-omnilingual asr-sk voice-ca voice-sk mt-en-ca mt-ca-en mt-en-sk mt-sk-en
 dart run tool/fetch_packs.dart ~/tradai-packs asr-nemotron-3.5-streaming   # optional, 475 MB
 tool/model_tests.sh ~/tradai-packs                                         # all tests
 tool/model_tests.sh ~/tradai-packs test/translation                        # one folder
@@ -57,7 +57,8 @@ What they check:
 - Translation: tokens and output text equal what Hugging Face's `MarianTokenizer` and a Python
   ONNX Runtime greedy decode produce, for all ten directions.
 - Speech: a sentence synthesized by a Piper voice is recognized again (English, Spanish, Nemotron,
-  and Catalan and Slovak through the offline Omnilingual recognizer), and a Spanish → French request
+  Catalan through the offline Omnilingual recognizer, Slovak through its streaming Zipformer), and a
+  Spanish → French request
   goes through translation and synthesis in the speak isolate.
 
 The `mt-*-ca` and `mt-*-sk` packs are downloaded from the release `models-1` of this repository; if
@@ -65,6 +66,29 @@ the assets are not uploaded yet, copy the export folders (see below) into `~/tra
 and create an empty `.installed` file in each.
 
 Tests for a model whose pack is missing fail with the missing pack named.
+
+### Benchmarks
+
+`tool/bench/` holds Python scripts that compare models the way the app runs them, on public test
+sets. They are not part of the quality gate. Their environment goes into `.sdk/` like the rest of
+the toolchain:
+
+```bash
+uv venv --python 3.12 .sdk/bench-venv
+VIRTUAL_ENV=.sdk/bench-venv uv pip install -r tool/bench/requirements.txt
+```
+
+`asr_bench.py` compares a streaming transducer pack with the Omnilingual pack on FLEURS: word error
+rate, compute per second of audio and the wait for the final text
+([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md) used the first 79
+utterances of the Slovak test archive). FLEURS is public on Hugging Face:
+
+```bash
+mkdir -p fleurs-sk
+curl -sL -o fleurs-sk/test.tsv https://huggingface.co/datasets/google/fleurs/resolve/main/data/sk_sk/test.tsv
+curl -sL https://huggingface.co/datasets/google/fleurs/resolve/main/data/sk_sk/audio/test.tar.gz | tar -xz -C fleurs-sk
+.sdk/bench-venv/bin/python -I tool/bench/asr_bench.py fleurs-sk ~/tradai-packs/asr-sk ~/tradai-packs/asr-omnilingual
+```
 
 ### Exporting translation models
 
