@@ -52,9 +52,9 @@ void main() {
       }
     });
 
-    test('Catalan uses the Omnilingual recognizer, Slovak its own', () {
+    test('Catalan and Slovak have their own recognizers', () {
       for (final (code, native, asr) in [
-        ('ca', 'Català', omnilingualPackId),
+        ('ca', 'Català', catalanAsrPackId),
         ('sk', 'Slovenčina', 'asr-sk'),
       ]) {
         final language = Catalog.language(code);
@@ -64,32 +64,45 @@ void main() {
         expect(Catalog.voiceFor(code).language, code);
         expect(Catalog.voiceFor(code).espeakVoice, code);
       }
-      final omni = Catalog.recognizers[omnilingualPackId]!;
-      expect(omni.kind, AsrKind.offlineOmnilingualCtc);
-      expect(omni.languages, {'ca'});
-      expect(omni.model, 'model.int8.onnx');
-      expect(omni.files, ['model.int8.onnx', 'tokens.txt']);
-      expect(omni.isMultilingual, isFalse);
-      expect(omni.languageOptions, isEmpty);
-      final pack = Catalog.pack(omnilingualPackId);
+      final catalan = Catalog.recognizers[catalanAsrPackId]!;
+      expect(catalan.kind, AsrKind.offlineNemoTransducer);
+      expect(catalan.languages, {'ca'});
+      expect(catalan.files, [
+        'encoder.int8.onnx',
+        'decoder.int8.onnx',
+        'joiner.int8.onnx',
+        'tokens.txt',
+      ]);
+      expect(catalan.isMultilingual, isFalse);
+      expect(catalan.languageOptions, isEmpty);
+      final pack = Catalog.pack(catalanAsrPackId);
       expect(pack.kind, PackKind.asr);
       expect(pack.highTierOnly, isFalse);
-      expect(pack.memoryBytes, 365841453);
-      expect(pack.licence, isNot(contains('see README')));
+      expect(pack.memoryBytes, 137421319 + 3464344 + 913589);
+      expect(pack.licence, contains('CC BY 4.0'));
+      expect([
+        for (final s in pack.sources) (s as FileSource).path,
+      ], catalan.files);
+      for (final source in pack.sources) {
+        expect(
+          source.url,
+          'https://github.com/tesfayecf/tradai/releases/download/asr-1/'
+          'asr-ca.${(source as FileSource).path}',
+        );
+      }
       for (final streaming in Catalog.recognizers.values.where(
         (m) => m.kind == AsrKind.streamingTransducer,
       )) {
-        expect(streaming.model, isNull, reason: streaming.packId);
         expect(streaming.files, hasLength(4), reason: streaming.packId);
       }
     });
 
-    test('recognizerFor picks Omnilingual for Catalan, with or without '
+    test('recognizerFor picks the Catalan model, with or without '
         'Nemotron', () {
       for (final nemotron in [false, true]) {
         expect(
           Catalog.recognizerFor('ca', useNemotron: nemotron).packId,
-          omnilingualPackId,
+          catalanAsrPackId,
         );
       }
     });
@@ -160,7 +173,7 @@ void main() {
         ids,
         unorderedEquals([
           vadPackId,
-          omnilingualPackId,
+          catalanAsrPackId,
           'asr-sk',
           'voice-ca',
           'voice-sk',
@@ -181,7 +194,7 @@ void main() {
           useNemotron: true,
         ).map((p) => p.id);
         expect(ids.where((id) => id.startsWith('asr-')), [
-          omnilingualPackId,
+          catalanAsrPackId,
           'asr-sk',
         ]);
       },

@@ -360,7 +360,7 @@ class _ListenIsolate {
       _packDir(Catalog.vad.packId),
       minSilenceSeconds: _config.minSilenceSeconds,
     );
-    // A model larger than the budget (Omnilingual, 366 MB) evicts every
+    // A model larger than the budget (Nemotron, 680 MB) evicts every
     // other recognizer and is then loaded on its own: see ModelCache.
     final asr = _cache.obtain<ListenRecognizer>(
       model.packId,

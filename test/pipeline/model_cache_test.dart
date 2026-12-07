@@ -55,17 +55,17 @@ void main() {
   });
 
   test('an entry larger than the budget loads alone and stays cached', () {
-    // The Omnilingual recognizer (366 MB) against a 234 MB budget.
+    // Nemotron (680 MB) against a 234 MB budget.
     final cache = ModelCache(234);
     cache.obtain('en', 70, () => 'EN', dispose);
     cache.obtain('es', 155, () => 'ES', dispose);
     final loads = <String>[];
-    expect(cache.obtain('omni', 366, loader('OMNI', loads), dispose), 'OMNI');
+    expect(cache.obtain('omni', 680, loader('OMNI', loads), dispose), 'OMNI');
     expect(disposed, ['EN', 'ES']);
     expect(cache.length, 1);
-    expect(cache.usedBytes, 366);
+    expect(cache.usedBytes, 680);
     // Asking again does not load or evict anything.
-    expect(cache.obtain('omni', 366, loader('OMNI2', loads), dispose), 'OMNI');
+    expect(cache.obtain('omni', 680, loader('OMNI2', loads), dispose), 'OMNI');
     expect(loads, ['OMNI']);
     expect(disposed, ['EN', 'ES']);
     // The next model evicts it, even though it would fit next to it.

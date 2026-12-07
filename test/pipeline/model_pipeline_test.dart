@@ -281,10 +281,10 @@ void main() {
         timeout: const Timeout(Duration(minutes: 3)),
       );
 
-      // Catalan goes through the offline Omnilingual recognizer, Slovak
-      // through its streaming Zipformer. That model was trained partly on
-      // the Lili corpus, the speaker of the Piper voice used here, so this
-      // round trip says little about its accuracy on other voices.
+      // Catalan goes through the offline NeMo transducer, Slovak through its
+      // streaming Zipformer. The Slovak model was trained partly on the Lili
+      // corpus, the speaker of the Piper voice used here, so this round trip
+      // says little about its accuracy on other voices.
       test(
         'round trip $language through its recognizer',
         () {
@@ -301,10 +301,9 @@ void main() {
     }
 
     test(
-      'ListenWorker loads the recognizer larger than its budget and '
-      'switches back',
+      'ListenWorker loads the Catalan recognizer and switches back',
       () async {
-        _requirePacks([vadPackId, omnilingualPackId, 'asr-en', 'asr-sk']);
+        _requirePacks([vadPackId, catalanAsrPackId, 'asr-en', 'asr-sk']);
         final spoken = _speak('ca', sentences['ca']!.$1);
         final worker = await ListenWorker.spawn(
           ListenConfig(
@@ -320,7 +319,7 @@ void main() {
           final load = Stopwatch()..start();
           await worker.setLanguage('ca');
           _report(
-            'ListenWorker ca (366 MB model) ready: ${load.elapsedMilliseconds} ms',
+            'ListenWorker ca (142 MB model) ready: ${load.elapsedMilliseconds} ms',
           );
           final decode = Stopwatch()..start();
           for (final frame in _frames(spoken.audio)) {
