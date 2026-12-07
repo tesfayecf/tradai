@@ -148,6 +148,22 @@ tool/emulator.sh build
 tool/e2e/run.sh <packs-dir>
 ```
 
+The run takes many minutes. The project owner asked not to run it for UI work: run it for changes
+to the audio, the turn flow or the native code, and before a release.
+
+### Screenshots without a device
+
+`test/screens_preview_test.dart` renders the conversation screen in its main states (idle, speaking,
+hand-over, hearing, a start problem, missing packs, the language choice), the packs screen and the
+settings to PNG files, on a 360 × 740 dp screen with the Roboto and Material Icons fonts from the
+Flutter SDK. It is skipped unless `SHOTS` names the output folder. Use it to review a UI change in
+seconds. Text without a glyph in that Roboto (Chinese, arrows) shows as boxes there but not on a
+phone, which falls back to its system fonts.
+
+```bash
+SHOTS=build/shots flutter test test/screens_preview_test.dart   # the folder must exist
+```
+
 ## Common tasks
 
 - Add a language: [`add-a-language.md`](_agents/workflows/add-a-language.md).

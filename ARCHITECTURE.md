@@ -99,7 +99,7 @@ other languages reload afterwards. Nemotron is offered only on the high tier.
 | `lib/catalog/` | Languages, model packs (URLs, sizes, files), installed-pack store |
 | `lib/pipeline/translation/` | SentencePiece tokenizer, Marian ONNX translator, pivot router |
 | `lib/pipeline/` | Utterance segmenter, recognizers (streaming and offline), synthesizer, LRU model cache, sentence splitter, isolate workers |
-| `lib/ui/` | Conversation screen, speaker panel (language chips inside the panel so they rotate with it), packs screen, settings and licences |
+| `lib/ui/` | Conversation screen, speaker panel (turns as chat bubbles; the language choice opens inside the panel so it rotates with it), packs screen, settings and licences |
 | `android/app/src/main/kotlin/com/tradai/tradai/` | `MainActivity`, `TradaiAudio`, `CaptureService`, `PackImporter` |
 | `test/` | Unit tests (pure Dart) and opt-in model tests that need downloaded models |
 | `tool/` | `fetch_packs.dart` (install packs on a computer, then copy them to the phone), `model_tests.sh`, `opus_mt/` (export of the Opus-MT models Xenova does not publish) |
