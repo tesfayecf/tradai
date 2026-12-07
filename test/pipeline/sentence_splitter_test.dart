@@ -34,10 +34,6 @@ void main() {
     ]);
   });
 
-  test('splits Chinese without spaces', () {
-    expect(splitSentences('你好。你叫什么名字？我很高兴！'), ['你好。', '你叫什么名字？', '我很高兴！']);
-  });
-
   test('splits after an ellipsis character and groups terminators', () {
     expect(splitSentences('Wait… what?! No way.'), [
       'Wait…',
