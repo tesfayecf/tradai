@@ -11,7 +11,7 @@ import '../app/services.dart';
 import '../catalog/catalog.dart';
 import '../conversation/conversation_controller.dart';
 import 'language_selection.dart';
-import 'packs_screen.dart';
+import 'packs_screen.dart' show PacksScreen, megabytes;
 import 'ui_strings.dart';
 
 /// The panel of one person: language selector, conversation, microphone.
@@ -63,81 +63,123 @@ class _SpeakerPanelState extends State<SpeakerPanel> {
   @override
   Widget build(BuildContext context) {
     final services = AppScope.of(context);
-    final theme = Theme.of(context);
-    return ColoredBox(
-      color: _side == Side.top
-          ? theme.colorScheme.surfaceContainerLow
-          : theme.colorScheme.surface,
-      child: ListenableBuilder(
-        listenable: Listenable.merge([
-          services.controller,
-          services.settings,
-          services.packs,
-        ]),
-        builder: (context, _) {
-          final controller = services.controller;
-          final code = controller.language(_side);
-          final ready = controller.ready;
-          final strings = UiStrings.of(code);
-          final problem = controller.problem;
-          final active =
-              controller.activeSide == _side &&
-              controller.phase != ConversationPhase.idle;
-          // The side whose turn it is gets a frame: who should talk is
-          // visible from across the table.
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: active ? theme.colorScheme.primary : Colors.transparent,
-                width: 3,
-              ),
+    final scheme = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        services.controller,
+        services.settings,
+        services.packs,
+      ]),
+      builder: (context, _) {
+        final controller = services.controller;
+        final code = controller.language(_side);
+        final ready = controller.ready;
+        final strings = UiStrings.of(code);
+        final problem = controller.problem;
+        final active =
+            controller.activeSide == _side &&
+            controller.phase != ConversationPhase.idle;
+        final Widget body;
+        if (!ready) {
+          final bytes = services.packs
+              .missing(controller.requiredPacks())
+              .fold(0, (sum, p) => sum + p.downloadBytes);
+          body = _Notice(
+            icon: Icons.download_for_offline_outlined,
+            title: strings.packsNeeded,
+            detail: megabytes(bytes),
+            actions: [_OpenPacksButton(label: strings.openPacks)],
+          );
+        } else if (problem != null) {
+          body = _Notice(
+            icon: problem.kind == ProblemKind.microphone
+                ? Icons.mic_off_outlined
+                : Icons.error_outline,
+            iconColor: scheme.error,
+            title: switch (problem.kind) {
+              ProblemKind.packs => strings.packsProblem,
+              ProblemKind.microphone => strings.micProblem,
+              ProblemKind.other => problem.message,
+            },
+            actions: [
+              if (problem.kind == ProblemKind.packs)
+                _OpenPacksButton(label: strings.openPacks),
+              // After the fix (packs reinstalled, permission granted).
+              if (problem.kind == ProblemKind.packs)
+                TextButton(
+                  onPressed: () => controller.toggle(_side),
+                  child: Text(strings.retry),
+                )
+              else
+                FilledButton.tonalIcon(
+                  icon: const Icon(Icons.refresh),
+                  label: Text(strings.retry),
+                  onPressed: () => controller.toggle(_side),
+                ),
+            ],
+          );
+        } else {
+          body = _Conversation(side: _side, controller: controller);
+        }
+        // A notice brings its own action; the microphone would only repeat
+        // it (or be disabled), and the half is short on small phones.
+        final notice = !ready || problem != null;
+        // Each half is a rounded card; the half whose turn it is is tinted
+        // and outlined, so who should talk is visible from across a table.
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          decoration: BoxDecoration(
+            color: active
+                ? Color.alphaBlend(
+                    scheme.primary.withValues(alpha: 0.08),
+                    scheme.surfaceContainerLow,
+                  )
+                : scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(
+              color: active
+                  ? scheme.primary.withValues(alpha: 0.7)
+                  : Colors.transparent,
+              width: 2,
             ),
-            child: Column(
-              children: [
-                _Header(
-                  code: code,
-                  picking: _picking,
-                  onTap: () => setState(() => _picking = !_picking),
-                ),
-                if (_picking)
-                  _LanguagePicker(
-                    selected: code,
-                    onSelected: (c) {
-                      setState(() => _picking = false);
-                      selectLanguage(services.settings, _side, c);
-                    },
-                  ),
-                Expanded(
-                  child: !ready
-                      ? _MissingPacksCard(
-                          bytes: services.packs
-                              .missing(controller.requiredPacks())
-                              .fold(0, (sum, p) => sum + p.downloadBytes),
-                        )
-                      : problem != null
-                      ? _ProblemCard(
-                          problem: problem,
-                          strings: strings,
-                          onRetry: () => controller.toggle(_side),
-                        )
-                      : _Conversation(side: _side, controller: controller),
-                ),
+          ),
+          child: Column(
+            children: [
+              _Header(
+                code: code,
+                picking: _picking,
+                onTap: () => setState(() => _picking = !_picking),
+              ),
+              // The choice takes the place of the conversation while open.
+              Expanded(
+                child: _picking
+                    ? _LanguagePicker(
+                        selected: code,
+                        onSelected: (c) {
+                          setState(() => _picking = false);
+                          selectLanguage(services.settings, _side, c);
+                        },
+                      )
+                    : body,
+              ),
+              if (!notice)
                 _MicSection(
                   side: _side,
                   controller: controller,
-                  enabled: ready,
                   strings: strings,
                 ),
-              ],
-            ),
-          );
-        },
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
 
+/// The language of the half: a pill that opens the language choice.
 class _Header extends StatelessWidget {
   const _Header({
     required this.code,
@@ -151,23 +193,34 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final language = Catalog.language(code);
+    // Inline choices instead of a popup menu: popups are not rotated with
+    // the half and would be upside down for the other person.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        // A chip row instead of a popup menu: popups are not rotated with
-        // the panel and would be upside down for the other person.
-        child: ActionChip(
-          avatar: const Icon(Icons.translate, size: 18),
-          label: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(language.nativeName),
-              Icon(picking ? Icons.expand_less : Icons.expand_more, size: 18),
-            ],
+      padding: const EdgeInsets.only(top: 10),
+      child: Material(
+        color: scheme.surfaceContainerHighest,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 14, 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(language.nativeName, style: theme.textTheme.titleMedium),
+                const SizedBox(width: 4),
+                Icon(
+                  picking ? Icons.expand_less : Icons.expand_more,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
           ),
-          onPressed: onTap,
         ),
       ),
     );
@@ -182,20 +235,103 @@ class _LanguagePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 4,
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final language in Catalog.languages)
+            ChoiceChip(
+              label: Text(language.nativeName),
+              selected: language.code == selected,
+              showCheckmark: false,
+              onSelected: (_) => onSelected(language.code),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens the language packs screen.
+class _OpenPacksButton extends StatelessWidget {
+  const _OpenPacksButton({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+    icon: const Icon(Icons.download),
+    label: Text(label),
+    onPressed: () =>
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => const PacksScreen())),
+  );
+}
+
+/// A message in place of the conversation: an icon, a sentence and the one
+/// action that helps.
+class _Notice extends StatelessWidget {
+  const _Notice({
+    required this.icon,
+    required this.title,
+    required this.actions,
+    this.iconColor,
+    this.detail,
+  });
+
+  final IconData icon;
+  final Color? iconColor;
+  final String title;
+  final String? detail;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final detail = this.detail;
+    // Compact, so it fits a half screen of a small phone.
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            for (final language in Catalog.languages)
-              ChoiceChip(
-                label: Text(language.nativeName),
-                selected: language.code == selected,
-                onSelected: (_) => onSelected(language.code),
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 28,
+                  color: iconColor ?? theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: theme.textTheme.titleMedium),
+                      if (detail != null)
+                        Text(
+                          detail,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: actions,
+            ),
           ],
         ),
       ),
@@ -203,119 +339,9 @@ class _LanguagePicker extends StatelessWidget {
   }
 }
 
-class _MissingPacksCard extends StatelessWidget {
-  const _MissingPacksCard({required this.bytes});
-
-  final int bytes;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final megabytes = (bytes / 1000000).ceil();
-    return Center(
-      child: SingleChildScrollView(
-        child: Card(
-          margin: const EdgeInsets.all(16),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Language packs needed: $megabytes MB',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium,
-                ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  icon: const Icon(Icons.download),
-                  label: const Text('Get language packs'),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const PacksScreen(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Why listening could not start, in the panel's language, with the fix.
-class _ProblemCard extends StatelessWidget {
-  const _ProblemCard({
-    required this.problem,
-    required this.strings,
-    required this.onRetry,
-  });
-
-  final ConversationProblem problem;
-  final UiStrings strings;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final text = switch (problem.kind) {
-      ProblemKind.packs => strings.packsProblem,
-      ProblemKind.microphone => strings.micProblem,
-      ProblemKind.other => problem.message,
-    };
-    return Center(
-      child: SingleChildScrollView(
-        child: Card(
-          margin: const EdgeInsets.all(16),
-          color: theme.colorScheme.errorContainer,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  problem.kind == ProblemKind.microphone
-                      ? Icons.mic_off
-                      : Icons.error_outline,
-                  color: theme.colorScheme.onErrorContainer,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  text,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.onErrorContainer,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                if (problem.kind == ProblemKind.packs)
-                  FilledButton.icon(
-                    icon: const Icon(Icons.download),
-                    label: Text(strings.openPacks),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const PacksScreen(),
-                      ),
-                    ),
-                  )
-                else
-                  FilledButton.icon(
-                    icon: const Icon(Icons.refresh),
-                    label: Text(strings.retry),
-                    onPressed: onRetry,
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The turns and the live caption, newest at the bottom.
+/// The turns and the live caption as chat bubbles, newest at the bottom:
+/// what this person said on the right, what the other said (translated) on
+/// the left.
 class _Conversation extends StatelessWidget {
   const _Conversation({required this.side, required this.controller});
 
@@ -329,25 +355,78 @@ class _Conversation extends StatelessWidget {
     final caption = mine ? controller.partial : '';
     // Voice detected but no words yet: show that something is coming.
     final hasCaption = caption.isNotEmpty || (mine && controller.hearing);
-    // A reversed list stays anchored to its bottom edge, so the newest entry
-    // is always in view without scroll code.
-    return ListView.builder(
-      reverse: true,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      itemCount: turns.length + (hasCaption ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (hasCaption && index == 0) {
-          return _Caption(text: caption);
-        }
-        final turn = turns[index - (hasCaption ? 1 : 0)];
-        return _TurnTile(
-          turn: turn,
-          side: side,
-          onReplay: controller.canReplay(turn)
-              ? () => controller.replay(turn)
-              : null,
-        );
-      },
+    // Older turns fade out under the language pill instead of being cut.
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Colors.transparent, Colors.black],
+        stops: [0, 0.08],
+      ).createShader(bounds),
+      // A reversed list stays anchored to its bottom edge, so the newest
+      // entry is always in view without scroll code.
+      child: ListView.builder(
+        reverse: true,
+        padding: const EdgeInsets.fromLTRB(12, 16, 12, 4),
+        itemCount: turns.length + (hasCaption ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (hasCaption && index == 0) {
+            return _Caption(text: caption);
+          }
+          final turn = turns[index - (hasCaption ? 1 : 0)];
+          return _TurnTile(
+            turn: turn,
+            side: side,
+            onReplay: controller.canReplay(turn)
+                ? () => controller.replay(turn)
+                : null,
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// A chat bubble on the right ([own]) or on the left.
+class _Bubble extends StatelessWidget {
+  const _Bubble({required this.own, required this.child});
+
+  final bool own;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    const round = Radius.circular(20);
+    const tail = Radius.circular(6);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Align(
+        alignment: own ? Alignment.centerRight : Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width * 0.8,
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: own
+                  ? scheme.surfaceContainerHighest
+                  : scheme.primaryContainer,
+              borderRadius: BorderRadius.only(
+                topLeft: round,
+                topRight: round,
+                bottomLeft: own ? round : tail,
+                bottomRight: own ? tail : round,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              child: child,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -361,11 +440,11 @@ class _Caption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+    return _Bubble(
+      own: true,
       child: Text(
         text.isEmpty ? '…' : '$text …',
-        style: theme.textTheme.titleMedium?.copyWith(
+        style: theme.textTheme.bodyLarge?.copyWith(
           fontStyle: FontStyle.italic,
           color: theme.colorScheme.onSurfaceVariant,
         ),
@@ -388,61 +467,70 @@ class _TurnTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final own = turn.speaker == side;
-    final translation = turn.status == TurnStatus.failed
+    final failed = turn.status == TurnStatus.failed;
+    final translation = failed
         ? (turn.error ?? 'Translation failed')
         : turn.translation.isEmpty
         ? '…'
         : turn.translation;
-    final failed = turn.status == TurnStatus.failed;
-    final Widget main;
-    final Widget secondary;
     if (own) {
-      main = Text(
-        turn.source,
-        style: theme.textTheme.bodyLarge?.copyWith(
-          color: scheme.onSurfaceVariant,
-        ),
-      );
-      secondary = Text(
-        translation,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: failed ? scheme.error : scheme.outline,
-        ),
-      );
-    } else {
-      main = Text(
-        translation,
-        style: theme.textTheme.headlineSmall?.copyWith(
-          color: failed ? scheme.error : scheme.primary,
-        ),
-      );
-      secondary = Text(
-        turn.source,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: scheme.onSurfaceVariant,
+      // What this person said, and below it what the other person heard.
+      return _Bubble(
+        own: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(turn.source, style: theme.textTheme.bodyLarge),
+            const SizedBox(height: 4),
+            Text(
+              translation,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: failed ? scheme.error : scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       );
     }
-    final text = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [main, const SizedBox(height: 2), secondary],
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      // The person the translation is for can hear it again.
-      child: own || onReplay == null
-          ? text
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: text),
-                IconButton(
-                  icon: const Icon(Icons.replay),
-                  tooltip: 'Play again',
-                  onPressed: onReplay,
-                ),
-              ],
+    // What the other person said, translated: the largest text on screen.
+    final onBubble = scheme.onPrimaryContainer;
+    final replay = onReplay;
+    return _Bubble(
+      own: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            translation,
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: failed ? scheme.error : onBubble,
             ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Text(
+                  turn.source,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: onBubble.withValues(alpha: 0.7),
+                  ),
+                ),
+              ),
+              // The person the translation is for can hear it again.
+              if (replay != null)
+                IconButton(
+                  icon: const Icon(Icons.replay, size: 20),
+                  color: onBubble,
+                  tooltip: 'Play again',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: replay,
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -453,13 +541,11 @@ class _MicSection extends StatelessWidget {
   const _MicSection({
     required this.side,
     required this.controller,
-    required this.enabled,
     required this.strings,
   });
 
   final Side side;
   final ConversationController controller;
-  final bool enabled;
   final UiStrings strings;
 
   @override
@@ -497,17 +583,22 @@ class _MicSection extends StatelessWidget {
       fontWeight: emphasize || warn ? FontWeight.w600 : null,
     );
     return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 12),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _MicButton(
-            state: state,
-            enabled: enabled,
-            level: controller.inputLevel,
-            onPressed: () => controller.tap(side),
+          // Room for the level ring, so it never covers the hint.
+          SizedBox.square(
+            dimension: _MicButtonState.outerSize,
+            child: Center(
+              child: _MicButton(
+                state: state,
+                level: controller.inputLevel,
+                onPressed: () => controller.tap(side),
+              ),
+            ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           // Read out to screen readers as it changes.
           Semantics(
             liveRegion: true,
@@ -517,6 +608,8 @@ class _MicSection extends StatelessWidget {
                 hint,
                 key: ValueKey(hint),
                 style: style,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
               ),
             ),
@@ -527,20 +620,18 @@ class _MicSection extends StatelessWidget {
   }
 }
 
-/// The round microphone button, 88 dp wide.
+/// The round microphone button, 80 dp wide.
 ///
 /// Listening, a ring around it follows the microphone level, so people see
 /// that they are heard; it breathes slowly while waiting for a voice.
 class _MicButton extends StatefulWidget {
   const _MicButton({
     required this.state,
-    required this.enabled,
     required this.level,
     required this.onPressed,
   });
 
   final _MicState state;
-  final bool enabled;
   final ValueListenable<double> level;
   final VoidCallback onPressed;
 
@@ -550,7 +641,10 @@ class _MicButton extends StatefulWidget {
 
 class _MicButtonState extends State<_MicButton>
     with SingleTickerProviderStateMixin {
-  static const double _size = 88;
+  static const double _size = 80;
+
+  /// The button with its largest ring.
+  static const double outerSize = 102;
 
   late final AnimationController _pulse = AnimationController(
     vsync: this,
@@ -594,19 +688,20 @@ class _MicButtonState extends State<_MicButton>
     final scheme = Theme.of(context).colorScheme;
     final state = widget.state;
     final listening = state == _MicState.waiting || state == _MicState.hearing;
-    final filled = listening || state == _MicState.speaking;
     final ringColor = state == _MicState.speaking
         ? scheme.tertiary
         : scheme.primary;
+    // Idle is a tonal button, listening the strong primary colour, speaking
+    // the tertiary one: three states that differ at a glance.
     final background = switch (state) {
       _MicState.waiting || _MicState.hearing => scheme.primary,
       _MicState.speaking => scheme.tertiary,
-      _ => Colors.transparent,
+      _ => scheme.primaryContainer,
     };
     final foreground = switch (state) {
       _MicState.waiting || _MicState.hearing => scheme.onPrimary,
       _MicState.speaking => scheme.onTertiary,
-      _ => scheme.primary,
+      _ => scheme.onPrimaryContainer,
     };
     final icon = switch (state) {
       _MicState.speaking => Icons.stop_rounded,
@@ -615,7 +710,6 @@ class _MicButtonState extends State<_MicButton>
     };
     return Semantics(
       button: true,
-      enabled: widget.enabled,
       label: switch (state) {
         _MicState.idle => 'Start listening',
         _MicState.preparing => 'Loading',
@@ -631,8 +725,9 @@ class _MicButtonState extends State<_MicButton>
           animation: Listenable.merge([_pulse, widget.level]),
           builder: (context, child) {
             final level = listening ? widget.level.value : 0.0;
-            final breathe = _animated ? 0.1 * _pulse.value : 0.0;
-            final scale = 1 + breathe + 0.45 * level;
+            final breathe = _animated ? 0.06 * _pulse.value : 0.0;
+            // At most outerSize / _size.
+            final scale = 1 + breathe + 0.2 * level;
             return Stack(
               alignment: Alignment.center,
               clipBehavior: Clip.none,
@@ -643,7 +738,7 @@ class _MicButtonState extends State<_MicButton>
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: ringColor.withValues(alpha: 0.18 + 0.3 * level),
+                        color: ringColor.withValues(alpha: 0.16 + 0.24 * level),
                       ),
                       child: const SizedBox.square(dimension: _size),
                     ),
@@ -652,32 +747,26 @@ class _MicButtonState extends State<_MicButton>
               ],
             );
           },
-          child: Opacity(
-            opacity: widget.enabled ? 1 : 0.38,
-            child: Material(
-              color: background,
-              shape: CircleBorder(
-                side: filled
-                    ? BorderSide.none
-                    : BorderSide(color: scheme.primary, width: 2),
-              ),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: widget.enabled && state != _MicState.preparing
-                    ? widget.onPressed
-                    : null,
-                child: SizedBox.square(
-                  dimension: _size,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      if (state == _MicState.preparing)
-                        const SizedBox.expand(
-                          child: CircularProgressIndicator(strokeWidth: 3),
+          child: Material(
+            color: background,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: state != _MicState.preparing ? widget.onPressed : null,
+              child: SizedBox.square(
+                dimension: _size,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (state == _MicState.preparing)
+                      SizedBox.expand(
+                        child: CircularProgressIndicator(
+                          strokeWidth: 3,
+                          color: scheme.primary,
                         ),
-                      Icon(icon, size: 40, color: foreground),
-                    ],
-                  ),
+                      ),
+                    Icon(icon, size: 36, color: foreground),
+                  ],
                 ),
               ),
             ),

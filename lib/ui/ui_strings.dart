@@ -12,6 +12,7 @@ class UiStrings {
     required this.speaking,
     required this.translating,
     required this.notHeard,
+    required this.packsNeeded,
     required this.packsProblem,
     required this.micProblem,
     required this.openPacks,
@@ -46,6 +47,9 @@ class UiStrings {
   /// Speech was heard but nothing was recognized.
   final String notHeard;
 
+  /// The language packs of the two languages are not installed yet.
+  final String packsNeeded;
+
   /// A language pack is missing or cannot be loaded.
   final String packsProblem;
 
@@ -68,6 +72,7 @@ class UiStrings {
       speaking: 'Speaking… tap to stop',
       translating: 'Translating…',
       notHeard: "Didn't catch that. Please say it again.",
+      packsNeeded: 'Language packs needed',
       packsProblem: 'A language pack is missing or damaged.',
       micProblem: 'Allow the microphone to speak.',
       openPacks: 'Language packs',
@@ -82,6 +87,7 @@ class UiStrings {
       speaking: 'Hablando… toca para parar',
       translating: 'Traduciendo…',
       notHeard: 'No te he entendido. Repítelo, por favor.',
+      packsNeeded: 'Faltan paquetes de idioma',
       packsProblem: 'Falta un paquete de idioma o está dañado.',
       micProblem: 'Permite el micrófono para hablar.',
       openPacks: 'Paquetes de idioma',
@@ -96,6 +102,7 @@ class UiStrings {
       speaking: 'Lecture… touchez pour arrêter',
       translating: 'Traduction…',
       notHeard: "Je n'ai pas compris. Répétez, s'il vous plaît.",
+      packsNeeded: 'Packs de langue nécessaires',
       packsProblem: 'Un pack de langue manque ou est endommagé.',
       micProblem: 'Autorisez le micro pour parler.',
       openPacks: 'Packs de langue',
@@ -110,6 +117,7 @@ class UiStrings {
       speaking: 'Spreche… zum Stoppen tippen',
       translating: 'Übersetze…',
       notHeard: 'Nicht verstanden. Bitte noch einmal sagen.',
+      packsNeeded: 'Sprachpakete erforderlich',
       packsProblem: 'Ein Sprachpaket fehlt oder ist beschädigt.',
       micProblem: 'Erlauben Sie das Mikrofon, um zu sprechen.',
       openPacks: 'Sprachpakete',
@@ -124,6 +132,7 @@ class UiStrings {
       speaking: 'Говорю… нажмите, чтобы остановить',
       translating: 'Перевожу…',
       notHeard: 'Не расслышал. Повторите, пожалуйста.',
+      packsNeeded: 'Нужны языковые пакеты',
       packsProblem: 'Языковой пакет отсутствует или повреждён.',
       micProblem: 'Разрешите доступ к микрофону.',
       openPacks: 'Языковые пакеты',
@@ -138,6 +147,7 @@ class UiStrings {
       speaking: '正在播放… 点击停止',
       translating: '正在翻译…',
       notHeard: '没听清，请再说一遍。',
+      packsNeeded: '需要语言包',
       packsProblem: '语言包缺失或已损坏。',
       micProblem: '请允许使用麦克风。',
       openPacks: '语言包',
@@ -152,6 +162,7 @@ class UiStrings {
       speaking: 'Parlant… toca per aturar',
       translating: 'Traduint…',
       notHeard: "No t'he entès. Torna-ho a dir, si us plau.",
+      packsNeeded: "Calen paquets d'idioma",
       packsProblem: "Falta un paquet d'idioma o està malmès.",
       micProblem: 'Permet el micròfon per parlar.',
       openPacks: "Paquets d'idioma",
@@ -166,6 +177,7 @@ class UiStrings {
       speaking: 'Hovorím… ťuknutím zastavíte',
       translating: 'Prekladám…',
       notHeard: 'Nerozumel som. Zopakujte to, prosím.',
+      packsNeeded: 'Potrebné jazykové balíky',
       packsProblem: 'Jazykový balík chýba alebo je poškodený.',
       micProblem: 'Povoľte mikrofón, aby ste mohli hovoriť.',
       openPacks: 'Jazykové balíky',

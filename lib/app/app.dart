@@ -8,6 +8,43 @@ import 'package:material_ui/material_ui.dart';
 import '../ui/conversation_screen.dart';
 import 'services.dart';
 
+/// The app's theme: dark, teal, flat surfaces with rounded corners, and
+/// 48 dp touch targets.
+ThemeData tradaiTheme() {
+  final scheme = ColorScheme.fromSeed(
+    seedColor: Colors.teal,
+    brightness: Brightness.dark,
+  );
+  const buttonSize = Size(64, 48);
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: scheme.surface,
+    appBarTheme: AppBarTheme(
+      backgroundColor: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+    ),
+    cardTheme: CardThemeData(
+      elevation: 0,
+      color: scheme.surfaceContainerHigh,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(minimumSize: buttonSize),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(minimumSize: buttonSize),
+    ),
+    dividerTheme: DividerThemeData(
+      color: scheme.outlineVariant,
+      space: 1,
+      thickness: 1,
+    ),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+  );
+}
+
 /// The Tradai application.
 class TradaiApp extends StatefulWidget {
   /// Creates the app; [createServices] replaces [AppServices.create] in tests.
@@ -56,13 +93,7 @@ class _TradaiAppState extends State<TradaiApp> {
     return MaterialApp(
       title: 'Tradai',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.teal,
-          brightness: Brightness.dark,
-        ),
-      ),
+      theme: tradaiTheme(),
       // Above the navigator, so pushed screens reach the services too.
       builder: (context, child) => services == null
           ? child!

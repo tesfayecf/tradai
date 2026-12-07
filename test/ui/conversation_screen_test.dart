@@ -134,24 +134,37 @@ void main() {
     expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
   });
 
-  testWidgets('shows the missing-packs card and disables the mic', (
+  testWidgets('shows the missing packs in each language, without the mic', (
     tester,
   ) async {
     await setUpServices(tester, installed: false);
     await pumpScreen(tester);
 
-    expect(find.textContaining('Language packs needed: '), findsNWidgets(2));
-    expect(find.text('Get language packs'), findsNWidgets(2));
+    expect(find.text('Language packs needed'), findsOneWidget);
+    expect(find.text('Faltan paquetes de idioma'), findsOneWidget);
+    expect(find.text('Language packs'), findsOneWidget);
+    expect(find.text('Paquetes de idioma'), findsOneWidget);
     expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isTrue);
-
-    await tester.tap(
-      find.descendant(
-        of: find.byType(SpeakerPanel).last,
-        matching: find.byIcon(Icons.mic),
-      ),
-    );
-    await tester.pump();
+    // Nothing to start until the packs are there.
+    expect(find.byIcon(Icons.mic), findsNothing);
+    expect(find.text('Tap to speak'), findsNothing);
     expect(services.controller.phase, ConversationPhase.idle);
+  });
+
+  testWidgets('the language pill opens the choice in place of the turns', (
+    tester,
+  ) async {
+    await setUpServices(tester, installed: true);
+    await pumpScreen(tester);
+
+    await tester.tap(find.text('English'));
+    await tester.pump();
+    expect(find.text('Français'), findsOneWidget);
+
+    await tester.tap(find.text('Français'));
+    await tester.pump();
+    expect(services.settings.value.bottomLanguage, 'fr');
+    expect(find.text('Deutsch'), findsNothing);
   });
 
   testWidgets('shows turns and the live caption of the listening side', (
@@ -191,7 +204,8 @@ void main() {
       find.text('Falta un paquete de idioma o está dañado.'),
       findsOneWidget,
     );
-    expect(find.text('Language packs'), findsWidgets);
+    expect(find.text('Language packs'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
 
     // Fixed: a new start clears the card.
     listen.languageError = null;

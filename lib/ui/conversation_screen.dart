@@ -78,64 +78,68 @@ class _MiddleBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final services = AppScope.of(context);
     final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.surfaceContainerHighest,
-      child: SizedBox(
-        height: 48,
-        child: ListenableBuilder(
-          listenable: Listenable.merge([
-            services.settings,
-            services.controller,
-          ]),
-          builder: (context, _) {
-            final missing = services.packs
-                .missing(services.controller.requiredPacks())
-                .length;
-            final settings = services.settings;
-            return Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                IconButton(
-                  tooltip: 'Swap languages',
-                  icon: const Icon(Icons.swap_vert),
-                  onPressed: () => settings.update(
-                    settings.value.copyWith(
-                      topLanguage: settings.value.bottomLanguage,
-                      bottomLanguage: settings.value.topLanguage,
+    // A small pill between the two halves, out of the way of both people.
+    return SizedBox(
+      height: 56,
+      child: Center(
+        child: Material(
+          color: theme.colorScheme.surfaceContainerHigh,
+          shape: const StadiumBorder(),
+          child: ListenableBuilder(
+            listenable: Listenable.merge([
+              services.settings,
+              services.controller,
+            ]),
+            builder: (context, _) {
+              final missing = services.packs
+                  .missing(services.controller.requiredPacks())
+                  .length;
+              final settings = services.settings;
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Swap languages',
+                    icon: const Icon(Icons.swap_vert),
+                    onPressed: () => settings.update(
+                      settings.value.copyWith(
+                        topLanguage: settings.value.bottomLanguage,
+                        bottomLanguage: settings.value.topLanguage,
+                      ),
                     ),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Language packs',
-                  icon: Semantics(
-                    label: missing > 0
-                        ? 'Language packs, $missing missing'
-                        : 'Language packs',
-                    excludeSemantics: true,
-                    child: Badge(
-                      isLabelVisible: missing > 0,
-                      label: Text('$missing'),
-                      child: const Icon(Icons.download_for_offline_outlined),
+                  IconButton(
+                    tooltip: 'Language packs',
+                    icon: Semantics(
+                      label: missing > 0
+                          ? 'Language packs, $missing missing'
+                          : 'Language packs',
+                      excludeSemantics: true,
+                      child: Badge(
+                        isLabelVisible: missing > 0,
+                        label: Text('$missing'),
+                        child: const Icon(Icons.download_for_offline_outlined),
+                      ),
+                    ),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const PacksScreen(),
+                      ),
                     ),
                   ),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const PacksScreen(),
+                  IconButton(
+                    tooltip: 'Settings',
+                    icon: const Icon(Icons.settings_outlined),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const SettingsScreen(),
+                      ),
                     ),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Settings',
-                  icon: const Icon(Icons.settings_outlined),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const SettingsScreen(),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
