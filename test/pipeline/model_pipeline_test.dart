@@ -247,7 +247,7 @@ void main() {
     );
   });
 
-  group('Catalan and Slovak: voices and the offline recognizer', () {
+  group('Catalan and Slovak: voices and recognizers', () {
     const sentences = {
       'ca': (
         'On és l\'estació de tren? Voldria un cafè amb llet, si us plau.',
@@ -281,13 +281,17 @@ void main() {
         timeout: const Timeout(Duration(minutes: 3)),
       );
 
+      // Catalan goes through the offline Omnilingual recognizer, Slovak
+      // through its streaming Zipformer. That model was trained partly on
+      // the Lili corpus, the speaker of the Piper voice used here, so this
+      // round trip says little about its accuracy on other voices.
       test(
-        'round trip $language through the offline Omnilingual recognizer',
+        'round trip $language through its recognizer',
         () {
           roundTrip(
             language: language,
             text: text,
-            asrModel: Catalog.recognizers[omnilingualPackId]!,
+            asrModel: Catalog.recognizerFor(language, useNemotron: false),
             expected: sentences[language]!.$2,
           );
         },
@@ -300,7 +304,7 @@ void main() {
       'ListenWorker loads the recognizer larger than its budget and '
       'switches back',
       () async {
-        _requirePacks([vadPackId, omnilingualPackId, 'asr-en']);
+        _requirePacks([vadPackId, omnilingualPackId, 'asr-en', 'asr-sk']);
         final spoken = _speak('ca', sentences['ca']!.$1);
         final worker = await ListenWorker.spawn(
           ListenConfig(
