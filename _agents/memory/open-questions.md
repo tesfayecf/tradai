@@ -29,13 +29,15 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   second of audio, partial decodes included); on a budget ARM phone it is not measured. If decodes
   take longer than 1.2 s the caption lags and the final text arrives late. Possible fixes: widen the
   interval with the measured decode time, or skip captions for these languages.
-- **Hosting of the Opus-MT exports (2026-12-06, updated 2026-12-07).** The four Catalan and Slovak
-  directions are release assets of this repository (`models-1`, uploaded). The repository is
-  private, so the app's download, which has no GitHub login, gets HTTP 404. The owner confirmed on a
-  phone that the ca/sk translation packs cannot be downloaded, while the other packs work. Fix:
-  make the repository public, or host the exports elsewhere and change the catalog URL. Until then,
-  import them from a folder. Rationale for GitHub releases over another host not documented beyond
-  the owner's choice.
+- **Flaky Omnilingual round-trip tests (2026-12-07).** The model tests "round trip ca/sk through the
+  offline Omnilingual recognizer" fail now and then on one expected word, a different one per run:
+  - "ďakuerm" for "ďakujem";
+  - "kdeje" for "kde je";
+  - "sius plau" for "si us plau".
+
+  Unverified cause: the Piper voices are synthesized with noise, so the audio differs between runs,
+  and the recognizer is borderline on synthetic Catalan and Slovak. Possible fixes: synthesize with
+  zero noise in the test, or require most rather than all expected words.
 
 ## Unverified
 

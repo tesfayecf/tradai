@@ -22,3 +22,4 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0009](0009-docker-emulator-for-end-to-end-tests.md) | End-to-end tests run on an Android emulator in Docker | Accepted | 2026-12-06 |
 | [0010](0010-offline-recognizer-and-own-opus-mt-exports.md) | An offline recognizer for Catalan and Slovak, and our own Opus-MT exports | Accepted | 2026-12-06 |
 | [0011](0011-hands-free-turn-taking-and-one-button-per-moment.md) | Hands-free turn-taking, and one button that does what the moment needs | Accepted | 2026-12-06 |
+| [0012](0012-the-repository-is-public.md) | The repository is public | Accepted | 2026-12-07 |

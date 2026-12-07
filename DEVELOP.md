@@ -89,7 +89,9 @@ multi-target model needs a `targetLanguageToken` in the catalog) and run the tra
 before publishing.
 
 Upload the files as assets of the release `models-1`, each named `opus-mt-<pair>.<file>`, which is
-what `_ownMtPack` in `lib/catalog/catalog.dart` downloads, and put the file sizes in the catalog:
+what `_ownMtPack` in `lib/catalog/catalog.dart` downloads, and put the file sizes in the catalog.
+The app downloads without a login, so the repository must stay public
+([decision 0012](_agents/decisions/0012-the-repository-is-public.md)):
 
 ```bash
 mkdir -p stage && for p in en-ca ca-en en-sk sk-en; do
