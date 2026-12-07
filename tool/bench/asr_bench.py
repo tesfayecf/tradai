@@ -1,15 +1,17 @@
-"""Compares a streaming transducer with the offline Omnilingual CTC model, the way the app runs them.
+"""Compares speech recognizers on a FLEURS test set, the way the app runs them.
 
-The streaming model gets the audio in 100 ms chunks and 1.5 s of silence padding at the end; the
-Omnilingual model re-decodes the buffered audio every 1.2 s of new audio for the live caption and
-once more at the end, like OfflineBufferedRecognizer. Both use 2 threads. It prints the word error
-rate (lower case, punctuation removed), the compute per second of audio and the wait for the final
-text after the end of speech. See DEVELOP.md, "Benchmarks".
+A streaming model gets the audio in 100 ms chunks and 1.5 s of silence padding at the end; an
+offline model (Omnilingual CTC, NeMo transducer) re-decodes the buffered audio every 1.2 s of new
+audio for the live caption and once more at the end, like OfflineBufferedRecognizer. All use 2
+threads. It prints the word error rate (lower case, punctuation removed), the compute per second of
+audio and the wait for the final text after the end of speech. See DEVELOP.md, "Benchmarks".
 
-    python -I tool/bench/asr_bench.py FLEURS_DIR STREAMING_PACK_DIR OMNILINGUAL_PACK_DIR [LANGUAGE]
+    python -I tool/bench/asr_bench.py FLEURS_DIR [LIMIT] KIND=PACK_DIR ...
 
-FLEURS_DIR holds a FLEURS test.tsv and the .wav files of its audio archive (any subfolder). LANGUAGE
-sets the `language` option of a multilingual streaming model such as Nemotron (for example `sk`).
+KIND is `streaming` (a streaming transducer; `streaming:sk=DIR` sets the `language` option of a
+multilingual model such as Nemotron), `omnilingual` or `nemo` (an offline NeMo transducer in the
+sherpa-onnx layout). FLEURS_DIR holds a FLEURS test.tsv and the .wav files of its audio archive (any
+subfolder); LIMIT, a number, uses only the first LIMIT utterances in file name order.
 """
 import csv
 import re
@@ -70,9 +72,7 @@ def streaming(model_dir, language=None):
     return run
 
 
-def omnilingual(model_dir):
-    r = sherpa_onnx.OfflineRecognizer.from_omnilingual_asr_ctc(
-        model=f"{model_dir}/model.int8.onnx", tokens=f"{model_dir}/tokens.txt", num_threads=2)
+def offline(r):
 
     def decode(samples, sr):
         s = r.create_stream()
@@ -98,12 +98,32 @@ def omnilingual(model_dir):
     return run
 
 
+def omnilingual(model_dir):
+    return offline(sherpa_onnx.OfflineRecognizer.from_omnilingual_asr_ctc(
+        model=f"{model_dir}/model.int8.onnx", tokens=f"{model_dir}/tokens.txt", num_threads=2))
+
+
+def nemo(model_dir):
+    return offline(sherpa_onnx.OfflineRecognizer.from_transducer(
+        encoder=f"{model_dir}/encoder.int8.onnx", decoder=f"{model_dir}/decoder.int8.onnx",
+        joiner=f"{model_dir}/joiner.int8.onnx", tokens=f"{model_dir}/tokens.txt", num_threads=2,
+        model_type="nemo_transducer", decoding_method="greedy_search"))
+
+
+def system(spec):
+    kind, model_dir = spec.split("=", 1)
+    kind, _, language = kind.partition(":")
+    factory = {"streaming": lambda d: streaming(d, language or None), "omnilingual": omnilingual,
+               "nemo": nemo}[kind]
+    return f"{kind} {Path(model_dir).name}", factory(model_dir)
+
+
 def main():
-    fleurs, zdir, odir = sys.argv[1:4]
-    language = sys.argv[4] if len(sys.argv) > 4 else None
+    fleurs, *specs = sys.argv[1:]
+    limit = int(specs.pop(0)) if specs and specs[0].isdigit() else None
     refs = {row[1]: row[3] for row in csv.reader(open(f"{fleurs}/test.tsv", encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE)}
-    wavs = sorted(p for p in Path(fleurs).rglob("*.wav") if p.name in refs)
-    systems = {"streaming transducer": streaming(zdir, language), "omnilingual": omnilingual(odir)}
+    wavs = sorted(p for p in Path(fleurs).rglob("*.wav") if p.name in refs)[:limit]
+    systems = dict(system(spec) for spec in specs)
     audio_total = 0.0
     stats = {k: {"err": 0, "words": 0, "busy": 0.0, "final": []} for k in systems}
     samples = []
@@ -124,15 +144,15 @@ def main():
             st["final"].append(final)
             row.append(" ".join(hyp))
         samples.append(row)
-    print(f"{len(wavs)} FLEURS sk test utterances, {audio_total:.0f} s of audio, {audio_total / len(wavs):.1f} s on average, 2 threads")
+    print(f"{len(wavs)} FLEURS test utterances, {audio_total:.0f} s of audio, {audio_total / len(wavs):.1f} s on average, 2 threads")
     for name, st in stats.items():
         f = np.array(st["final"]) * 1000
-        print(f"{name:26s} WER {100 * st['err'] / st['words']:5.1f}%  compute {st['busy'] / audio_total:5.3f}× real time  "
+        print(f"{name:34s} WER {100 * st['err'] / st['words']:5.1f}%  compute {st['busy'] / audio_total:5.3f}× real time  "
               f"wait after speech ends: mean {f.mean():6.0f} ms, p90 {np.percentile(f, 90):6.0f} ms")
     for row in samples[:5]:
         print("REF ", row[0])
         for name, hyp in zip(systems, row[1:]):
-            print(f"  {name:26s} {hyp}")
+            print(f"  {name:34s} {hyp}")
 
 
 if __name__ == "__main__":
