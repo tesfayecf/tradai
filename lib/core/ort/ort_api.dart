@@ -40,6 +40,10 @@ sealed class OrtInput {
   factory OrtInput.float32(Float32List data, List<int> shape) =>
       _Float32Input(data, shape);
 
+  /// A tensor of booleans (one byte each in ONNX Runtime).
+  factory OrtInput.boolean(List<bool> data, List<int> shape) =>
+      _BoolInput(Uint8List.fromList([for (final b in data) b ? 1 : 0]), shape);
+
   /// The tensor dimensions.
   final List<int> shape;
 }
@@ -54,6 +58,12 @@ final class _Float32Input extends OrtInput {
   _Float32Input(this.data, List<int> shape) : super._(shape, data.length);
 
   final Float32List data;
+}
+
+final class _BoolInput extends OrtInput {
+  _BoolInput(this.data, List<int> shape) : super._(shape, data.length);
+
+  final Uint8List data;
 }
 
 /// A float tensor copied out of ONNX Runtime into Dart memory.
@@ -74,6 +84,7 @@ const int _logLevelWarning = 2;
 const int _optimizeAll = 99; // ORT_ENABLE_ALL
 const int _elementTypeFloat = 1;
 const int _elementTypeInt64 = 7;
+const int _elementTypeBool = 9;
 const int _arenaAllocator = 1; // OrtArenaAllocator
 const int _memTypeDefault = 0; // OrtMemTypeDefault
 
@@ -469,17 +480,25 @@ class OrtSessionRunner {
           int byteLength,
           int elementType,
         ) = switch (input) {
+          // Buffers hold at least one element, so that an empty tensor (a
+          // zero-length dimension) still gets a valid, non-null pointer.
           _Int64Input(:final data) => () {
-            final buffer = calloc<Int64>(data.length);
+            final buffer = calloc<Int64>(_atLeastOne(data.length));
             dataBuffers.add(buffer);
             buffer.asTypedList(data.length).setAll(0, data);
             return (buffer.cast<Void>(), data.length * 8, _elementTypeInt64);
           }(),
           _Float32Input(:final data) => () {
-            final buffer = calloc<Float>(data.length);
+            final buffer = calloc<Float>(_atLeastOne(data.length));
             dataBuffers.add(buffer);
             buffer.asTypedList(data.length).setAll(0, data);
             return (buffer.cast<Void>(), data.length * 4, _elementTypeFloat);
+          }(),
+          _BoolInput(:final data) => () {
+            final buffer = calloc<Uint8>(_atLeastOne(data.length));
+            dataBuffers.add(buffer);
+            buffer.asTypedList(data.length).setAll(0, data);
+            return (buffer.cast<Void>(), data.length, _elementTypeBool);
           }(),
         };
         api.check(
@@ -540,6 +559,8 @@ class OrtSessionRunner {
       }
     }
   }
+
+  static int _atLeastOne(int length) => length > 0 ? length : 1;
 
   OrtTensor _readTensor(_Handle value, bool lastRowOnly) {
     final api = _api;
