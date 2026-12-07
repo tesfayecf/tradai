@@ -13,7 +13,7 @@ A cascade of small specialist models, one stage after another:
 mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Nemotron, offline Omnilingual)
         ▲                                            │ partial text ─► live caption
         │ muted while speaking                       ▼ final text at end of utterance
-   speaker ◄── TTS (Piper VITS / Kokoro) ◄── MT (Opus-MT Marian, pivot through English)
+   speaker ◄── TTS (Piper VITS / Kokoro) ◄── MT (Opus-MT Marian, direct or through English)
                 one sentence at a time
 ```
 
@@ -35,11 +35,15 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)).
 - **Translation:** Opus-MT (Marian) models exported to ONNX, run through the ONNX Runtime library that
   sherpa-onnx already ships, called directly with `dart:ffi`. The tokenizer (SentencePiece unigram) and
-  the greedy decoder are our own Dart code. Pairs without English pivot through English
-  ([decision 0006](_agents/decisions/0006-opus-mt-onnx-through-our-own-ffi.md)). Decoding stops
-  when the output starts repeating a phrase, a known failure of greedy decoding on short inputs.
-  The Catalan and Slovak directions are our own exports (no upstream ONNX exports exist), hosted as
-  GitHub release assets; their layout and file names are the same as the others.
+  the greedy decoder are our own Dart code
+  ([decision 0006](_agents/decisions/0006-opus-mt-onnx-through-our-own-ffi.md)). The decoder is a
+  merged ONNX model: the first step runs without past key values, every later step feeds only the
+  newest token plus the previous step's key/value cache (`use_cache_branch`). Catalan ↔ Spanish and
+  Slovak → Spanish have direct models; other pairs without English pivot through English. Decoding
+  stops when the output starts repeating a phrase, a known failure of greedy decoding on short
+  inputs. English, Spanish and Catalan use the tiny Opus-MT models (35 MB per direction), Slovak
+  the base ones (139 MB), all exported by us and hosted as GitHub release assets; French and German
+  use the Xenova exports ([decision 0015](_agents/decisions/0015-faster-translation.md)).
 - **Speech synthesis:** sherpa-onnx `OfflineTts` with Piper VITS voices; text is converted to phonemes
   with `piper_phonemize` (espeak-ng)
   ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)). Kokoro is not offered
@@ -99,12 +103,12 @@ other languages reload afterwards. Nemotron is offered only on the high tier.
 | `lib/core/storage/` | Settings as a JSON file; app directories |
 | `lib/core/download/` | Resumable HTTP download (`dart:io`) and `.tar.bz2` extraction |
 | `lib/catalog/` | Languages, model packs (URLs, sizes, files), installed-pack store |
-| `lib/pipeline/translation/` | SentencePiece tokenizer, Marian ONNX translator, pivot router |
+| `lib/pipeline/translation/` | SentencePiece tokenizer, Marian ONNX translator (cached greedy decoding), pivot router |
 | `lib/pipeline/` | Utterance segmenter, recognizers (streaming and offline), synthesizer, LRU model cache, sentence splitter, isolate workers |
 | `lib/ui/` | Conversation screen, speaker panel (turns as chat bubbles; the language choice opens inside the panel so it rotates with it), packs screen, settings and licences |
 | `android/app/src/main/kotlin/com/tradai/tradai/` | `MainActivity`, `TradaiAudio`, `CaptureService`, `PackImporter` |
 | `test/` | Unit tests (pure Dart) and opt-in model tests that need downloaded models |
-| `tool/` | `fetch_packs.dart` (install packs on a computer, then copy them to the phone), `model_tests.sh`, `opus_mt/` (export of the Opus-MT models Xenova does not publish) |
+| `tool/` | `fetch_packs.dart` (install packs on a computer, then copy them to the phone), `model_tests.sh`, `opus_mt/` (export of our Opus-MT models and the Python reference of the translation tests) |
 
 ## Language packs
 
@@ -132,4 +136,4 @@ See [`_agents/decisions/`](_agents/decisions/README.md): 0002 Flutter, 0003 mini
 0004 Android first, 0005 speech models and tiers, 0006 Opus-MT through our own FFI, 0007 Piper voices
 and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tests, 0010 offline recognizer and our own Opus-MT exports,
 0011 hands-free turn-taking, 0012 public repository, 0013 Chinese and Russian no longer offered,
-0014 a streaming recognizer for Slovak.
+0014 a streaming recognizer for Slovak, 0015 faster translation.

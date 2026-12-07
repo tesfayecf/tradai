@@ -61,9 +61,9 @@ What they check:
   Spanish → French request
   goes through translation and synthesis in the speak isolate.
 
-The `mt-*-ca` and `mt-*-sk` packs are downloaded from the release `models-1` of this repository; if
-the assets are not uploaded yet, copy the export folders (see below) into `~/tradai-packs/mt-<pair>/`
-and create an empty `.installed` file in each.
+Our own translation exports are downloaded from the release `models-2` of this repository; if the
+assets are not uploaded yet, copy the export folders (see below) into `~/tradai-packs/mt-<pair>/` and
+create an empty `.installed` file in each.
 
 Tests for a model whose pack is missing fail with the missing pack named.
 
@@ -92,38 +92,52 @@ curl -sL https://huggingface.co/datasets/google/fleurs/resolve/main/data/sk_sk/a
 
 ### Exporting translation models
 
-Xenova publishes no ONNX export for the Opus-MT models of Catalan and Slovak, so we export
-`Helsinki-NLP/opus-mt-en-ca`, `-ca-en`, `-en-sk` and `-sk-en` ourselves
-([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)). The export
-needs Python 3.12 and the pinned versions in `tool/opus_mt/requirements.txt`, installed into
-`.sdk/venv`:
+We export most Opus-MT directions ourselves: the tiny models (`Helsinki-NLP/opus-mt_tiny_*`) for
+English, Spanish and Catalan, and `Helsinki-NLP/opus-mt-en-sk`, `-sk-en` and `-sk-es`, for which no
+smaller model exists ([decision 0015](_agents/decisions/0015-faster-translation.md)). French and German
+use the Xenova exports. The export needs Python 3.12 and the pinned versions in
+`tool/opus_mt/requirements.txt`, installed into `.sdk/venv`:
 
 ```bash
 tool/setup_sdk.sh --with-python
-for p in en-ca ca-en en-sk sk-en; do
-  "$TRADAI_VENV/bin/python" -I tool/opus_mt/export.py $p out/mt-$p    # about 10 minutes each
+py() { "$TRADAI_VENV/bin/python" -I "$@"; }
+for p in eng-spa:en-es spa-eng:es-en eng-cat:en-ca cat-eng:ca-en spa-cat:es-ca cat-spa:ca-es; do
+  py tool/opus_mt/export.py Helsinki-NLP/opus-mt_tiny_${p%%:*} out/mt-${p##*:}     # a few minutes each
+done
+for p in en-sk sk-en sk-es; do
+  py tool/opus_mt/export.py Helsinki-NLP/opus-mt-$p out/mt-$p                      # about 15 minutes each
 done
 ```
 
-`export.py` converts the model with opset 14 (encoder, and decoder without past), quantizes both to
-8 bits and copies `config.json`, `vocab.json`, `source.spm` and `target.spm`, the layout of the
-Xenova exports; it prints the file sizes as JSON. The exported decoder keeps an untied int8 output
-projection, so it is about 33 MB larger than Xenova's. Check that `vocab.json` has no `>>xxx<<`
-tokens (multi-target models are not supported, see
-[decision 0013](_agents/decisions/0013-chinese-and-russian-are-no-longer-offered.md)) and run the
-translation model tests before publishing.
+`export.py` converts the model with opset 14 into an encoder and a merged decoder (the first step
+and the steps with past key values in one file, chosen by its `use_cache_branch` input), quantizes
+both to 8 bits and copies `config.json`, `vocab.json`, `source.spm` and `target.spm`; it prints the
+file sizes as JSON. The exported decoder keeps an untied int8 output projection, which makes each
+step several times faster than in the Xenova exports, whose tied projection is dequantized at every
+step. Check that `vocab.json` has no `>>xxx<<` tokens (multi-target models are not supported, see
+[decision 0013](_agents/decisions/0013-chinese-and-russian-are-no-longer-offered.md)).
 
-Upload the files as assets of the release `models-1`, each named `opus-mt-<pair>.<file>`, which is
+The translation tests compare the app with a Python reference, `tool/opus_mt/reference.py`
+(transformers' `MarianTokenizer` and the same cached greedy decoding through ONNX Runtime). For new
+or re-exported models, put its output in `test/translation/marian_translator_test.dart` and the
+tokenizer's ids in `sentencepiece_test.dart`, then run the model tests before publishing:
+
+```bash
+py tool/opus_mt/reference.py out/mt-en-es "Hello, how are you today?"
+```
+
+Upload the files as assets of the release `models-2`, each named `opus-mt-<pair>.<file>`, which is
 what `_ownMtPack` in `lib/catalog/catalog.dart` downloads, and put the file sizes in the catalog.
-The app downloads without a login, so the repository must stay public
+A release's assets never change once an app version uses them: new exports go into a new release.
+(`models-1`, used by version 0.1.2 and earlier, holds the first Catalan and Slovak exports.) The app
+downloads without a login, so the repository must stay public
 ([decision 0012](_agents/decisions/0012-the-repository-is-public.md)):
 
 ```bash
-mkdir -p stage && for p in en-ca ca-en en-sk sk-en; do
-  for f in out/mt-$p/*; do cp "$f" "stage/opus-mt-$p.$(basename "$f")"; done
+mkdir -p stage && for d in out/mt-*; do
+  p=${d#out/mt-}; for f in "$d"/*; do cp "$f" "stage/opus-mt-$p.$(basename "$f")"; done
 done
-gh release create models-1 --repo tesfayecf/tradai --title "Translation models" --notes "Opus-MT ONNX exports" stage/*
-# later changes: gh release upload models-1 stage/* --clobber
+gh release create models-2 --repo tesfayecf/tradai --title "Translation models 2" --notes "Opus-MT ONNX exports" stage/*
 ```
 
 ### Device test

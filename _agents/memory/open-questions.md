@@ -18,8 +18,9 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   could only serve English.
 - **Interface language (2026-12-06).** Panel hints are in each panel's language; all other UI text
   is English only.
-- **Beam search (2026-12-06).** Translation is greedy and re-runs the decoder without a key/value
-  cache each step; the merged decoder with past key values and a small beam would be faster and better.
+- **Beam search (2026-12-06).** Translation is greedy; a small beam over the cached decoder
+  ([decision 0015](../decisions/0015-faster-translation.md)) might translate better at a few times
+  the cost.
 - **Moonshine second pass for English (2026-12-06).** Could improve the final English transcript
   after each utterance.
 

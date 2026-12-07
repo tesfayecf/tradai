@@ -1,6 +1,6 @@
 # 0006: Translation with Opus-MT ONNX models through our own ONNX Runtime FFI
 
-- **Status:** Accepted
+- **Status:** Accepted; the decoder without past and the pivot for every pair without English are superseded by 0015
 - **Date:** 2026-12-06
 
 ## Context
