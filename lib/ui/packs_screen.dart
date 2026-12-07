@@ -45,46 +45,81 @@ class PacksScreen extends StatelessWidget {
             (sum, p) => sum + p.downloadBytes,
           );
           return ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
             children: [
-              _SectionTitle('Needed for $top ↔ $bottom'),
-              for (final pack in required)
-                _PackTile(pack: pack, store: store, enabled: true),
+              // What this conversation needs, and the one action that gets
+              // it, first.
               Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        icon: Icon(
-                          missing.isEmpty ? Icons.check : Icons.download,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Needed for $top ↔ $bottom',
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
-                        label: Text(
+                        const SizedBox(height: 4),
+                        Text(
                           missing.isEmpty
-                              ? 'All installed'
-                              : 'Download all (${megabytes(missingBytes)})',
+                              ? 'Ready to use offline.'
+                              : '${missing.length} of ${required.length} '
+                                    'packs to download.',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
                         ),
-                        onPressed: missing.isEmpty || store.busy
-                            ? null
-                            : () => store.installAll(required),
-                      ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton.icon(
+                                icon: Icon(
+                                  missing.isEmpty
+                                      ? Icons.check
+                                      : Icons.download,
+                                ),
+                                label: Text(
+                                  missing.isEmpty
+                                      ? 'All installed'
+                                      : 'Download all '
+                                            '(${megabytes(missingBytes)})',
+                                ),
+                                onPressed: missing.isEmpty || store.busy
+                                    ? null
+                                    : () => store.installAll(required),
+                              ),
+                            ),
+                            if (store.busy) ...[
+                              const SizedBox(width: 8),
+                              OutlinedButton(
+                                onPressed: () {
+                                  for (final id in Catalog.packs.keys) {
+                                    store.cancel(id);
+                                  }
+                                },
+                                child: const Text('Cancel'),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
                     ),
-                    if (store.busy) ...[
-                      const SizedBox(width: 12),
-                      OutlinedButton(
-                        onPressed: () {
-                          for (final id in Catalog.packs.keys) {
-                            store.cancel(id);
-                          }
-                        },
-                        child: const Text('Cancel'),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
               ),
+              const SizedBox(height: 8),
+              for (final pack in required)
+                _PackTile(pack: pack, store: store, enabled: true),
               ExpansionTile(
                 title: const Text('All packs'),
+                shape: const Border(),
+                collapsedShape: const Border(),
                 children: [
                   for (final pack in Catalog.packs.values)
                     _PackTile(
@@ -105,18 +140,6 @@ class PacksScreen extends StatelessWidget {
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-  );
-}
-
 class _PackTile extends StatelessWidget {
   const _PackTile({
     required this.pack,
@@ -128,62 +151,74 @@ class _PackTile extends StatelessWidget {
   final PackStore store;
   final bool enabled;
 
+  static IconData _iconOf(PackKind kind) => switch (kind) {
+    PackKind.vad => Icons.graphic_eq,
+    PackKind.asr => Icons.mic_none,
+    PackKind.translation => Icons.translate,
+    PackKind.voice => Icons.record_voice_over_outlined,
+  };
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final installed = store.isInstalled(pack.id);
     final progress = store.progressOf(pack.id);
-    final error = store.errorOf(pack.id);
-    final size = megabytes(pack.downloadBytes);
-    final Widget status;
-    if (installed) {
-      status = const Chip(
-        avatar: Icon(Icons.check_circle_outline, size: 18),
-        label: Text('Installed'),
-      );
-    } else if (progress != null) {
+    final error = installed ? null : store.errorOf(pack.id);
+    final details = [
+      megabytes(pack.downloadBytes),
+      if (pack.highTierOnly) '6 GB+ phones',
+    ].join(' · ');
+    final Widget subtitle;
+    if (progress != null) {
       final percent = (progress.fraction * 100).round();
-      status = Chip(
-        label: Text(
-          progress.stage == 'extract' ? 'Extracting' : 'Downloading $percent %',
-        ),
-      );
-    } else if (error != null) {
-      status = Chip(
-        avatar: Icon(Icons.error_outline, size: 18, color: scheme.error),
-        label: const Text('Error'),
+      final extracting = progress.stage == 'extract';
+      subtitle = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(extracting ? 'Extracting…' : 'Downloading… $percent %'),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(
+            value: extracting ? null : progress.fraction,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ],
       );
     } else {
-      status = const SizedBox.shrink();
+      subtitle = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(details),
+              if (installed) ...[
+                const Text(' · '),
+                Text('Installed', style: TextStyle(color: scheme.primary)),
+              ],
+            ],
+          ),
+          if (error != null) Text(error, style: TextStyle(color: scheme.error)),
+        ],
+      );
     }
     return ListTile(
       enabled: enabled,
+      leading: Icon(_iconOf(pack.kind)),
       title: Text(pack.title),
-      subtitle: Text(
-        [
-          size,
-          if (pack.highTierOnly) '6 GB+ phones',
-          if (error != null && !installed) error,
-        ].join(' · '),
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          status,
-          if (installed)
-            IconButton(
+      subtitle: subtitle,
+      trailing: installed
+          ? IconButton(
               tooltip: 'Delete',
               icon: const Icon(Icons.delete_outline),
               onPressed: () => _confirmDelete(context),
             )
-          else if (progress == null && enabled)
-            IconButton(
-              tooltip: 'Download',
-              icon: const Icon(Icons.download),
+          : progress == null && enabled
+          ? IconButton(
+              tooltip: error != null ? 'Try again' : 'Download',
+              icon: Icon(error != null ? Icons.refresh : Icons.download),
               onPressed: store.busy ? null : () => store.install(pack),
-            ),
-        ],
-      ),
+            )
+          : null,
     );
   }
 
@@ -217,23 +252,28 @@ class _InfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      margin: const EdgeInsets.all(16),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Without internet', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            const Text(
-              'Prepare a packs folder on a computer with tool/fetch_packs.dart '
-              'and copy it to this phone, for example by USB file transfer '
-              'into Download. Then tap "Import from a folder" and pick it.',
-            ),
-            const SizedBox(height: 12),
-            _ImportButton(bridge: bridge),
-          ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Without internet', style: theme.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Text(
+                'On a computer, prepare a packs folder with '
+                'tool/fetch_packs.dart (see the README) and copy it to this '
+                'phone, for example into Download. Then import it here.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 16),
+              _ImportButton(bridge: bridge),
+            ],
+          ),
         ),
       ),
     );

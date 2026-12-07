@@ -1,4 +1,4 @@
-/// Languages, recognizer, speech speed and licences.
+/// Languages, conversation, recognizer, speech speed and licences.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +12,12 @@ import 'language_selection.dart';
 /// Minimum and maximum of the speech speed slider.
 const double _minSpeed = 0.7;
 const double _maxSpeed = 1.5;
+
+const Map<PauseLength, String> _pauseNames = {
+  PauseLength.short: 'Short',
+  PauseLength.normal: 'Normal',
+  PauseLength.long: 'Long',
+};
 
 /// The settings screen.
 class SettingsScreen extends StatefulWidget {
@@ -43,7 +49,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _maxSpeed,
           );
           return ListView(
+            padding: const EdgeInsets.only(bottom: 24),
             children: [
+              const _SectionHeader('Languages'),
               _LanguageTile(
                 title: 'Top language',
                 code: settings.topLanguage,
@@ -54,19 +62,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 code: settings.bottomLanguage,
                 onSelected: (c) => selectLanguage(store, Side.bottom, c),
               ),
-              const Divider(),
-              SwitchListTile(
-                title: const Text('High-accuracy recognition (Nemotron)'),
-                subtitle: Text(
-                  '$ramGb GB RAM, ${services.tier.name} tier'
-                  '${high ? '' : ': needs a phone with 6 GB or more'}',
-                ),
-                value: high && settings.useNemotron,
-                onChanged: high
-                    ? (on) => store.update(settings.copyWith(useNemotron: on))
-                    : null,
-              ),
-              const Divider(),
+              const _SectionHeader('Conversation'),
               SwitchListTile(
                 title: const Text('Hands-free turn-taking'),
                 subtitle: const Text(
@@ -83,29 +79,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'A longer pause lets people stop to think in the middle '
                   'of a sentence.',
                 ),
+                trailing: Text(
+                  '${settings.pause.seconds.toStringAsFixed(1)} s',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: SegmentedButton<PauseLength>(
-                  segments: [
-                    for (final pause in PauseLength.values)
-                      ButtonSegment(
-                        value: pause,
-                        label: Text(
-                          '${_pauseNames[pause]} '
-                          '(${pause.seconds.toStringAsFixed(1)} s)',
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<PauseLength>(
+                    showSelectedIcon: false,
+                    segments: [
+                      for (final pause in PauseLength.values)
+                        ButtonSegment(
+                          value: pause,
+                          label: Text(_pauseNames[pause]!),
                         ),
-                      ),
-                  ],
-                  selected: {settings.pause},
-                  onSelectionChanged: (selected) =>
-                      store.update(settings.copyWith(pause: selected.single)),
+                    ],
+                    selected: {settings.pause},
+                    onSelectionChanged: (selected) =>
+                        store.update(settings.copyWith(pause: selected.single)),
+                  ),
                 ),
               ),
-              const Divider(),
               ListTile(
                 title: const Text('Speech speed'),
-                subtitle: Slider(
+                trailing: Text(
+                  '${speed.toStringAsFixed(1)}×',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Slider(
                   min: _minSpeed,
                   max: _maxSpeed,
                   divisions: 8,
@@ -117,12 +124,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     store.update(settings.copyWith(speechSpeed: v));
                   },
                 ),
-                trailing: Text('${speed.toStringAsFixed(1)}×'),
               ),
-              const Divider(),
+              const _SectionHeader('Recognition'),
+              SwitchListTile(
+                title: const Text('High-accuracy recognition (Nemotron)'),
+                subtitle: Text(
+                  '$ramGb GB RAM, ${services.tier.name} tier'
+                  '${high ? '' : ': needs a phone with 6 GB or more'}',
+                ),
+                value: high && settings.useNemotron,
+                onChanged: high
+                    ? (on) => store.update(settings.copyWith(useNemotron: on))
+                    : null,
+              ),
+              const _SectionHeader('About'),
               ListTile(
                 title: const Text('Licences'),
                 leading: const Icon(Icons.description_outlined),
+                trailing: const Icon(Icons.chevron_right),
                 onTap: () => showLicensePage(
                   context: context,
                   applicationName: 'Tradai',
@@ -140,12 +159,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
-const Map<PauseLength, String> _pauseNames = {
-  PauseLength.short: 'Short',
-  PauseLength.normal: 'Normal',
-  PauseLength.long: 'Long',
-};
+/// The title of a group of settings.
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader(this.text);
 
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
+      child: Text(
+        text,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+  }
+}
+
+/// A language setting: the current language, and a list to choose from.
 class _LanguageTile extends StatelessWidget {
   const _LanguageTile({
     required this.title,
@@ -161,18 +196,37 @@ class _LanguageTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       title: Text(title),
-      trailing: DropdownMenu<String>(
-        key: ValueKey('$title/$code'),
-        initialSelection: code,
-        requestFocusOnTap: false,
-        dropdownMenuEntries: [
-          for (final language in Catalog.languages)
-            DropdownMenuEntry(value: language.code, label: language.nativeName),
-        ],
-        onSelected: (c) {
-          if (c != null) onSelected(c);
-        },
-      ),
+      subtitle: Text(Catalog.language(code).nativeName),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () async {
+        final chosen = await showDialog<String>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: Text(title),
+            children: [
+              for (final language in Catalog.languages)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.of(context).pop(language.code),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(language.nativeName)),
+                      if (language.code == code)
+                        Icon(
+                          Icons.check,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+        if (chosen != null) onSelected(chosen);
+      },
     );
   }
 }

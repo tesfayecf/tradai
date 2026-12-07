@@ -194,6 +194,21 @@ void main() {
     expect(find.textContaining('8.0 GB RAM, high tier'), findsOneWidget);
   });
 
+  testWidgets('settings screen picks a language from a list', (tester) async {
+    await setUpServices(tester, DeviceTier.standard);
+    await pumpScreen(tester, const SettingsScreen());
+    final settings = AppScope.of(tester.element(find.byType(SettingsScreen)))
+        .settings;
+
+    await tester.tap(find.text('Bottom language'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deutsch'));
+    await tester.pumpAndSettle();
+
+    expect(settings.value.bottomLanguage, 'de');
+    expect(find.text('Deutsch'), findsOneWidget);
+  });
+
   testWidgets('settings screen changes hands-free and the pause', (
     tester,
   ) async {
@@ -208,8 +223,9 @@ void main() {
     await tester.pump();
     expect(settings.value.handsFree, isFalse);
 
-    await tester.tap(find.text('Long (1.3 s)'));
+    await tester.tap(find.text('Long'));
     await tester.pump();
     expect(settings.value.pause, PauseLength.long);
+    expect(find.text('1.3 s'), findsOneWidget);
   });
 }
