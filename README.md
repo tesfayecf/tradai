@@ -16,14 +16,14 @@ a streaming recognizer of its own ([decision 0014](_agents/decisions/0014-a-stre
 ## How it works
 
 Voice detection (Silero VAD) → speech recognition (streaming Zipformer, or Nemotron 3.5 on phones
-with 6 GB of RAM or more; the offline Omnilingual model for Catalan) → translation
+with 6 GB of RAM or more; an offline Conformer for Catalan) → translation
 (Opus-MT) → speech synthesis (Piper voices). The app mutes
 the microphone while it speaks. Details: [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ## Language packs
 
 Models are not in the app; they are downloaded once per language from the packs screen (about
-250–400 MB per language pair; Catalan needs the 292 MB Omnilingual recognizer). On a phone without internet, prepare them on a computer, copy the
+250–400 MB per language pair; Catalan needs the 142 MB Catalan recognizer). On a phone without internet, prepare them on a computer, copy the
 folder to the phone (USB file transfer, for example into `Download/`) and import it in the app with
 Language packs → Import from a folder:
 

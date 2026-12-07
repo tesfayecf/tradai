@@ -1,13 +1,13 @@
 # Workflow: add a language
 
 A language is offered only when it has a recognizer, a voice and translation models in both
-directions with English. The recognizer is a streaming transducer where one exists; otherwise the
-offline Omnilingual model serves the language (Catalan, Slovak:
-[decision 0010](../decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)).
+directions with English. The recognizer is a streaming transducer where one exists; otherwise an
+offline NeMo transducer serves the language (Catalan:
+[decision 0016](../decisions/0016-a-faster-recognizer-for-catalan.md)).
 
 1. Find the packs: a streaming transducer in the sherpa-onnx `asr-models` release or, in the same
    layout, on Hugging Face (pin the revision in the URL, as `asr-sk` does: decision 0014; compare it
-   with `tool/bench/asr_bench.py`), or the language in the Omnilingual model's list; a Piper voice in the `tts-models` release (int8 if available),
+   with `tool/bench/asr_bench.py`), or an offline NeMo model exported with `tool/nemo/export_transducer.py`; a Piper voice in the `tts-models` release (int8 if available),
    and `Xenova/opus-mt-<xx>-en` and `Xenova/opus-mt-en-<xx>` on Hugging Face. List each archive
    (`curl -sL <url> | tar tjf -`) and copy the exact file names; never guess them. The Xenova export
    must have `onnx/decoder_model_merged_quantized.onnx`; pin its revision in `_xenovaRevisions`.

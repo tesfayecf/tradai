@@ -26,23 +26,17 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 
 - **Catalan caption latency (2026-12-06).** The offline recognizer re-decodes the whole
   utterance for each caption (every 1.2 s of new audio, up to 20 s) and once more at the end
-  ([decision 0010](../decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)). On the Linux
-  development machine a 5.4 s utterance took about 1 s of recognition in total (about 170 ms per
-  second of audio, partial decodes included); on a budget ARM phone it is not measured. If decodes
-  take longer than 1.2 s the caption lags and the final text arrives late. Possible fixes: widen the
-  interval with the measured decode time, or skip captions for Catalan. Slovak no longer uses it
-  ([decision 0014](../decisions/0014-a-streaming-recognizer-for-slovak.md)); on the same machine
-  Omnilingual needs 0.67 s per second of FLEURS Slovak audio and 1.3 s for the final text.
-- **Flaky Omnilingual round-trip tests (2026-12-07).** The model tests "round trip ca/sk through the
-  offline Omnilingual recognizer" fail now and then on one expected word, a different one per run:
-  - "ďakuerm" for "ďakujem";
-  - "kdeje" for "kde je";
-  - "sius plau" for "si us plau".
-
-  Unverified cause: the Piper voices are synthesized with noise, so the audio differs between runs,
-  and the recognizer is borderline on synthetic Catalan and Slovak. Possible fixes: synthesize with
-  zero noise in the test, or require most rather than all expected words. The Slovak test now runs
-  the streaming Zipformer (decision 0014); whether it is flaky too is not known yet.
+  ([decision 0010](../decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)). With the
+  Conformer of [decision 0016](../decisions/0016-a-faster-recognizer-for-catalan.md) this costs 0.24 s
+  per second of audio and the final text arrives 0.44 s after the end of speech on the development
+  machine; on a budget ARM phone it is not measured. If decodes take longer than 1.2 s the caption
+  lags and the final text arrives late. Possible fixes: widen the interval with the measured decode
+  time, or skip captions for Catalan.
+- **Flaky round-trip tests (2026-12-07).** With the Omnilingual recognizer the model tests "round
+  trip ca/sk" failed now and then on one expected word, a different one per run ("ďakuerm" for
+  "ďakujem", "kdeje" for "kde je", "sius plau" for "si us plau"). Unverified cause: the Piper
+  voices are synthesized with noise. Catalan (the Conformer) and Slovak (decision 0014) now use
+  other recognizers and passed in every run so far; whether they are flaky is not known.
 
 ## Unverified
 
