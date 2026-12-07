@@ -1,0 +1,10 @@
+# Python environment of tool/nemo/export_transducer.py. See DEVELOP.md, "Exporting the Catalan
+# recognizer". Versions are the ones the published export was made with. NeMo pulls in about 5 GB.
+#
+#   uv venv --python 3.12 .sdk/nemo-venv
+#   VIRTUAL_ENV=.sdk/nemo-venv uv pip install --index-strategy unsafe-best-match -r tool/nemo/requirements.txt
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu
+nemo_toolkit[asr]==3.0.0
+onnx==1.23.2
+onnxruntime==1.32.0
