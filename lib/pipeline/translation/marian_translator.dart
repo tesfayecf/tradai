@@ -10,9 +10,11 @@ import 'translator.dart';
 /// through [OrtRuntime] and decodes greedily.
 ///
 /// The model directory holds `encoder_model_quantized.onnx`,
-/// `decoder_model_quantized.onnx` (the decoder without past key values),
-/// `source.spm`, `target.spm`, `vocab.json` and `config.json`, plus
-/// `target_vocab.json` for models with separate vocabularies.
+/// `decoder_model_merged_quantized.onnx`, `source.spm`, `target.spm`,
+/// `vocab.json` and `config.json`, plus `target_vocab.json` for models with
+/// separate vocabularies. The merged decoder runs the first step without past
+/// key values and every later step with them (`use_cache_branch`), so each
+/// step feeds only the newest token instead of the whole prefix.
 class MarianTranslator implements Translator {
   MarianTranslator._(
     this._encoder,
@@ -24,6 +26,9 @@ class MarianTranslator implements Translator {
     this._startId,
     this._padId,
     this._eosId,
+    this._layers,
+    this._heads,
+    this._headSize,
     this.sizeBytes,
   );
 
@@ -37,6 +42,7 @@ class MarianTranslator implements Translator {
     final config = jsonDecode(
       File(path('config.json')).readAsStringSync(),
     ) as Map<String, dynamic>;
+    final heads = config['decoder_attention_heads'] as int;
     final sourceVocab = _readVocabulary(path('vocab.json'));
     final targetVocabFile = File(path('target_vocab.json'));
     final targetVocab = targetVocabFile.existsSync()
@@ -51,7 +57,7 @@ class MarianTranslator implements Translator {
       File(path('source.spm')).readAsBytesSync(),
     );
     final encoderFile = File(path('encoder_model_quantized.onnx'));
-    final decoderFile = File(path('decoder_model_quantized.onnx'));
+    final decoderFile = File(path(decoderFileName));
     final sizeBytes = encoderFile.lengthSync() + decoderFile.lengthSync();
 
     final encoder = ort.createSession(encoderFile.path);
@@ -72,9 +78,15 @@ class MarianTranslator implements Translator {
       config['decoder_start_token_id'] as int,
       config['pad_token_id'] as int,
       config['eos_token_id'] as int,
+      config['decoder_layers'] as int,
+      heads,
+      (config['d_model'] as int) ~/ heads,
       sizeBytes,
     );
   }
+
+  /// The decoder file of a translation pack.
+  static const String decoderFileName = 'decoder_model_merged_quantized.onnx';
 
   static const String _unknownPiece = '<unk>';
   static const int _maxSourceTokens = 256;
@@ -89,6 +101,9 @@ class MarianTranslator implements Translator {
   final int _startId;
   final int _padId;
   final int _eosId;
+  final int _layers;
+  final int _heads;
+  final int _headSize;
 
   /// The combined size of the encoder and decoder files, in bytes.
   final int sizeBytes;
@@ -138,20 +153,40 @@ class MarianTranslator implements Translator {
 
     final maxNewTokens = _min(_maxNewTokens, 2 * length + 16);
     final generated = <int>[_startId];
+    // Past key values by input name: empty before the first step, then the
+    // previous step's `present.*` outputs. The cross-attention ones
+    // (`.encoder.`) depend only on the source, so they come from the first
+    // step and are not read again.
+    final past = <String, OrtInput>{
+      for (final name in _pastNames)
+        name: OrtInput.float32(Float32List(0), [1, _heads, 0, _headSize]),
+    };
     for (var step = 0; step < maxNewTokens; step++) {
-      final logits = _decoder.run(
+      final first = step == 0;
+      final outputs = _decoder.run(
         {
-          'input_ids': OrtInput.int64(Int64List.fromList(generated), [
+          'input_ids': OrtInput.int64(Int64List.fromList([generated.last]), [
             1,
-            generated.length,
+            1,
           ]),
           'encoder_attention_mask': attention,
           'encoder_hidden_states': hidden,
+          'use_cache_branch': OrtInput.boolean([!first], [1]),
+          ...past,
         },
-        const ['logits'],
-        lastRowOnly: true,
-      )['logits']!;
-      final next = _argmax(logits.data);
+        [
+          'logits',
+          for (final name in _pastNames)
+            if (first || !name.contains('.encoder.'))
+              name.replaceFirst('past_key_values', 'present'),
+        ],
+      );
+      for (final MapEntry(key: name, value: tensor) in outputs.entries) {
+        if (name == 'logits') continue;
+        past[name.replaceFirst('present', 'past_key_values')] =
+            OrtInput.float32(tensor.data, tensor.shape);
+      }
+      final next = _argmax(outputs['logits']!.data);
       generated.add(next);
       if (next == _eosId) break;
       // Greedy decoding can fall into a loop that repeats a phrase; stop and
@@ -161,6 +196,14 @@ class MarianTranslator implements Translator {
     }
     return _decode(generated);
   }
+
+  /// Names of the decoder's past key value inputs, layer by layer.
+  late final List<String> _pastNames = [
+    for (var layer = 0; layer < _layers; layer++)
+      for (final kind in ['decoder', 'encoder'])
+        for (final part in ['key', 'value'])
+          'past_key_values.$layer.$kind.$part',
+  ];
 
   List<int> _encode(List<String> pieces) {
     final ids = [for (final piece in pieces) _sourceIds[piece] ?? _unkId];
