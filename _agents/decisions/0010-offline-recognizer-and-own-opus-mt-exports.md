@@ -1,6 +1,6 @@
 # 0010: An offline recognizer for Catalan and Slovak, and our own Opus-MT exports
 
-- **Status:** Accepted; Slovak's recognizer (point 1) is superseded by 0014
+- **Status:** Accepted; Slovak's recognizer (point 1) is superseded by 0014, the exports (point 4) by 0015
 - **Date:** 2026-12-06
 
 ## Context

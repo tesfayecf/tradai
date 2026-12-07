@@ -9,8 +9,11 @@ offline Omnilingual model serves the language (Catalan, Slovak:
    layout, on Hugging Face (pin the revision in the URL, as `asr-sk` does: decision 0014; compare it
    with `tool/bench/asr_bench.py`), or the language in the Omnilingual model's list; a Piper voice in the `tts-models` release (int8 if available),
    and `Xenova/opus-mt-<xx>-en` and `Xenova/opus-mt-en-<xx>` on Hugging Face. List each archive
-   (`curl -sL <url> | tar tjf -`) and copy the exact file names; never guess them. When there is no
-   Xenova export, export the Helsinki-NLP model yourself and host it
+   (`curl -sL <url> | tar tjf -`) and copy the exact file names; never guess them. The Xenova export
+   must have `onnx/decoder_model_merged_quantized.onnx`; pin its revision in `_xenovaRevisions`.
+   Prefer a tiny Helsinki-NLP model (`opus-mt_tiny_*`) when one exists, and a direct model for a
+   pair that matters, over the pivot through English. Otherwise, or when there is no Xenova export,
+   export the Helsinki-NLP model yourself and host it
    ([`DEVELOP.md`](../../DEVELOP.md#exporting-translation-models)); the catalog then uses `_ownMtPack`.
 2. Check the licences of all three and add them to the licences screen data.
 3. Add the packs and the language to `lib/catalog/catalog.dart`, including the espeak-ng voice

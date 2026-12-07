@@ -25,8 +25,10 @@ function index or a leaked buffer crashes or corrupts memory), the Marian tokeni
 - Models run in two isolates: listen (VAD + ASR) and speak (translation + TTS)
   (`lib/pipeline/listen_worker.dart`, `lib/pipeline/speak_worker.dart`), behind an LRU byte budget.
 - Translation uses Opus-MT ONNX models through ONNX Runtime, loaded from the copy sherpa-onnx ships,
-  with our own tokenizer and greedy decoder ([decision 0006](_agents/decisions/0006-opus-mt-onnx-through-our-own-ffi.md)).
-  Catalan and Slovak use our own exports; Catalan uses the offline Omnilingual recognizer
+  with our own tokenizer and greedy decoder ([decision 0006](_agents/decisions/0006-opus-mt-onnx-through-our-own-ffi.md)),
+  which reuses a key/value cache through a merged decoder. English, Spanish and Catalan use tiny models,
+  with direct Catalan ↔ Spanish and Slovak → Spanish; all but French and German are our own exports
+  ([decision 0015](_agents/decisions/0015-faster-translation.md)). Catalan uses the offline Omnilingual recognizer
   ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)), Slovak a
   streaming Zipformer from Hugging Face ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
 - Piper voices need phonemes from `piper_phonemize`; sherpa-onnx 2.0 ignores `dataDir`
@@ -61,7 +63,7 @@ commands are in [`DEVELOP.md`](DEVELOP.md).
 | `lib/conversation/` | `ConversationController` and the ports it depends on (audio, listen, speak) |
 | `lib/ui/` | Conversation screen, speaker panel, packs and settings screens, per-language hints |
 | `lib/pipeline/` | Isolate workers, recognizer, synthesizer, segmenter, model cache, sentence splitter |
-| `lib/pipeline/translation/` | SentencePiece tokenizer, Marian translator, pivot routing |
+| `lib/pipeline/translation/` | SentencePiece tokenizer, Marian translator (cached greedy decoding), pivot routing |
 | `lib/core/ort/` | ONNX Runtime C API binding |
 | `lib/core/platform/` | Native bridge |
 | `lib/core/download/`, `lib/core/storage/` | Resumable download, `.tar.bz2` extraction; settings file |
@@ -107,6 +109,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0012 public repository](_agents/decisions/0012-the-repository-is-public.md) | Changing the repository's visibility or where the Catalan and Slovak models are hosted |
 | [0013 no Chinese or Russian](_agents/decisions/0013-chinese-and-russian-are-no-longer-offered.md) | Adding or removing a language, or adding a multi-target translation model |
 | [0014 Slovak streaming recognizer](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md) | Changing the Slovak recognizer or comparing recognizers (`tool/bench/`) |
+| [0015 faster translation](_agents/decisions/0015-faster-translation.md) | Changing translation models, pairs, the decoder or the Opus-MT exports |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

@@ -1,6 +1,6 @@
 # 0008: Packs are downloaded in the app or imported from a folder
 
-- **Status:** Accepted
+- **Status:** Accepted; what counts as installed is amended by 0015
 - **Date:** 2026-12-06
 
 ## Context
