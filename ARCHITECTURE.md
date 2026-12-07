@@ -10,7 +10,7 @@ iOS can follow ([decision 0004](_agents/decisions/0004-android-first-ios-later.m
 A cascade of small specialist models, one stage after another:
 
 ```
-mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Nemotron, offline Omnilingual)
+mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Nemotron, offline Conformer)
         ▲                                            │ partial text ─► live caption
         │ muted while speaking                       ▼ final text at end of utterance
    speaker ◄── TTS (Piper VITS / Kokoro) ◄── MT (Opus-MT Marian, direct or through English)
@@ -27,11 +27,11 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   `language` option ([decision 0005](_agents/decisions/0005-speech-models-and-tiers.md)).
   Slovak has its own streaming Zipformer2 from Hugging Face
   ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
-  Catalan uses the **offline** sherpa-onnx Omnilingual CTC model
-  (`OfflineRecognizer`): `OfflineBufferedRecognizer` implements the same `StreamingRecognizer`
+  Catalan uses an **offline** NeMo Conformer-Transducer (`OfflineRecognizer`, model type
+  `nemo_transducer`, [decision 0016](_agents/decisions/0016-a-faster-recognizer-for-catalan.md)): `OfflineBufferedRecognizer` implements the same `StreamingRecognizer`
   interface by buffering the utterance's audio, re-decoding the whole buffer for a live caption at
   most once per 1.2 s of new audio and decoding it once more at the end. The segmenter ends
-  utterances at 20 s, within the model's 40 s limit
+  utterances at 20 s
   ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)).
 - **Translation:** Opus-MT (Marian) models exported to ONNX, run through the ONNX Runtime library that
   sherpa-onnx already ships, called directly with `dart:ffi`. The tokenizer (SentencePiece unigram) and
@@ -86,11 +86,9 @@ The device tier comes from total RAM, reported natively: below 5.5 GB is **stand
 **high**. Models are loaded lazily into a least-recently-used cache with a byte budget (sum of the
 model file sizes): standard 520 MB, high 1400 MB, split 45 % to the listen isolate and 55 % to the
 speak isolate. Loading a model that does not fit evicts the least recently used ones first; a model
-larger than the whole budget is still loaded alone: Nemotron (about 680 MB) and, on the standard
-tier, the Omnilingual recognizer (about 366 MB against a listen budget of 234 MB). The cache evicts
-every other recognizer first, so the listen isolate overshoots its budget by up to 132 MB while
-Catalan is active (about 366 MB loaded, plus the VAD, which is kept outside the cache) and
-other languages reload afterwards. Nemotron is offered only on the high tier.
+larger than the whole budget is still loaded alone: only Nemotron (about 680 MB) is, and it is
+offered only on the high tier. The Catalan recognizer (142 MB) fits the standard tier's listen
+budget of 234 MB next to one streaming recognizer.
 
 ## Code layout
 
@@ -136,4 +134,4 @@ See [`_agents/decisions/`](_agents/decisions/README.md): 0002 Flutter, 0003 mini
 0004 Android first, 0005 speech models and tiers, 0006 Opus-MT through our own FFI, 0007 Piper voices
 and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tests, 0010 offline recognizer and our own Opus-MT exports,
 0011 hands-free turn-taking, 0012 public repository, 0013 Chinese and Russian no longer offered,
-0014 a streaming recognizer for Slovak, 0015 faster translation.
+0014 a streaming recognizer for Slovak, 0015 faster translation, 0016 a faster recognizer for Catalan.

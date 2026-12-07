@@ -46,7 +46,7 @@ the helper, which sets the `TRADAI_*` environment variables the tests read:
 ```bash
 dart run tool/fetch_packs.dart ~/tradai-packs vad-silero-v5 asr-en asr-es voice-en voice-es voice-fr \
   mt-en-es mt-es-en mt-en-fr mt-fr-en mt-en-de mt-de-en \
-  asr-omnilingual asr-sk voice-ca voice-sk mt-en-ca mt-ca-en mt-en-sk mt-sk-en
+  asr-ca asr-sk voice-ca voice-sk mt-en-ca mt-ca-en mt-es-ca mt-ca-es mt-en-sk mt-sk-en mt-sk-es
 dart run tool/fetch_packs.dart ~/tradai-packs asr-nemotron-3.5-streaming   # optional, 475 MB
 tool/model_tests.sh ~/tradai-packs                                         # all tests
 tool/model_tests.sh ~/tradai-packs test/translation                        # one folder
@@ -57,7 +57,7 @@ What they check:
 - Translation: tokens and output text equal what Hugging Face's `MarianTokenizer` and a Python
   ONNX Runtime greedy decode produce, for all ten directions.
 - Speech: a sentence synthesized by a Piper voice is recognized again (English, Spanish, Nemotron,
-  Catalan through the offline Omnilingual recognizer, Slovak through its streaming Zipformer), and a
+  Catalan through its offline Conformer, Slovak through its streaming Zipformer), and a
   Spanish → French request
   goes through translation and synthesis in the speak isolate.
 
@@ -78,8 +78,8 @@ uv venv --python 3.12 .sdk/bench-venv
 VIRTUAL_ENV=.sdk/bench-venv uv pip install -r tool/bench/requirements.txt
 ```
 
-`asr_bench.py` compares recognizer packs (streaming transducers, Omnilingual, offline NeMo
-transducers) on FLEURS: word error rate, compute per second of audio and the wait for the final text
+`asr_bench.py` compares recognizer packs (streaming transducers, offline NeMo transducers,
+Omnilingual) on FLEURS: word error rate, compute per second of audio and the wait for the final text
 ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md) used the first 79
 utterances of the Slovak test archive). FLEURS is public on Hugging Face:
 
@@ -139,6 +139,28 @@ mkdir -p stage && for d in out/mt-*; do
 done
 gh release create models-2 --repo tesfayecf/tradai --title "Translation models 2" --notes "Opus-MT ONNX exports" stage/*
 ```
+
+### Exporting the Catalan recognizer
+
+The Catalan recognizer is `projecte-aina/stt_ca-es_conformer_transducer_large`, which exists only
+as a NeMo `.nemo` file, so we convert it to the sherpa-onnx layout
+([decision 0016](_agents/decisions/0016-a-faster-recognizer-for-catalan.md)). The export needs
+NeMo, about 5 GB of Python packages (`tool/nemo/requirements.txt`), installed into `.sdk/nemo-venv`:
+
+```bash
+uv venv --python 3.12 .sdk/nemo-venv
+VIRTUAL_ENV=.sdk/nemo-venv uv pip install --index-strategy unsafe-best-match -r tool/nemo/requirements.txt
+curl -L -O https://huggingface.co/projecte-aina/stt_ca-es_conformer_transducer_large/resolve/main/stt_ca-es_conformer_transducer_large.nemo
+.sdk/nemo-venv/bin/python -I tool/nemo/export_transducer.py stt_ca-es_conformer_transducer_large.nemo out/asr-ca   # about 10 minutes
+```
+
+It writes `encoder.int8.onnx` (137 MB), `decoder.int8.onnx`, `joiner.int8.onnx` and `tokens.txt` (the
+float models next to them are not used). Put the four files in `~/tradai-packs/asr-ca/` with an empty
+`.installed` file to run the model tests, compare it with the benchmark
+(`asr_bench.py FLEURS_DIR 80 nemo=out/asr-ca ...`, on the Catalan FLEURS archive
+`data/ca_es/audio/test.tar.gz`), and upload the files as assets of the release `asr-1`, each named
+`asr-ca.<file>`, which is what the catalog downloads; put their sizes in the catalog. A release's
+assets never change once an app version uses them.
 
 ### Device test
 
