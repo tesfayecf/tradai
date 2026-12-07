@@ -1,6 +1,6 @@
 # 0005: Speech models and device tiers
 
-- **Status:** Accepted
+- **Status:** Accepted; the languages of the first release are superseded by 0013
 - **Date:** 2026-12-06
 
 ## Context

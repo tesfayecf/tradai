@@ -45,7 +45,7 @@ the helper, which sets the `TRADAI_*` environment variables the tests read:
 
 ```bash
 dart run tool/fetch_packs.dart ~/tradai-packs vad-silero-v5 asr-en asr-es voice-en voice-es voice-fr \
-  mt-en-es mt-es-en mt-en-fr mt-fr-en mt-en-de mt-de-en mt-en-ru mt-ru-en mt-en-zh mt-zh-en \
+  mt-en-es mt-es-en mt-en-fr mt-fr-en mt-en-de mt-de-en \
   asr-omnilingual voice-ca voice-sk mt-en-ca mt-ca-en mt-en-sk mt-sk-en
 dart run tool/fetch_packs.dart ~/tradai-packs asr-nemotron-3.5-streaming   # optional, 475 MB
 tool/model_tests.sh ~/tradai-packs                                         # all tests
@@ -55,7 +55,7 @@ tool/model_tests.sh ~/tradai-packs test/translation                        # one
 What they check:
 
 - Translation: tokens and output text equal what Hugging Face's `MarianTokenizer` and a Python
-  ONNX Runtime greedy decode produce, for all fourteen directions.
+  ONNX Runtime greedy decode produce, for all ten directions.
 - Speech: a sentence synthesized by a Piper voice is recognized again (English, Spanish, Nemotron,
   and Catalan and Slovak through the offline Omnilingual recognizer), and a Spanish → French request
   goes through translation and synthesis in the speak isolate.
@@ -84,9 +84,10 @@ done
 `export.py` converts the model with opset 14 (encoder, and decoder without past), quantizes both to
 8 bits and copies `config.json`, `vocab.json`, `source.spm` and `target.spm`, the layout of the
 Xenova exports; it prints the file sizes as JSON. The exported decoder keeps an untied int8 output
-projection, so it is about 33 MB larger than Xenova's. Check `vocab.json` for `>>xxx<<` tokens (a
-multi-target model needs a `targetLanguageToken` in the catalog) and run the translation model tests
-before publishing.
+projection, so it is about 33 MB larger than Xenova's. Check that `vocab.json` has no `>>xxx<<`
+tokens (multi-target models are not supported, see
+[decision 0013](_agents/decisions/0013-chinese-and-russian-are-no-longer-offered.md)) and run the
+translation model tests before publishing.
 
 Upload the files as assets of the release `models-1`, each named `opus-mt-<pair>.<file>`, which is
 what `_ownMtPack` in `lib/catalog/catalog.dart` downloads, and put the file sizes in the catalog.
@@ -159,7 +160,7 @@ to the audio, the turn flow or the native code, and before a release.
 hand-over, hearing, a start problem, missing packs, the language choice), the packs screen and the
 settings to PNG files, on a 360 × 740 dp screen with the Roboto and Material Icons fonts from the
 Flutter SDK. It is skipped unless `SHOTS` names the output folder. Use it to review a UI change in
-seconds. Text without a glyph in that Roboto (Chinese, arrows) shows as boxes there but not on a
+seconds. Text without a glyph in that Roboto (arrows, for example) shows as boxes there but not on a
 phone, which falls back to its system fonts.
 
 ```bash

@@ -14,7 +14,8 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **Background downloads (2026-12-06).** Downloads run while the app is open and resume with HTTP
   range requests after an interruption; the brief asked for WorkManager.
 - **Kokoro voices (2026-12-06).** The available int8 Kokoro archive covers Chinese and English only
-  and needs lexicon and jieba handling; not offered yet.
+  and needs lexicon and jieba handling; not offered yet. With Chinese dropped (decision 0013), it
+  could only serve English.
 - **Interface language (2026-12-06).** Panel hints are in each panel's language; all other UI text
   is English only.
 - **Beam search (2026-12-06).** Translation is greedy and re-runs the decoder without a key/value

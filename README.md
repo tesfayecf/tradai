@@ -7,7 +7,7 @@ first tap the conversation goes back and forth hands-free; a tap interrupts the 
 sentence early. Speech recognition, translation and speech synthesis
 all run on the phone; nothing is sent anywhere.
 
-Languages: English, Spanish, French, German, Russian, Chinese, Catalan and Slovak, in any pair
+Languages: English, Spanish, Catalan and Slovak, plus French and German, in any pair
 (pairs without English are translated through English). Catalan and Slovak use an offline
 recognizer, so their captions appear in steps and are slower than for the other languages
 ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)).

@@ -13,8 +13,10 @@ offline Omnilingual model serves the language (Catalan, Slovak:
    ([`DEVELOP.md`](../../DEVELOP.md#exporting-translation-models)); the catalog then uses `_ownMtPack`.
 2. Check the licences of all three and add them to the licences screen data.
 3. Add the packs and the language to `lib/catalog/catalog.dart`, including the espeak-ng voice
-   name from the Piper voice's `.onnx.json` (`espeak.voice`) and any target-language token the
-   translation model needs (a multi-target model has `>>xxx<<` tokens in its `vocab.json`). Add the
+   name from the Piper voice's `.onnx.json` (`espeak.voice`). The translation model must be
+   single-target: a multi-target model has `>>xxx<<` tokens in its `vocab.json` and needs the
+   target-language token support that
+   [decision 0013](../decisions/0013-chinese-and-russian-are-no-longer-offered.md) removed. Add the
    language to Nemotron's `languages` and `languageOptions` only if its prompt dictionary has it.
    Add the panel hints in `lib/ui/ui_strings.dart`.
 4. Run the model tests for the new packs ([`DEVELOP.md`](../../DEVELOP.md#model-tests)): the

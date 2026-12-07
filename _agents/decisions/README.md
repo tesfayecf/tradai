@@ -15,7 +15,7 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0002](0002-flutter-for-android-and-ios.md) | Flutter for one Android and iOS code base | Accepted | 2026-12-06 |
 | [0003](0003-minimal-dependencies-own-platform-code.md) | Minimal dependencies; platform code is our own | Accepted | 2026-12-06 |
 | [0004](0004-android-first-ios-later.md) | Android first; iOS later | Accepted | 2026-12-06 |
-| [0005](0005-speech-models-and-tiers.md) | Speech models and device tiers | Accepted | 2026-12-06 |
+| [0005](0005-speech-models-and-tiers.md) | Speech models and device tiers | Accepted; languages superseded by 0013 | 2026-12-06 |
 | [0006](0006-opus-mt-onnx-through-our-own-ffi.md) | Translation with Opus-MT ONNX models through our own ONNX Runtime FFI | Accepted | 2026-12-06 |
 | [0007](0007-piper-voices-and-gpl-licence.md) | Piper voices with piper_phonemize; the app is GPL-3.0 | Accepted | 2026-12-06 |
 | [0008](0008-pack-delivery-download-or-folder-import.md) | Packs are downloaded in the app or imported from a folder | Accepted | 2026-12-06 |
@@ -23,3 +23,4 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0010](0010-offline-recognizer-and-own-opus-mt-exports.md) | An offline recognizer for Catalan and Slovak, and our own Opus-MT exports | Accepted | 2026-12-06 |
 | [0011](0011-hands-free-turn-taking-and-one-button-per-moment.md) | Hands-free turn-taking, and one button that does what the moment needs | Accepted | 2026-12-06 |
 | [0012](0012-the-repository-is-public.md) | The repository is public | Accepted | 2026-12-07 |
+| [0013](0013-chinese-and-russian-are-no-longer-offered.md) | Chinese and Russian are no longer offered | Accepted | 2026-12-07 |

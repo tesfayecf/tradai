@@ -22,7 +22,7 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   ends (0.8 s of silence by default; 0.5 or 1.3 s in the settings). The recognizer then gets 1.5 s of silence padding so the last syllables
   are decoded, and a fresh stream is created for the next utterance.
 - **Speech recognition:** sherpa-onnx `OnlineRecognizer`, one streaming transducer per language
-  (Zipformer) for English, Spanish, French, German, Russian and Chinese. On devices with at least 6 GB of RAM, the multilingual Nemotron 3.5 streaming model can
+  (Zipformer) for English, Spanish, French and German. On devices with at least 6 GB of RAM, the multilingual Nemotron 3.5 streaming model can
   replace them all (Catalan excepted, which Nemotron lacks); the language is set per stream with the
   `language` option ([decision 0005](_agents/decisions/0005-speech-models-and-tiers.md)).
   Catalan, and Slovak on the standard tier, use the **offline** sherpa-onnx Omnilingual CTC model
@@ -128,4 +128,5 @@ channel `tradai/import` (`NativeBridge.importProgress`).
 
 See [`_agents/decisions/`](_agents/decisions/README.md): 0002 Flutter, 0003 minimal dependencies,
 0004 Android first, 0005 speech models and tiers, 0006 Opus-MT through our own FFI, 0007 Piper voices
-and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tests, 0010 offline recognizer and our own Opus-MT exports.
+and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tests, 0010 offline recognizer and our own Opus-MT exports,
+0011 hands-free turn-taking, 0012 public repository, 0013 Chinese and Russian no longer offered.

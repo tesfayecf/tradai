@@ -23,9 +23,11 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
 - **Greedy Opus-MT en-zh loops on short inputs (2026-12-06).** "I don't understand." produced
   "我不明白,我不明白,…". The decoder stops at a repeated tail (`trimRepeatedTail` in
   `lib/pipeline/translation/marian_translator.dart`); token-level checks missed it because the same
-  text was tokenized differently each time.
+  text was tokenized differently each time. Chinese is no longer offered (decision 0013); the
+  safeguard stays for every direction.
 - **The Opus-MT tokenizer needs the spm character map (2026-12-06).** zh-en input applies NFKC
   (`，` → `,`) through the model's precompiled charsmap; without it the ids differ from the reference.
+  Since Chinese was dropped, the real-model test of the map is es-en (`…` → `...`).
 - **Nemotron's `language` option matters (2026-12-06).** Spanish audio with `en` gave an empty
   result; short codes (`es`) and `auto` work, unknown values fall back to `auto`.
 - **Popups do not rotate with `RotatedBox` (2026-12-06).** Menus open in the overlay, upside down
