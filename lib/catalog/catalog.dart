@@ -397,14 +397,10 @@ class Catalog {
       decoder: 'decoder.int8.onnx',
       joiner: 'joiner.int8.onnx',
       tokens: 'tokens.txt',
-      languages: {'en', 'es', 'fr', 'de', 'sk'},
-      languageOptions: {
-        'en': 'en',
-        'es': 'es',
-        'fr': 'fr',
-        'de': 'de',
-        'sk': 'sk',
-      },
+      // Nemotron also knows Slovak, but makes far more errors on it than
+      // Slovak's own recognizer (decision 0014), so it is not offered for it.
+      languages: {'en', 'es', 'fr', 'de'},
+      languageOptions: {'en': 'en', 'es': 'es', 'fr': 'fr', 'de': 'de'},
     ),
     omnilingualPackId: AsrModel.omnilingual(
       packId: omnilingualPackId,

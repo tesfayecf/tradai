@@ -45,10 +45,6 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 
 ## Unverified
 
-- **Nemotron for Slovak (2026-12-07).** On the high tier with Nemotron enabled, Slovak goes to
-  Nemotron instead of its own streaming Zipformer
-  ([decision 0014](../decisions/0014-a-streaming-recognizer-for-slovak.md)). Nemotron's Slovak
-  accuracy is not measured; `tool/bench/asr_bench.py` on FLEURS would tell which is better.
 - **Slovak recognizer on a phone (2026-12-07).** The streaming Zipformer was measured on FLEURS
   recordings on the development machine, not with a phone's microphone or on an ARM CPU.
 

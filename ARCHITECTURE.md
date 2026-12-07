@@ -23,7 +23,7 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   are decoded, and a fresh stream is created for the next utterance.
 - **Speech recognition:** sherpa-onnx `OnlineRecognizer`, one streaming transducer per language
   (Zipformer) for English, Spanish, French and German. On devices with at least 6 GB of RAM, the multilingual Nemotron 3.5 streaming model can
-  replace them all (Catalan excepted, which Nemotron lacks); the language is set per stream with the
+  replace them (not for Catalan, which Nemotron lacks, nor Slovak, where it is less accurate); the language is set per stream with the
   `language` option ([decision 0005](_agents/decisions/0005-speech-models-and-tiers.md)).
   Slovak has its own streaming Zipformer2 from Hugging Face
   ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
