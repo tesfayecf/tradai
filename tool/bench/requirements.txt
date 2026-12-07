@@ -1,0 +1,4 @@
+# Python environment of the benchmarks in tool/bench (see DEVELOP.md, "Benchmarks").
+sherpa-onnx==2.0.3
+soundfile==0.14.0
+numpy==2.5.4
