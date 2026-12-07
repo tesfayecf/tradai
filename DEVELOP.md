@@ -78,8 +78,8 @@ uv venv --python 3.12 .sdk/bench-venv
 VIRTUAL_ENV=.sdk/bench-venv uv pip install -r tool/bench/requirements.txt
 ```
 
-`asr_bench.py` compares a streaming transducer pack with the Omnilingual pack on FLEURS: word error
-rate, compute per second of audio and the wait for the final text
+`asr_bench.py` compares recognizer packs (streaming transducers, Omnilingual, offline NeMo
+transducers) on FLEURS: word error rate, compute per second of audio and the wait for the final text
 ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md) used the first 79
 utterances of the Slovak test archive). FLEURS is public on Hugging Face:
 
@@ -87,7 +87,7 @@ utterances of the Slovak test archive). FLEURS is public on Hugging Face:
 mkdir -p fleurs-sk
 curl -sL -o fleurs-sk/test.tsv https://huggingface.co/datasets/google/fleurs/resolve/main/data/sk_sk/test.tsv
 curl -sL https://huggingface.co/datasets/google/fleurs/resolve/main/data/sk_sk/audio/test.tar.gz | tar -xz -C fleurs-sk
-.sdk/bench-venv/bin/python -I tool/bench/asr_bench.py fleurs-sk ~/tradai-packs/asr-sk ~/tradai-packs/asr-omnilingual
+.sdk/bench-venv/bin/python -I tool/bench/asr_bench.py fleurs-sk streaming=$HOME/tradai-packs/asr-sk omnilingual=$HOME/tradai-packs/asr-omnilingual
 ```
 
 ### Exporting translation models
