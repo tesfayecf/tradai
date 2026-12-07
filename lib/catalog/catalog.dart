@@ -116,9 +116,10 @@ enum AsrKind {
   /// decodes while the audio arrives.
   streamingTransducer,
 
-  /// The sherpa-onnx Omnilingual ASR CTC model: it is offline, so it decodes
-  /// the whole utterance buffered so far each time.
-  offlineOmnilingualCtc,
+  /// A NeMo transducer (encoder, decoder and joiner) run by the sherpa-onnx
+  /// offline recognizer: it decodes the whole utterance buffered so far each
+  /// time.
+  offlineNemoTransducer,
 }
 
 /// A speech recognizer inside its pack.
@@ -126,26 +127,23 @@ class AsrModel {
   /// A streaming transducer.
   const AsrModel({
     required this.packId,
-    required String this.encoder,
-    required String this.decoder,
-    required String this.joiner,
+    required this.encoder,
+    required this.decoder,
+    required this.joiner,
     required this.tokens,
     required this.languages,
     this.languageOptions = const {},
-  }) : kind = AsrKind.streamingTransducer,
-       model = null;
+  }) : kind = AsrKind.streamingTransducer;
 
-  /// The offline Omnilingual CTC model, which is language-agnostic and so
-  /// takes no language option.
-  const AsrModel.omnilingual({
+  /// An offline NeMo transducer, which takes no language option.
+  const AsrModel.nemoTransducer({
     required this.packId,
-    required String this.model,
+    required this.encoder,
+    required this.decoder,
+    required this.joiner,
     required this.tokens,
     required this.languages,
-  }) : kind = AsrKind.offlineOmnilingualCtc,
-       encoder = null,
-       decoder = null,
-       joiner = null,
+  }) : kind = AsrKind.offlineNemoTransducer,
        languageOptions = const {};
 
   /// Pack holding the model.
@@ -154,17 +152,14 @@ class AsrModel {
   /// How the model is run.
   final AsrKind kind;
 
-  /// Encoder file of a streaming transducer, otherwise null.
-  final String? encoder;
+  /// Encoder file.
+  final String encoder;
 
-  /// Decoder file of a streaming transducer, otherwise null.
-  final String? decoder;
+  /// Decoder file.
+  final String decoder;
 
-  /// Joiner file of a streaming transducer, otherwise null.
-  final String? joiner;
-
-  /// Model file of an offline CTC model, otherwise null.
-  final String? model;
+  /// Joiner file.
+  final String joiner;
 
   /// Token table.
   final String tokens;
@@ -177,12 +172,12 @@ class AsrModel {
   final Map<String, String> languageOptions;
 
   /// Whether one streaming model serves several languages and so needs the
-  /// `language` option. The offline Omnilingual model takes none.
+  /// `language` option. The offline NeMo transducer takes none.
   bool get isMultilingual =>
       kind == AsrKind.streamingTransducer && languages.length > 1;
 
   /// Every file of the model, relative to the pack folder.
-  List<String> get files => [?encoder, ?decoder, ?joiner, ?model, tokens];
+  List<String> get files => [encoder, decoder, joiner, tokens];
 }
 
 /// A Piper VITS voice inside its pack.
@@ -278,6 +273,11 @@ const _slovakAsr =
 const _ownModels =
     'https://github.com/tesfayecf/tradai/releases/download/models-2';
 
+/// GitHub release holding our own speech recognizer export, one asset per file
+/// named `asr-<language>.<file>` (see DEVELOP.md, "Exporting the Catalan
+/// recognizer").
+const _ownAsr = 'https://github.com/tesfayecf/tradai/releases/download/asr-1';
+
 /// Revisions of the Xenova Opus-MT exports, so the files cannot change under
 /// the app.
 const _xenovaRevisions = {
@@ -296,8 +296,8 @@ const vadPackId = 'vad-silero-v5';
 /// Pack id of the multilingual high-tier recognizer.
 const nemotronPackId = 'asr-nemotron-3.5-streaming';
 
-/// Pack id of the offline Omnilingual recognizer (Catalan).
-const omnilingualPackId = 'asr-omnilingual';
+/// Pack id of the offline Catalan recognizer.
+const catalanAsrPackId = 'asr-ca';
 
 /// Pack id of the translation direction [from] → [to].
 String translationPackId(String from, String to) => 'mt-$from-$to';
@@ -340,7 +340,7 @@ class Catalog {
       code: 'ca',
       englishName: 'Catalan',
       nativeName: 'Català',
-      asrPackId: omnilingualPackId,
+      asrPackId: catalanAsrPackId,
       voicePackId: 'voice-ca',
     ),
     Language(
@@ -411,9 +411,11 @@ class Catalog {
       languages: {'en', 'es', 'fr', 'de'},
       languageOptions: {'en': 'en', 'es': 'es', 'fr': 'fr', 'de': 'de'},
     ),
-    omnilingualPackId: AsrModel.omnilingual(
-      packId: omnilingualPackId,
-      model: 'model.int8.onnx',
+    catalanAsrPackId: AsrModel.nemoTransducer(
+      packId: catalanAsrPackId,
+      encoder: 'encoder.int8.onnx',
+      decoder: 'decoder.int8.onnx',
+      joiner: 'joiner.int8.onnx',
       tokens: 'tokens.txt',
       languages: {'ca'},
     ),
@@ -503,7 +505,7 @@ class Catalog {
 
   /// The recognizer for [language]: Nemotron when [useNemotron] is set and it
   /// understands the language, otherwise the language's own model (for
-  /// Catalan, which Nemotron lacks, the offline Omnilingual one).
+  /// Catalan, which Nemotron lacks, the offline NeMo transducer).
   static AsrModel recognizerFor(String language, {required bool useNemotron}) {
     final nemotron = recognizers[nemotronPackId]!;
     return useNemotron && nemotron.languages.contains(language)
@@ -734,14 +736,24 @@ final List<ModelPack> _packs = [
     'NVIDIA Nemotron 3.5 ASR (see README in the pack).',
     highTierOnly: true,
   ),
-  _asrPack(
-    omnilingualPackId,
-    'Speech recognition Catalan (Omnilingual)',
-    'sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-v2-int8-2026-02-05',
-    292313120,
-    365841453,
-    'Omnilingual ASR CTC 300M v2 by Meta Platforms (Apache-2.0), int8 '
-        'export by sherpa-onnx.',
+  ModelPack(
+    id: catalanAsrPackId,
+    kind: PackKind.asr,
+    title: 'Speech recognition Catalan',
+    sources: [
+      for (final (file, bytes) in const [
+        ('encoder.int8.onnx', 137421319),
+        ('decoder.int8.onnx', 3464344),
+        ('joiner.int8.onnx', 913589),
+        ('tokens.txt', 1955),
+      ])
+        FileSource(url: '$_ownAsr/asr-ca.$file', bytes: bytes, path: file),
+    ],
+    memoryBytes: 137421319 + 3464344 + 913589,
+    licence:
+        'stt_ca-es_conformer_transducer_large by the Barcelona Supercomputing '
+        'Center (CC BY 4.0), fine-tuned from NVIDIA stt_es_conformer_transducer_large '
+        '(CC BY 4.0); int8 export by this project.',
   ),
   _voicePack(
     'voice-en',

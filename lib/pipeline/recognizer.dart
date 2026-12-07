@@ -95,7 +95,7 @@ abstract interface class ListenRecognizer implements StreamingRecognizer {
       packDir,
       language: language,
     ),
-    AsrKind.offlineOmnilingualCtc => OfflineBufferedRecognizer(
+    AsrKind.offlineNemoTransducer => OfflineBufferedRecognizer(
       SherpaOfflineDecoder(model, packDir),
       languages: model.languages,
     ),
@@ -118,9 +118,9 @@ class SherpaStreamingRecognizer implements ListenRecognizer {
         sherpa.OnlineRecognizerConfig(
           model: sherpa.OnlineModelConfig(
             transducer: sherpa.OnlineTransducerModelConfig(
-              encoder: _inPack(packDir, model.encoder!),
-              decoder: _inPack(packDir, model.decoder!),
-              joiner: _inPack(packDir, model.joiner!),
+              encoder: _inPack(packDir, model.encoder),
+              decoder: _inPack(packDir, model.decoder),
+              joiner: _inPack(packDir, model.joiner),
             ),
             tokens: _inPack(packDir, model.tokens),
             numThreads: 2,
@@ -232,28 +232,31 @@ abstract interface class OfflineDecoder {
   void free();
 }
 
-/// An [OfflineDecoder] backed by the sherpa-onnx offline Omnilingual CTC
-/// model, which serves its 1600 languages without a language option.
+/// An [OfflineDecoder] backed by a sherpa-onnx offline NeMo transducer, which
+/// takes no language option.
 ///
 /// sherpa-onnx bindings must be initialized in the current isolate before it
 /// is created.
 class SherpaOfflineDecoder implements OfflineDecoder {
-  /// Loads [model], an [AsrKind.offlineOmnilingualCtc] model, from the pack
+  /// Loads [model], an [AsrKind.offlineNemoTransducer] model, from the pack
   /// folder [packDir].
   SherpaOfflineDecoder(AsrModel model, String packDir)
     : _recognizer = sherpa.OfflineRecognizer(
         sherpa.OfflineRecognizerConfig(
           model: sherpa.OfflineModelConfig(
-            omnilingual: sherpa.OfflineOmnilingualAsrCtcModelConfig(
-              model: _inPack(packDir, model.model!),
+            transducer: sherpa.OfflineTransducerModelConfig(
+              encoder: _inPack(packDir, model.encoder),
+              decoder: _inPack(packDir, model.decoder),
+              joiner: _inPack(packDir, model.joiner),
             ),
             tokens: _inPack(packDir, model.tokens),
+            modelType: 'nemo_transducer',
             numThreads: 2,
             debug: false,
           ),
         ),
       ) {
-    assert(model.kind == AsrKind.offlineOmnilingualCtc);
+    assert(model.kind == AsrKind.offlineNemoTransducer);
   }
 
   final sherpa.OfflineRecognizer _recognizer;

@@ -12,7 +12,7 @@
 # downloads the packs the test needs, so it needs internet).
 #
 # <packs-dir> must hold (made with tool/fetch_packs.dart plus the Catalan and
-# Slovak exports): vad-silero-v5 asr-en asr-es asr-omnilingual asr-sk voice-en
+# Slovak exports): vad-silero-v5 asr-en asr-es asr-ca asr-sk voice-en
 # voice-es voice-ca voice-sk mt-en-es mt-es-en mt-en-ca mt-ca-en mt-en-sk mt-sk-en.
 # Screenshots and recordings go to build/e2e/.
 set -euo pipefail
@@ -26,7 +26,7 @@ out="$root/build/e2e"
 app=com.tradai.tradai
 mkdir -p "$out"
 
-for p in vad-silero-v5 asr-en asr-es asr-omnilingual asr-sk voice-en voice-es voice-ca voice-sk \
+for p in vad-silero-v5 asr-en asr-es asr-ca asr-sk voice-en voice-es voice-ca voice-sk \
   mt-en-es mt-es-en mt-en-ca mt-ca-en mt-en-sk mt-sk-en; do
   [ -f "$packs/$p/.installed" ] || { echo "e2e: $packs/$p is missing" >&2; exit 1; }
 done
