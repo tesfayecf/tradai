@@ -29,10 +29,13 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   second of audio, partial decodes included); on a budget ARM phone it is not measured. If decodes
   take longer than 1.2 s the caption lags and the final text arrives late. Possible fixes: widen the
   interval with the measured decode time, or skip captions for these languages.
-- **Hosting of the Opus-MT exports (2026-12-06).** The four Catalan and Slovak directions are release
-  assets of this repository (`models-1`). The catalog URLs resolve only once the owner has uploaded
-  them (`DEVELOP.md`, "Exporting translation models"); rationale for GitHub releases over another
-  host not documented beyond the owner's choice.
+- **Hosting of the Opus-MT exports (2026-12-06, updated 2026-12-07).** The four Catalan and Slovak
+  directions are release assets of this repository (`models-1`, uploaded). The repository is
+  private, so the app's download, which has no GitHub login, gets HTTP 404. The owner confirmed on a
+  phone that the ca/sk translation packs cannot be downloaded, while the other packs work. Fix:
+  make the repository public, or host the exports elsewhere and change the catalog URL. Until then,
+  import them from a folder. Rationale for GitHub releases over another host not documented beyond
+  the owner's choice.
 
 ## Unverified
 
