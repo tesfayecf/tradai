@@ -32,7 +32,7 @@ void main() {
       final installer = PackInstaller(info.packsDir);
       for (final id in ['vad-silero-v5', 'asr-es', 'mt-en-es', 'voice-es']) {
         await installer.install(Catalog.pack(id));
-        expect(installer.isInstalled(id), isTrue, reason: id);
+        expect(installer.isInstalled(Catalog.pack(id)), isTrue, reason: id);
       }
       final espeakDataDir = await piper.extractEspeakNgData();
 

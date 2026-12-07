@@ -276,7 +276,16 @@ const _slovakAsr =
 /// named `opus-mt-<from>-<to>.<file>` (see DEVELOP.md, "Exporting translation
 /// models").
 const _ownModels =
-    'https://github.com/tesfayecf/tradai/releases/download/models-1';
+    'https://github.com/tesfayecf/tradai/releases/download/models-2';
+
+/// Revisions of the Xenova Opus-MT exports, so the files cannot change under
+/// the app.
+const _xenovaRevisions = {
+  'en-fr': '28726206f80896b90035bd99cccd5cc1e151f916',
+  'fr-en': '6b166a182780e118c997879d0ad5be4b53671644',
+  'en-de': '1ca130c44c4c5441ef16d48aae521a424ab644f7',
+  'de-en': '399dfd68706739fffd503f876093e455ae268a06',
+};
 
 /// Language code of the pivot language for translation.
 const pivotLanguage = 'en';
@@ -462,20 +471,23 @@ class Catalog {
     ),
   };
 
-  /// Translation directions by pack id.
+  /// Translation directions by pack id: to and from English for every
+  /// language, plus the direct directions between other languages.
   static final Map<String, TranslationModel> translations = {
-    for (final code in ['es', 'fr', 'de', 'ca', 'sk']) ...{
-      translationPackId('en', code): TranslationModel(
-        packId: translationPackId('en', code),
-        from: 'en',
-        to: code,
+    for (final (from, to) in [
+      for (final code in ['es', 'fr', 'de', 'ca', 'sk']) ...[
+        ('en', code),
+        (code, 'en'),
+      ],
+      ('ca', 'es'),
+      ('es', 'ca'),
+      ('sk', 'es'),
+    ])
+      translationPackId(from, to): TranslationModel(
+        packId: translationPackId(from, to),
+        from: from,
+        to: to,
       ),
-      translationPackId(code, 'en'): TranslationModel(
-        packId: translationPackId(code, 'en'),
-        from: code,
-        to: 'en',
-      ),
-    },
   };
 
   /// All packs by id.
@@ -597,7 +609,8 @@ ModelPack _voicePack(
 /// Sizes of one Opus-MT direction: config, vocab, source spm, target spm,
 /// encoder, decoder.
 ModelPack _mtPack(String from, String to, List<int> sizes) {
-  final repo = '$_hf/opus-mt-$from-$to/resolve/main';
+  final repo =
+      '$_hf/opus-mt-$from-$to/resolve/${_xenovaRevisions['$from-$to']}';
   return _mtPackFrom(
     from,
     to,
@@ -644,7 +657,7 @@ const _mtFiles = [
   'source.spm',
   'target.spm',
   'encoder_model_quantized.onnx',
-  'decoder_model_quantized.onnx',
+  'decoder_model_merged_quantized.onnx',
 ];
 
 final List<ModelPack> _packs = [
@@ -776,14 +789,19 @@ final List<ModelPack> _packs = [
     18681745,
     licence: 'Piper voice lili; dataset CC0 (see the MODEL_CARD in the pack).',
   ),
-  _mtPack('en', 'es', [1468, 1720044, 801636, 825924, 52899742, 59842102]),
-  _mtPack('es', 'en', [1433, 1720044, 825924, 801636, 52899742, 59842102]),
-  _mtPack('en', 'fr', [1411, 1458196, 778395, 802397, 50090398, 57010810]),
-  _mtPack('fr', 'en', [1411, 1458196, 802397, 778395, 50090398, 57010810]),
-  _mtPack('en', 'de', [1411, 1389436, 768489, 796845, 49366942, 56281702]),
-  _mtPack('de', 'en', [1376, 1389436, 796845, 768489, 49366942, 56281702]),
-  _ownMtPack('en', 'ca', [1381, 1255491, 802656, 814870, 47894829, 83345535]),
-  _ownMtPack('ca', 'en', [1381, 1255491, 814870, 802656, 47894830, 83345536]),
-  _ownMtPack('en', 'sk', [1381, 1461131, 789505, 829895, 50337069, 88272945]),
-  _ownMtPack('sk', 'en', [1381, 1461131, 829895, 789505, 50337070, 88272946]),
+  _mtPack('en', 'fr', [1411, 1458196, 778395, 802397, 50090398, 57381512]),
+  _mtPack('fr', 'en', [1411, 1458196, 802397, 778395, 50090398, 57381512]),
+  _mtPack('en', 'de', [1411, 1389436, 768489, 796845, 49366942, 56652404]),
+  _mtPack('de', 'en', [1376, 1389436, 796845, 768489, 49366942, 56652404]),
+  // The tiny Opus-MT models (opus-mt_tiny_*): English, Spanish and Catalan.
+  _ownMtPack('en', 'es', [957, 788996, 819637, 819637, 14894312, 19750311]),
+  _ownMtPack('es', 'en', [957, 788609, 819359, 819359, 14894312, 19750311]),
+  _ownMtPack('en', 'ca', [957, 784700, 816635, 816635, 14894311, 19750310]),
+  _ownMtPack('ca', 'en', [957, 784803, 816709, 816709, 14894311, 19750310]),
+  _ownMtPack('es', 'ca', [957, 811007, 831362, 831362, 14894311, 19750310]),
+  _ownMtPack('ca', 'es', [957, 811522, 831666, 831666, 14894312, 19750311]),
+  // Slovak: no tiny models exist.
+  _ownMtPack('en', 'sk', [1381, 1461131, 789505, 829895, 50337069, 88638054]),
+  _ownMtPack('sk', 'en', [1381, 1461131, 829895, 789505, 50337070, 88638055]),
+  _ownMtPack('sk', 'es', [1381, 1436382, 827489, 813993, 49524014, 86997651]),
 ];

@@ -6,7 +6,9 @@ import 'package:tradai/pipeline/translation/marian_translator.dart';
 import 'package:tradai/pipeline/translation/translator.dart';
 
 /// Source text and the greedy translation produced by the Python reference
-/// (transformers' `MarianTokenizer` with ONNX Runtime) for each model.
+/// (`tool/opus_mt/reference.py`: transformers' `MarianTokenizer` with ONNX
+/// Runtime) for each model. The tiny models came from subtitles and sometimes
+/// start a line with a dialogue dash, as in en-es.
 const Map<String, List<(String, String)>> _cases = {
   'en-es': [
     ('Hello, how are you today?', 'Hola, ¿cómo estás hoy?'),
@@ -14,7 +16,7 @@ const Map<String, List<(String, String)>> _cases = {
       'The train to Barcelona leaves at 5 pm.',
       'El tren a Barcelona sale a las 5 pm.',
     ),
-    ('I don\'t understand.', 'No lo entiendo.'),
+    ('I don\'t understand.', '- No lo entiendo.'),
   ],
   'en-de': [
     ('Hello, how are you today?', 'Hallo, wie geht\'s dir heute?'),
@@ -34,7 +36,10 @@ const Map<String, List<(String, String)>> _cases = {
   ],
   'es-en': [
     ('¿Dónde está la estación de tren?', 'Where\'s the train station?'),
-    ('Me gustaría un café con leche, por favor.', 'I\'d like a latte, please.'),
+    (
+      'Me gustaría un café con leche, por favor.',
+      'I\'d like a coffee with milk, please.',
+    ),
     ('No entiendo.', 'I don\'t understand.'),
   ],
   'de-en': [
@@ -52,19 +57,19 @@ const Map<String, List<(String, String)>> _cases = {
   ],
   'en-ca': [
     ('Hello, how are you today?', 'Hola, com estàs avui?'),
-    ('Where is the train station?', 'On és l\'estació de trens?'),
+    ('Where is the train station?', 'On és l’estació de tren?'),
     (
       'The train to Barcelona leaves at 5 pm.',
-      'El tren a Barcelona surt a les 5 pm.',
+      'El tren cap a Barcelona surt a les 17 hores.',
     ),
-    ('I don\'t understand.', 'No ho entenc.'),
+    ('I don\'t understand.', 'Jo no ho entenc.'),
   ],
   'ca-en': [
-    ('On és l\'estació de tren?', 'Where\'s the train station?'),
-    ('No ho entenc.', 'I don\'t understand.'),
+    ('On és l\'estació de tren?', 'Where is the train station?'),
+    ('No ho entenc.', 'I do not understand.'),
     (
       'Voldria un cafè amb llet, si us plau.',
-      'I\'d like some milk coffee, please.',
+      'I would like a coffee with milk, please.',
     ),
     ('Bon dia, com estàs avui?', 'Good morning, how are you today?'),
   ],
@@ -82,6 +87,36 @@ const Map<String, List<(String, String)>> _cases = {
     ('Nerozumiem.', 'I don\'t understand.'),
     ('Poprosím si kávu s mliekom.', 'Coffee with milk, please.'),
     ('Dobrý deň, ako sa máte dnes?', 'Hello, how are you today?'),
+  ],
+  'ca-es': [
+    ('On és l\'estació de tren?', '¿Dónde está la estación de tren?'),
+    ('No ho entenc.', 'No lo entiendo.'),
+    (
+      'Voldria un cafè amb llet, si us plau.',
+      'Quisiera un café con leche, por favor.',
+    ),
+    (
+      'El tren surt a les cinc de la tarda.',
+      'El tren sale a las cinco de la tarde.',
+    ),
+  ],
+  'es-ca': [
+    ('¿Dónde está la estación de tren?', 'On és l\'estació de tren?'),
+    ('No entiendo.', 'No entenc.'),
+    (
+      'Me gustaría un café con leche, por favor.',
+      'M\'agradaria un cafè amb llet, si us plau.',
+    ),
+    (
+      'El tren sale a las cinco de la tarde.',
+      'El tren surt a les cinc de la tarda.',
+    ),
+  ],
+  'sk-es': [
+    ('Kde je vlaková stanica?', '¿Dónde está la estación de tren?'),
+    ('Nerozumiem.', 'No entiendo.'),
+    ('Poprosím si kávu s mliekom.', 'Café con leche, por favor.'),
+    ('Dobrý deň, ako sa máte dnes?', 'Hola, ¿cómo estás hoy?'),
   ],
 };
 
@@ -116,10 +151,13 @@ void main() {
       expect(
         translator.sizeBytes,
         File('$dir/encoder_model_quantized.onnx').lengthSync() +
-            File('$dir/decoder_model_quantized.onnx').lengthSync(),
+            File('$dir/${MarianTranslator.decoderFileName}').lengthSync(),
       );
       final Translator asInterface = translator;
-      expect(asInterface.translate("I don't understand."), 'No lo entiendo.');
+      expect(
+        asInterface.translate('Hello, how are you today?'),
+        'Hola, ¿cómo estás hoy?',
+      );
     });
 
     test('returns an empty string for blank text', () {

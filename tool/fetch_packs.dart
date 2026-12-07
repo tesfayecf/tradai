@@ -42,7 +42,7 @@ Future<void> main(List<String> args) async {
 
   var failed = false;
   for (final pack in packs) {
-    if (installer.isInstalled(pack.id)) {
+    if (installer.isInstalled(pack)) {
       stdout.writeln('${pack.id}: already installed');
       continue;
     }
@@ -122,7 +122,7 @@ int _verify(PackInstaller installer, List<ModelPack>? only) {
   var checked = 0;
   var problems = 0;
   for (final pack in packs) {
-    if (!installer.isInstalled(pack.id)) {
+    if (!installer.isInstalled(pack)) {
       if (only != null) {
         stdout.writeln('${pack.id}: NOT INSTALLED');
         problems++;
