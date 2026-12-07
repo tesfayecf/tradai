@@ -1,11 +1,12 @@
 """Exports a Helsinki-NLP Opus-MT model to the ONNX layout the app reads.
 
-The layout matches the Xenova/opus-mt-* exports the catalog uses for the other
-languages: encoder_model_quantized.onnx and decoder_model_quantized.onnx (first-step
-decoder, no past inputs, opset 14), dynamically quantized to 8 bits, plus config.json,
-vocab.json, source.spm and target.spm. See DEVELOP.md, "Exporting translation models".
+The layout: encoder_model_quantized.onnx and decoder_model_merged_quantized.onnx (opset 14,
+dynamically quantized to 8 bits), plus config.json, vocab.json, source.spm and target.spm. The merged
+decoder holds the first step and the steps with past key values in one file, chosen by its
+`use_cache_branch` input. See DEVELOP.md, "Exporting translation models".
 
-    python -I tool/opus_mt/export.py en-ca OUT_DIR
+    python -I tool/opus_mt/export.py Helsinki-NLP/opus-mt-en-sk OUT_DIR
+    python -I tool/opus_mt/export.py Helsinki-NLP/opus-mt_tiny_eng-cat OUT_DIR
 """
 
 import json
@@ -21,8 +22,7 @@ from optimum.exporters.onnx import main_export
 FILES = ["config.json", "vocab.json", "source.spm", "target.spm"]
 
 
-def export(pair: str, out: Path) -> None:
-    repo = f"Helsinki-NLP/opus-mt-{pair}"
+def export(repo: str, out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         main_export(
@@ -32,9 +32,10 @@ def export(pair: str, out: Path) -> None:
             opset=14,
             device="cpu",
             monolith=False,
-            no_post_process=True,
+            # Post-processing merges decoder_model and decoder_with_past_model.
+            no_post_process=False,
         )
-        for part in ["encoder_model", "decoder_model"]:
+        for part in ["encoder_model", "decoder_model_merged"]:
             quantize_dynamic(
                 model_input=f"{tmp}/{part}.onnx",
                 model_output=out / f"{part}_quantized.onnx",
@@ -46,7 +47,7 @@ def export(pair: str, out: Path) -> None:
     for name in FILES:
         shutil.copy(hf_hub_download(repo, name), out / name)
     sizes = {p.name: p.stat().st_size for p in sorted(out.iterdir())}
-    print(json.dumps({"pair": pair, "sizes": sizes}))
+    print(json.dumps({"repo": repo, "sizes": sizes}))
 
 
 if __name__ == "__main__":
