@@ -6,9 +6,10 @@ once more at the end, like OfflineBufferedRecognizer. Both use 2 threads. It pri
 rate (lower case, punctuation removed), the compute per second of audio and the wait for the final
 text after the end of speech. See DEVELOP.md, "Benchmarks".
 
-    python -I tool/bench/asr_bench.py FLEURS_DIR STREAMING_PACK_DIR OMNILINGUAL_PACK_DIR
+    python -I tool/bench/asr_bench.py FLEURS_DIR STREAMING_PACK_DIR OMNILINGUAL_PACK_DIR [LANGUAGE]
 
-FLEURS_DIR holds a FLEURS test.tsv and the .wav files of its audio archive (any subfolder).
+FLEURS_DIR holds a FLEURS test.tsv and the .wav files of its audio archive (any subfolder). LANGUAGE
+sets the `language` option of a multilingual streaming model such as Nemotron (for example `sk`).
 """
 import csv
 import re
@@ -39,7 +40,7 @@ def edits(a, b):
     return d[len(b)]
 
 
-def streaming(model_dir):
+def streaming(model_dir, language=None):
     r = sherpa_onnx.OnlineRecognizer.from_transducer(
         tokens=f"{model_dir}/tokens.txt", encoder=f"{model_dir}/encoder.int8.onnx",
         decoder=f"{model_dir}/decoder.int8.onnx", joiner=f"{model_dir}/joiner.int8.onnx",
@@ -47,6 +48,8 @@ def streaming(model_dir):
 
     def run(audio, sr):
         s = r.create_stream()
+        if language:
+            s.set_option("language", language)
         step = int(CHUNK * sr)
         busy = 0.0
         for i in range(0, len(audio), step):
@@ -97,9 +100,10 @@ def omnilingual(model_dir):
 
 def main():
     fleurs, zdir, odir = sys.argv[1:4]
+    language = sys.argv[4] if len(sys.argv) > 4 else None
     refs = {row[1]: row[3] for row in csv.reader(open(f"{fleurs}/test.tsv", encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE)}
     wavs = sorted(p for p in Path(fleurs).rglob("*.wav") if p.name in refs)
-    systems = {"streaming transducer": streaming(zdir), "omnilingual": omnilingual(odir)}
+    systems = {"streaming transducer": streaming(zdir, language), "omnilingual": omnilingual(odir)}
     audio_total = 0.0
     stats = {k: {"err": 0, "words": 0, "busy": 0.0, "final": []} for k in systems}
     samples = []
