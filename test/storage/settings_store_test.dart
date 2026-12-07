@@ -24,7 +24,7 @@ void main() {
     test('round-trips through JSON', () {
       const s = AppSettings(
         topLanguage: 'fr',
-        bottomLanguage: 'zh',
+        bottomLanguage: 'ca',
         useNemotron: true,
         speechSpeed: 1.25,
       );
@@ -89,7 +89,7 @@ void main() {
       var notified = 0;
       store.addListener(() => notified++);
       const s = AppSettings(
-        topLanguage: 'ru',
+        topLanguage: 'sk',
         useNemotron: true,
         speechSpeed: 0.8,
       );

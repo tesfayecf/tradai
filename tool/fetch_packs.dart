@@ -190,7 +190,7 @@ void _usage() {
   stderr.writeln('''
 Usage: dart run tool/fetch_packs.dart <outDir> [pack ids... | --all | --pair <a> <b>] [--verify]
 
-  pack ids      for example vad-silero-v5 asr-ru voice-en mt-en-es
+  pack ids      for example vad-silero-v5 asr-es voice-en mt-en-es
   --all         every pack except the high-end only Nemotron recognizer
   --pair a b    the packs a conversation between languages a and b needs
   --verify      check the installed packs against the catalog (no download)''');

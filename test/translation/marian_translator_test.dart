@@ -32,34 +32,10 @@ const Map<String, List<(String, String)>> _cases = {
     ),
     ('I don\'t understand.', 'Je ne comprends pas.'),
   ],
-  'en-ru': [
-    ('Hello, how are you today?', 'Привет, как дела?'),
-    (
-      'The train to Barcelona leaves at 5 pm.',
-      'Поезд до Барселоны отправляется в 17:00.',
-    ),
-    ('I don\'t understand.', 'Я не понимаю.'),
-  ],
-  'en-zh': [
-    ('Hello, how are you today?', '你好,你今天好吗?'),
-    ('Where is the train station?', '火车站在哪里?'),
-    ('Thank you very much.', '非常感谢。'),
-    ('What time is it?', '几点了?'),
-  ],
   'es-en': [
     ('¿Dónde está la estación de tren?', 'Where\'s the train station?'),
     ('Me gustaría un café con leche, por favor.', 'I\'d like a latte, please.'),
     ('No entiendo.', 'I don\'t understand.'),
-  ],
-  'zh-en': [
-    ('你好，你今天怎么样？', 'How are you today?'),
-    ('火车几点出发？', 'What time does the train leave?'),
-    ('我不明白。', 'I don\'t understand.'),
-  ],
-  'ru-en': [
-    ('Привет, как дела?', 'Hey, how you doing?'),
-    ('Где находится вокзал?', 'Where is the station?'),
-    ('Я не понимаю.', 'I don\'t understand.'),
   ],
   'de-en': [
     ('Wie spät ist es?', 'What time is it?'),
@@ -109,10 +85,6 @@ const Map<String, List<(String, String)>> _cases = {
   ],
 };
 
-/// Multi-target models need a target-language token.
-// en-ca, ca-en, en-sk and sk-en have no `>>xxx<<` tokens in their vocabularies.
-const Map<String, String> _targetTokens = {'en-zh': '>>cmn_Hans<<'};
-
 void main() {
   final libraryPath = Platform.environment['TRADAI_ORT_LIB'];
   final root = Platform.environment['TRADAI_PACKS_ROOT'];
@@ -129,11 +101,7 @@ void main() {
 
     for (final MapEntry(key: pair, value: cases) in _cases.entries) {
       test('translates $pair like the reference', () {
-        final translator = MarianTranslator(
-          '$root/mt-$pair',
-          ort,
-          targetLanguageToken: _targetTokens[pair],
-        );
+        final translator = MarianTranslator('$root/mt-$pair', ort);
         addTearDown(translator.dispose);
         for (final (text, expected) in cases) {
           expect(translator.translate(text), expected, reason: text);
@@ -165,17 +133,6 @@ void main() {
       addTearDown(translator.dispose);
       final text = List.filled(400, 'hello').join(' ');
       expect(translator.translate(text), isNotEmpty);
-    });
-
-    test('rejects a target-language token missing from the vocabulary', () {
-      expect(
-        () => MarianTranslator(
-          '$root/mt-en-es',
-          ort,
-          targetLanguageToken: '>>nope<<',
-        ),
-        throwsArgumentError,
-      );
     });
 
     test('fails on a missing model directory', () {

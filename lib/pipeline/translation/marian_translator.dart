@@ -20,7 +20,6 @@ class MarianTranslator implements Translator {
     this._sourcePieces,
     this._sourceIds,
     this._targetPieces,
-    this._prefixId,
     this._unkId,
     this._startId,
     this._padId,
@@ -30,15 +29,9 @@ class MarianTranslator implements Translator {
 
   /// Loads the model in [directory] using the runtime [ort].
   ///
-  /// Multi-target models such as `opus-mt-en-zh` need
-  /// [targetLanguageToken], for example `>>cmn_Hans<<`; it is added to the
-  /// start of every source sentence. Throws an [ArgumentError] when the token
-  /// is not in the vocabulary.
-  factory MarianTranslator(
-    String directory,
-    OrtRuntime ort, {
-    String? targetLanguageToken,
-  }) {
+  /// Only single-target models are supported: no `>>xxx<<` target-language
+  /// token is added to the source.
+  factory MarianTranslator(String directory, OrtRuntime ort) {
     String path(String name) => '$directory${Platform.pathSeparator}$name';
 
     final config = jsonDecode(
@@ -54,15 +47,6 @@ class MarianTranslator implements Translator {
     if (unkId == null) {
       throw const FormatException('vocab.json has no $_unknownPiece entry');
     }
-    final prefixId = targetLanguageToken == null
-        ? null
-        : sourceVocab[targetLanguageToken] ??
-              (throw ArgumentError.value(
-                targetLanguageToken,
-                'targetLanguageToken',
-                'is not in vocab.json',
-              ));
-
     final sourcePieces = SentencePiece.fromBytes(
       File(path('source.spm')).readAsBytesSync(),
     );
@@ -84,7 +68,6 @@ class MarianTranslator implements Translator {
       sourcePieces,
       sourceVocab,
       _invert(targetVocab),
-      prefixId,
       unkId,
       config['decoder_start_token_id'] as int,
       config['pad_token_id'] as int,
@@ -102,7 +85,6 @@ class MarianTranslator implements Translator {
   final SentencePiece _sourcePieces;
   final Map<String, int> _sourceIds;
   final List<String?> _targetPieces;
-  final int? _prefixId;
   final int _unkId;
   final int _startId;
   final int _padId;
@@ -172,8 +154,8 @@ class MarianTranslator implements Translator {
       final next = _argmax(logits.data);
       generated.add(next);
       if (next == _eosId) break;
-      // Greedy decoding can fall into a loop that repeats a phrase (seen with
-      // en-zh on short inputs); stop and keep a single copy.
+      // Greedy decoding can fall into a loop that repeats a phrase; stop and
+      // keep a single copy.
       final trimmed = trimRepeatedTail(_decode(generated));
       if (trimmed != null) return trimmed;
     }
@@ -181,11 +163,7 @@ class MarianTranslator implements Translator {
   }
 
   List<int> _encode(List<String> pieces) {
-    final prefix = _prefixId;
-    final ids = [
-      ?prefix,
-      for (final piece in pieces) _sourceIds[piece] ?? _unkId,
-    ];
+    final ids = [for (final piece in pieces) _sourceIds[piece] ?? _unkId];
     if (ids.length > _maxSourceTokens - 1) {
       ids.length = _maxSourceTokens - 1;
     }

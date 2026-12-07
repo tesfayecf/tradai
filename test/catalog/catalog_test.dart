@@ -102,8 +102,8 @@ void main() {
       expect(nemotron.languageOptions['sk'], 'sk');
     });
 
-    test('Nemotron still serves the first six languages', () {
-      for (final code in ['en', 'es', 'fr', 'de', 'ru', 'zh']) {
+    test('Nemotron still serves the languages with a streaming recognizer', () {
+      for (final code in ['en', 'es', 'fr', 'de']) {
         expect(
           Catalog.recognizerFor(code, useNemotron: true).packId,
           nemotronPackId,
@@ -187,17 +187,10 @@ void main() {
       expect(route('ca', 'sk'), ['mt-ca-en', 'mt-en-sk']);
       expect(route('sk', 'ca'), ['mt-sk-en', 'mt-en-ca']);
       expect(route('ca', 'es'), ['mt-ca-en', 'mt-en-es']);
-      expect(route('zh', 'sk'), ['mt-zh-en', 'mt-en-sk']);
+      expect(route('fr', 'sk'), ['mt-fr-en', 'mt-en-sk']);
       expect(route('en', 'ca'), ['mt-en-ca']);
       expect(route('sk', 'en'), ['mt-sk-en']);
       expect(Catalog.hasDirectTranslation('ca', 'sk'), isFalse);
-    });
-
-    test('the new translation models need no target-language token', () {
-      for (final pair in ['en-ca', 'ca-en', 'en-sk', 'sk-en']) {
-        expect(Catalog.translations['mt-$pair']!.targetLanguageToken, isNull);
-      }
-      expect(Catalog.translations['mt-en-zh']!.targetLanguageToken, isNotNull);
     });
 
     test('our own exports are release assets with the usual file names', () {

@@ -223,7 +223,6 @@ class TranslationModel {
     required this.packId,
     required this.from,
     required this.to,
-    this.targetLanguageToken,
   });
 
   /// Pack holding the model.
@@ -234,10 +233,6 @@ class TranslationModel {
 
   /// Target language.
   final String to;
-
-  /// Prefix token required by multi-target models (for example
-  /// `>>cmn_Hans<<`), or null.
-  final String? targetLanguageToken;
 }
 
 /// A language offered in the app.
@@ -328,20 +323,6 @@ class Catalog {
       voicePackId: 'voice-de',
     ),
     Language(
-      code: 'ru',
-      englishName: 'Russian',
-      nativeName: 'Русский',
-      asrPackId: 'asr-ru',
-      voicePackId: 'voice-ru',
-    ),
-    Language(
-      code: 'zh',
-      englishName: 'Chinese',
-      nativeName: '中文',
-      asrPackId: 'asr-zh',
-      voicePackId: 'voice-zh',
-    ),
-    Language(
       code: 'ca',
       englishName: 'Catalan',
       nativeName: 'Català',
@@ -397,36 +378,18 @@ class Catalog {
       tokens: 'tokens.txt',
       languages: {'de'},
     ),
-    'asr-ru': AsrModel(
-      packId: 'asr-ru',
-      encoder: 'encoder.int8.onnx',
-      decoder: 'decoder.onnx',
-      joiner: 'joiner.int8.onnx',
-      tokens: 'tokens.txt',
-      languages: {'ru'},
-    ),
-    'asr-zh': AsrModel(
-      packId: 'asr-zh',
-      encoder: 'encoder.int8.onnx',
-      decoder: 'decoder.onnx',
-      joiner: 'joiner.int8.onnx',
-      tokens: 'tokens.txt',
-      languages: {'zh'},
-    ),
     nemotronPackId: AsrModel(
       packId: nemotronPackId,
       encoder: 'encoder.int8.onnx',
       decoder: 'decoder.int8.onnx',
       joiner: 'joiner.int8.onnx',
       tokens: 'tokens.txt',
-      languages: {'en', 'es', 'fr', 'de', 'ru', 'zh', 'sk'},
+      languages: {'en', 'es', 'fr', 'de', 'sk'},
       languageOptions: {
         'en': 'en',
         'es': 'es',
         'fr': 'fr',
         'de': 'de',
-        'ru': 'ru',
-        'zh': 'zh',
         'sk': 'sk',
       },
     ),
@@ -472,22 +435,6 @@ class Catalog {
       language: 'de',
       espeakVoice: 'de',
     ),
-    'voice-ru': VoiceModel(
-      packId: 'voice-ru',
-      model: 'ru_RU-irina-medium.onnx',
-      modelConfig: 'ru_RU-irina-medium.onnx.json',
-      tokens: 'tokens.txt',
-      language: 'ru',
-      espeakVoice: 'ru',
-    ),
-    'voice-zh': VoiceModel(
-      packId: 'voice-zh',
-      model: 'zh_CN-huayan-medium.onnx',
-      modelConfig: 'zh_CN-huayan-medium.onnx.json',
-      tokens: 'tokens.txt',
-      language: 'zh',
-      espeakVoice: 'cmn',
-    ),
     'voice-ca': VoiceModel(
       packId: 'voice-ca',
       model: 'ca_ES-upc_ona-medium.onnx',
@@ -508,24 +455,19 @@ class Catalog {
 
   /// Translation directions by pack id.
   static final Map<String, TranslationModel> translations = {
-    for (final code in ['es', 'fr', 'de', 'ru', 'zh', 'ca', 'sk']) ...{
+    for (final code in ['es', 'fr', 'de', 'ca', 'sk']) ...{
       translationPackId('en', code): TranslationModel(
         packId: translationPackId('en', code),
         from: 'en',
         to: code,
-        targetLanguageToken: _targetTokens['en-$code'],
       ),
       translationPackId(code, 'en'): TranslationModel(
         packId: translationPackId(code, 'en'),
         from: code,
         to: 'en',
-        targetLanguageToken: _targetTokens['$code-en'],
       ),
     },
   };
-
-  /// Target-language tokens required by multi-target Opus-MT models.
-  static const Map<String, String> _targetTokens = {'en-zh': '>>cmn_Hans<<'};
 
   /// All packs by id.
   static final Map<String, ModelPack> packs = {for (final p in _packs) p.id: p};
@@ -744,22 +686,6 @@ final List<ModelPack> _packs = [
     'Kroko streaming Zipformer (see README in the pack).',
   ),
   _asrPack(
-    'asr-ru',
-    'Speech recognition Russian',
-    'sherpa-onnx-streaming-zipformer-small-ru-vosk-int8-2025-08-16',
-    24110855,
-    26214060 + 2093080 + 259417,
-    'Vosk streaming Zipformer (Apache-2.0).',
-  ),
-  _asrPack(
-    'asr-zh',
-    'Speech recognition Chinese',
-    'sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30',
-    132634597,
-    161141793 + 5165083 + 1033416,
-    'k2-fsa streaming Zipformer (Apache-2.0).',
-  ),
-  _asrPack(
     nemotronPackId,
     'Speech recognition, all languages (Nemotron 3.5)',
     'sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11',
@@ -806,20 +732,6 @@ final List<ModelPack> _packs = [
     18579705,
   ),
   _voicePack(
-    'voice-ru',
-    'Voice Russian (Irina)',
-    'vits-piper-ru_RU-irina-medium-int8',
-    21149417,
-    18579710,
-  ),
-  _voicePack(
-    'voice-zh',
-    'Voice Chinese (Huayan)',
-    'vits-piper-zh_CN-huayan-medium',
-    67255926,
-    63201423,
-  ),
-  _voicePack(
     'voice-ca',
     'Voice Catalan (Ona)',
     'vits-piper-ca_ES-upc_ona-medium-int8',
@@ -843,10 +755,6 @@ final List<ModelPack> _packs = [
   _mtPack('fr', 'en', [1411, 1458196, 802397, 778395, 50090398, 57010810]),
   _mtPack('en', 'de', [1411, 1389436, 768489, 796845, 49366942, 56281702]),
   _mtPack('de', 'en', [1376, 1389436, 796845, 768489, 49366942, 56281702]),
-  _mtPack('en', 'ru', [1376, 2726796, 802781, 1080169, 51628446, 58560874]),
-  _mtPack('ru', 'en', [1376, 2726796, 1080169, 802781, 51628446, 58560874]),
-  _mtPack('en', 'zh', [1503, 1747795, 806435, 804600, 52899742, 59842102]),
-  _mtPack('zh', 'en', [1389, 1747906, 804677, 806530, 52899742, 59842102]),
   _ownMtPack('en', 'ca', [1381, 1255491, 802656, 814870, 47894829, 83345535]),
   _ownMtPack('ca', 'en', [1381, 1255491, 814870, 802656, 47894830, 83345536]),
   _ownMtPack('en', 'sk', [1381, 1461131, 789505, 829895, 50337069, 88272945]),

@@ -433,11 +433,7 @@ class _SpeakIsolate {
     return _cache.obtain<MarianTranslator>(
       model.packId,
       Catalog.pack(model.packId).memoryBytes,
-      () => MarianTranslator(
-        _packDir(model.packId),
-        _runtime,
-        targetLanguageToken: model.targetLanguageToken,
-      ),
+      () => MarianTranslator(_packDir(model.packId), _runtime),
       (t) => t.dispose(),
     );
   }
