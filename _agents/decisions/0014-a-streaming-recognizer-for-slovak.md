@@ -25,6 +25,7 @@ fed in 100 ms chunks with the app's 1.5 s of padding; Omnilingual re-decoding ev
 | --- | --- | --- | --- |
 | Omnilingual 300M CTC (before) | 21.5 % | 0.67 s | 1.3 s mean, 1.8 s p90 |
 | zipformer2-66m-streaming-sk | 10.8 % | 0.02 s | 28 ms mean, 45 ms p90 |
+| Nemotron 3.5 streaming, language `sk` | 28.2 % | 0.14 s | 192 ms mean, 222 ms p90 |
 
 ## Decision
 
@@ -32,7 +33,8 @@ fed in 100 ms chunks with the app's 1.5 s of padding; Omnilingual re-decoding ev
   `asr-sk`, downloaded file by file from Hugging Face at the fixed revision
   `724357ffb7c7fa1c7137ac05b5fb3699b175c71a`, so the files cannot change under the app.
 - The Omnilingual recognizer now serves Catalan only.
-- Nemotron still serves Slovak on the high tier when the user enables it (unchanged).
+- Slovak uses this recognizer on every tier: Nemotron, when the user enables it on the high tier,
+  no longer serves Slovak, since it makes more than twice the errors (table above).
 
 ## Rationale
 

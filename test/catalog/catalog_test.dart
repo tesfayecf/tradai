@@ -94,15 +94,17 @@ void main() {
       }
     });
 
-    test('recognizerFor picks the Slovak Zipformer, Nemotron when asked', () {
-      final own = Catalog.recognizerFor('sk', useNemotron: false);
-      expect(own.packId, 'asr-sk');
-      expect(own.kind, AsrKind.streamingTransducer);
-      expect(own.isMultilingual, isFalse);
-      final nemotron = Catalog.recognizerFor('sk', useNemotron: true);
-      expect(nemotron.packId, nemotronPackId);
-      expect(nemotron.languages, contains('sk'));
-      expect(nemotron.languageOptions['sk'], 'sk');
+    test('Slovak always uses its own Zipformer, even with Nemotron on', () {
+      for (final nemotron in [false, true]) {
+        final model = Catalog.recognizerFor('sk', useNemotron: nemotron);
+        expect(model.packId, 'asr-sk');
+        expect(model.kind, AsrKind.streamingTransducer);
+        expect(model.isMultilingual, isFalse);
+      }
+      expect(
+        Catalog.recognizers[nemotronPackId]!.languages,
+        isNot(contains('sk')),
+      );
     });
 
     test('Nemotron still serves the languages with a streaming recognizer', () {
@@ -171,7 +173,7 @@ void main() {
     });
 
     test(
-      'requiredPacks with Nemotron for ca and sk needs both recognizers',
+      'requiredPacks with Nemotron for ca and sk needs neither Nemotron',
       () {
         final ids = Catalog.requiredPacks(
           'ca',
@@ -180,7 +182,7 @@ void main() {
         ).map((p) => p.id);
         expect(ids.where((id) => id.startsWith('asr-')), [
           omnilingualPackId,
-          nemotronPackId,
+          'asr-sk',
         ]);
       },
     );
