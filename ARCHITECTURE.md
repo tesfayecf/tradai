@@ -25,7 +25,9 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   (Zipformer) for English, Spanish, French and German. On devices with at least 6 GB of RAM, the multilingual Nemotron 3.5 streaming model can
   replace them all (Catalan excepted, which Nemotron lacks); the language is set per stream with the
   `language` option ([decision 0005](_agents/decisions/0005-speech-models-and-tiers.md)).
-  Catalan, and Slovak on the standard tier, use the **offline** sherpa-onnx Omnilingual CTC model
+  Slovak has its own streaming Zipformer2 from Hugging Face
+  ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
+  Catalan uses the **offline** sherpa-onnx Omnilingual CTC model
   (`OfflineRecognizer`): `OfflineBufferedRecognizer` implements the same `StreamingRecognizer`
   interface by buffering the utterance's audio, re-decoding the whole buffer for a live caption at
   most once per 1.2 s of new audio and decoding it once more at the end. The segmenter ends
@@ -83,7 +85,7 @@ speak isolate. Loading a model that does not fit evicts the least recently used 
 larger than the whole budget is still loaded alone: Nemotron (about 680 MB) and, on the standard
 tier, the Omnilingual recognizer (about 366 MB against a listen budget of 234 MB). The cache evicts
 every other recognizer first, so the listen isolate overshoots its budget by up to 132 MB while
-Catalan or Slovak is active (about 366 MB loaded, plus the VAD, which is kept outside the cache) and
+Catalan is active (about 366 MB loaded, plus the VAD, which is kept outside the cache) and
 other languages reload afterwards. Nemotron is offered only on the high tier.
 
 ## Code layout
@@ -129,4 +131,5 @@ channel `tradai/import` (`NativeBridge.importProgress`).
 See [`_agents/decisions/`](_agents/decisions/README.md): 0002 Flutter, 0003 minimal dependencies,
 0004 Android first, 0005 speech models and tiers, 0006 Opus-MT through our own FFI, 0007 Piper voices
 and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tests, 0010 offline recognizer and our own Opus-MT exports,
-0011 hands-free turn-taking, 0012 public repository, 0013 Chinese and Russian no longer offered.
+0011 hands-free turn-taking, 0012 public repository, 0013 Chinese and Russian no longer offered,
+0014 a streaming recognizer for Slovak.

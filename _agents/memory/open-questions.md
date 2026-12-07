@@ -23,13 +23,15 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **Moonshine second pass for English (2026-12-06).** Could improve the final English transcript
   after each utterance.
 
-- **Catalan and Slovak caption latency (2026-12-06).** The offline recognizer re-decodes the whole
+- **Catalan caption latency (2026-12-06).** The offline recognizer re-decodes the whole
   utterance for each caption (every 1.2 s of new audio, up to 20 s) and once more at the end
   ([decision 0010](../decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)). On the Linux
   development machine a 5.4 s utterance took about 1 s of recognition in total (about 170 ms per
   second of audio, partial decodes included); on a budget ARM phone it is not measured. If decodes
   take longer than 1.2 s the caption lags and the final text arrives late. Possible fixes: widen the
-  interval with the measured decode time, or skip captions for these languages.
+  interval with the measured decode time, or skip captions for Catalan. Slovak no longer uses it
+  ([decision 0014](../decisions/0014-a-streaming-recognizer-for-slovak.md)); on the same machine
+  Omnilingual needs 0.67 s per second of FLEURS Slovak audio and 1.3 s for the final text.
 - **Flaky Omnilingual round-trip tests (2026-12-07).** The model tests "round trip ca/sk through the
   offline Omnilingual recognizer" fail now and then on one expected word, a different one per run:
   - "ďakuerm" for "ďakujem";
@@ -38,9 +40,17 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 
   Unverified cause: the Piper voices are synthesized with noise, so the audio differs between runs,
   and the recognizer is borderline on synthetic Catalan and Slovak. Possible fixes: synthesize with
-  zero noise in the test, or require most rather than all expected words.
+  zero noise in the test, or require most rather than all expected words. The Slovak test now runs
+  the streaming Zipformer (decision 0014); whether it is flaky too is not known yet.
 
 ## Unverified
+
+- **Nemotron for Slovak (2026-12-07).** On the high tier with Nemotron enabled, Slovak goes to
+  Nemotron instead of its own streaming Zipformer
+  ([decision 0014](../decisions/0014-a-streaming-recognizer-for-slovak.md)). Nemotron's Slovak
+  accuracy is not measured; `tool/bench/asr_bench.py` on FLEURS would tell which is better.
+- **Slovak recognizer on a phone (2026-12-07).** The streaming Zipformer was measured on FLEURS
+  recordings on the development machine, not with a phone's microphone or on an ARM CPU.
 
 - **Behaviour on a physical phone (2026-12-06).** Verified on a 4 GB Android 15 x86_64 emulator:
   startup, in-app download and extraction, folder import, the microphone foreground service, model
