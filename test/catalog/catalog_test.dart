@@ -52,18 +52,21 @@ void main() {
       }
     });
 
-    test('Catalan and Slovak are offered with the Omnilingual recognizer', () {
-      for (final (code, native) in [('ca', 'Català'), ('sk', 'Slovenčina')]) {
+    test('Catalan uses the Omnilingual recognizer, Slovak its own', () {
+      for (final (code, native, asr) in [
+        ('ca', 'Català', omnilingualPackId),
+        ('sk', 'Slovenčina', 'asr-sk'),
+      ]) {
         final language = Catalog.language(code);
         expect(language.nativeName, native);
-        expect(language.asrPackId, omnilingualPackId);
+        expect(language.asrPackId, asr);
         expect(language.voicePackId, 'voice-$code');
         expect(Catalog.voiceFor(code).language, code);
         expect(Catalog.voiceFor(code).espeakVoice, code);
       }
       final omni = Catalog.recognizers[omnilingualPackId]!;
       expect(omni.kind, AsrKind.offlineOmnilingualCtc);
-      expect(omni.languages, {'ca', 'sk'});
+      expect(omni.languages, {'ca'});
       expect(omni.model, 'model.int8.onnx');
       expect(omni.files, ['model.int8.onnx', 'tokens.txt']);
       expect(omni.isMultilingual, isFalse);
@@ -91,11 +94,11 @@ void main() {
       }
     });
 
-    test('recognizerFor picks Omnilingual for Slovak, Nemotron when asked', () {
-      expect(
-        Catalog.recognizerFor('sk', useNemotron: false).packId,
-        omnilingualPackId,
-      );
+    test('recognizerFor picks the Slovak Zipformer, Nemotron when asked', () {
+      final own = Catalog.recognizerFor('sk', useNemotron: false);
+      expect(own.packId, 'asr-sk');
+      expect(own.kind, AsrKind.streamingTransducer);
+      expect(own.isMultilingual, isFalse);
       final nemotron = Catalog.recognizerFor('sk', useNemotron: true);
       expect(nemotron.packId, nemotronPackId);
       expect(nemotron.languages, contains('sk'));
@@ -145,7 +148,7 @@ void main() {
       }
     });
 
-    test('requiredPacks for ca and sk shares the Omnilingual pack', () {
+    test('requiredPacks for ca and sk', () {
       final ids = Catalog.requiredPacks(
         'ca',
         'sk',
@@ -156,6 +159,7 @@ void main() {
         unorderedEquals([
           vadPackId,
           omnilingualPackId,
+          'asr-sk',
           'voice-ca',
           'voice-sk',
           'mt-ca-en',
@@ -221,6 +225,26 @@ void main() {
         'https://huggingface.co/Xenova/opus-mt-en-es/resolve/main/onnx/'
         'encoder_model_quantized.onnx',
       );
+    });
+
+    test('the Slovak recognizer comes from a fixed Hugging Face revision', () {
+      final pack = Catalog.pack('asr-sk');
+      final model = Catalog.recognizers['asr-sk']!;
+      expect(pack.kind, PackKind.asr);
+      expect(pack.highTierOnly, isFalse);
+      expect([
+        for (final s in pack.sources) (s as FileSource).path,
+      ], model.files);
+      for (final source in pack.sources) {
+        expect(
+          source.url,
+          'https://huggingface.co/neurlang/zipformer2-66m-streaming-sk/'
+          'resolve/724357ffb7c7fa1c7137ac05b5fb3699b175c71a/sherpa-onnx/'
+          '${(source as FileSource).path}',
+        );
+      }
+      expect(pack.memoryBytes, 70478964 + 1044051 + 766711);
+      expect(pack.licence, contains('CC BY 4.0'));
     });
 
     test('every pack referenced by a model exists', () {

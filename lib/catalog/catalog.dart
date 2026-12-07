@@ -177,8 +177,7 @@ class AsrModel {
   final Map<String, String> languageOptions;
 
   /// Whether one streaming model serves several languages and so needs the
-  /// `language` option. The offline Omnilingual model serves several but
-  /// takes none.
+  /// `language` option. The offline Omnilingual model takes none.
   bool get isMultilingual =>
       kind == AsrKind.streamingTransducer && languages.length > 1;
 
@@ -267,6 +266,12 @@ const _sherpaTts =
     'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models';
 const _hf = 'https://huggingface.co/Xenova';
 
+/// The Slovak streaming Zipformer on Hugging Face, at a fixed revision so the
+/// files cannot change under the app.
+const _slovakAsr =
+    'https://huggingface.co/neurlang/zipformer2-66m-streaming-sk/resolve/'
+    '724357ffb7c7fa1c7137ac05b5fb3699b175c71a/sherpa-onnx';
+
 /// GitHub release holding our own Opus-MT ONNX exports, one asset per file
 /// named `opus-mt-<from>-<to>.<file>` (see DEVELOP.md, "Exporting translation
 /// models").
@@ -282,7 +287,7 @@ const vadPackId = 'vad-silero-v5';
 /// Pack id of the multilingual high-tier recognizer.
 const nemotronPackId = 'asr-nemotron-3.5-streaming';
 
-/// Pack id of the offline Omnilingual recognizer (Catalan and Slovak).
+/// Pack id of the offline Omnilingual recognizer (Catalan).
 const omnilingualPackId = 'asr-omnilingual';
 
 /// Pack id of the translation direction [from] → [to].
@@ -333,7 +338,7 @@ class Catalog {
       code: 'sk',
       englishName: 'Slovak',
       nativeName: 'Slovenčina',
-      asrPackId: omnilingualPackId,
+      asrPackId: 'asr-sk',
       voicePackId: 'voice-sk',
     ),
   ];
@@ -378,6 +383,14 @@ class Catalog {
       tokens: 'tokens.txt',
       languages: {'de'},
     ),
+    'asr-sk': AsrModel(
+      packId: 'asr-sk',
+      encoder: 'encoder.int8.onnx',
+      decoder: 'decoder.int8.onnx',
+      joiner: 'joiner.int8.onnx',
+      tokens: 'tokens.txt',
+      languages: {'sk'},
+    ),
     nemotronPackId: AsrModel(
       packId: nemotronPackId,
       encoder: 'encoder.int8.onnx',
@@ -397,7 +410,7 @@ class Catalog {
       packId: omnilingualPackId,
       model: 'model.int8.onnx',
       tokens: 'tokens.txt',
-      languages: {'ca', 'sk'},
+      languages: {'ca'},
     ),
   };
 
@@ -685,6 +698,24 @@ final List<ModelPack> _packs = [
     70091557 + 617489 + 336817,
     'Kroko streaming Zipformer (see README in the pack).',
   ),
+  ModelPack(
+    id: 'asr-sk',
+    kind: PackKind.asr,
+    title: 'Speech recognition Slovak',
+    sources: [
+      for (final (file, bytes) in const [
+        ('encoder.int8.onnx', 70478964),
+        ('decoder.int8.onnx', 1044051),
+        ('joiner.int8.onnx', 766711),
+        ('tokens.txt', 16568),
+      ])
+        FileSource(url: '$_slovakAsr/$file', bytes: bytes, path: file),
+    ],
+    memoryBytes: 70478964 + 1044051 + 766711,
+    licence:
+        'zipformer2-66m-streaming-sk by neurlang (CC BY 4.0), fine-tuned '
+        'from the k2-fsa icefall streaming Zipformer (Apache-2.0).',
+  ),
   _asrPack(
     nemotronPackId,
     'Speech recognition, all languages (Nemotron 3.5)',
@@ -696,7 +727,7 @@ final List<ModelPack> _packs = [
   ),
   _asrPack(
     omnilingualPackId,
-    'Speech recognition, Catalan and Slovak (Omnilingual)',
+    'Speech recognition Catalan (Omnilingual)',
     'sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-v2-int8-2026-02-05',
     292313120,
     365841453,
