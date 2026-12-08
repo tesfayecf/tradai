@@ -332,6 +332,31 @@ void main() {
       );
     });
 
+    test('linkedPacks holds only what one phone of a link needs', () {
+      // This phone's person speaks Spanish, the other phone's French: it
+      // recognizes Spanish and turns French into spoken Spanish.
+      final ids = Catalog.linkedPacks(
+        'es',
+        'fr',
+        useNemotron: false,
+      ).map((p) => p.id).toList();
+      expect(
+        ids,
+        unorderedEquals([
+          vadPackId,
+          'asr-es',
+          'voice-es',
+          'mt-fr-en',
+          'mt-en-es',
+        ]),
+      );
+      // A direct model is used when there is one.
+      expect(
+        Catalog.linkedPacks('es', 'ca', useNemotron: false).map((p) => p.id),
+        unorderedEquals([vadPackId, 'asr-es', 'voice-es', 'mt-ca-es']),
+      );
+    });
+
     test('requiredPacks with Nemotron shares one recognizer', () {
       final ids = Catalog.requiredPacks(
         'es',
