@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:tradai/link/discovery.dart';
+import 'package:tradai/link/link_service.dart';
 
 /// A local network for [FakeDiscovery]: what one phone announces, the
 /// others find, at 127.0.0.1.
@@ -180,4 +182,23 @@ Future<void> until(
     }
     await Future<void>.delayed(const Duration(milliseconds: 10));
   }
+}
+
+/// Pairs [caller] with [called] (both started), confirming on both.
+Future<void> pairPhones(LinkService caller, LinkService called) async {
+  await until(
+    () => caller.nearby.any((p) => p.identity.id == called.me!.id),
+    reason: 'found',
+  );
+  final phone = caller.nearby.firstWhere((p) => p.identity.id == called.me!.id);
+  await caller.connect(phone);
+  await until(() => called.pairing != null, reason: 'called sees the code');
+  expect(caller.pairing!.code, called.pairing!.code);
+  await Future.wait([caller.confirmCode(), called.confirmCode()]);
+  await until(
+    () =>
+        caller.phase == LinkPhase.connected &&
+        called.phase == LinkPhase.connected,
+    reason: 'connected',
+  );
 }

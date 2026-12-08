@@ -59,22 +59,6 @@ LinkService _service(
   gatewayProbeEvery: const Duration(milliseconds: 100),
 );
 
-/// Pairs [caller] with [called] (both started), confirming on both.
-Future<void> _pair(LinkService caller, LinkService called) async {
-  await until(() => caller.nearby.isNotEmpty, reason: 'found');
-  final phone = caller.nearby.firstWhere((p) => p.identity.id == called.me!.id);
-  await caller.connect(phone);
-  await until(() => called.pairing != null, reason: 'called sees the code');
-  expect(caller.pairing!.code, called.pairing!.code);
-  await Future.wait([caller.confirmCode(), called.confirmCode()]);
-  await until(
-    () =>
-        caller.phase == LinkPhase.connected &&
-        called.phase == LinkPhase.connected,
-    reason: 'connected',
-  );
-}
-
 void main() {
   group('LinkConnection', () {
     test('confirmed by both, it carries messages both ways', () async {
@@ -198,7 +182,7 @@ void main() {
     });
 
     test('pair after both confirmed the same code, then talk', () async {
-      await _pair(alice, bob);
+      await pairPhones(alice, bob);
       expect(alice.partnerName, 'Galaxy A14');
       expect(alice.partnerLanguage, 'es');
       expect(bob.partnerLanguage, 'en');
@@ -230,7 +214,7 @@ void main() {
     });
 
     test('a language change reaches the other phone', () async {
-      await _pair(alice, bob);
+      await pairPhones(alice, bob);
       final change = bob.events.first;
       alice.setLanguage('ca');
       expect((await change as PartnerLanguageChanged).language, 'ca');
@@ -252,7 +236,7 @@ void main() {
     });
 
     test('a third phone is told the others are busy', () async {
-      await _pair(alice, bob);
+      await pairPhones(alice, bob);
       final carol = _service(FakeDiscovery(network));
       addTearDown(carol.dispose);
       await carol.start(name: 'Moto G', language: 'fr');
@@ -282,7 +266,7 @@ void main() {
     });
 
     test('leaving ends the link on the other phone', () async {
-      await _pair(alice, bob);
+      await pairPhones(alice, bob);
       await alice.stop();
       expect(alice.phase, LinkPhase.off);
       await until(() => bob.phase == LinkPhase.ended);
