@@ -204,11 +204,18 @@ void main() {
       expect(bob.partnerLanguage, 'en');
       // Once connected, nobody else sees the phones.
       expect(aliceDiscovery.advertising || bobDiscovery.advertising, isFalse);
-      expect(aliceDiscovery.active.last && bobDiscovery.active.last, isTrue);
+      expect(aliceDiscovery.active, [true]);
+      expect(bobDiscovery.active, [true]);
 
       final atBob = bob.events.firstWhere((e) => e is PartnerFinal);
       alice.sendSpeech(talking: true, level: -20);
-      alice.sendFinal(0, 'Where is the station?', language: 'en', level: -21);
+      alice.sendFinal(
+        0,
+        'Where is the station?',
+        language: 'en',
+        level: -21,
+        duration: const Duration(seconds: 2),
+      );
       final heard = await atBob as PartnerFinal;
       expect(
         (heard.utterance, heard.text, heard.language),
@@ -305,10 +312,12 @@ void main() {
     });
 
     test('stop turns everything off', () async {
+      expect(aliceDiscovery.active, [true], reason: 'Wi-Fi kept on to search');
       await alice.stop();
       expect(alice.phase, LinkPhase.off);
       expect(aliceDiscovery.advertising, isFalse);
       expect(aliceDiscovery.browsers, 0);
+      expect(aliceDiscovery.active, [true, false]);
       expect(alice.port, isNull);
     });
   });
@@ -357,7 +366,13 @@ void main() {
             bob.phase == LinkPhase.reconnecting,
       );
       final atAlice = alice.events.firstWhere((e) => e is PartnerFinal);
-      bob.sendFinal(4, 'Gracias', language: 'es', level: -18);
+      bob.sendFinal(
+        4,
+        'Gracias',
+        language: 'es',
+        level: -18,
+        duration: const Duration(milliseconds: 700),
+      );
       bob.sendPartial(5, 'dropped while away');
       proxy.accepting = true;
       await until(

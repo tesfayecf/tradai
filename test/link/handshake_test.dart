@@ -291,17 +291,32 @@ void main() {
       );
 
       final final_ =
-          roundTrip(finalMessage(3, 'Hola', language: 'es', level: -23.456))!
+          roundTrip(
+                finalMessage(
+                  3,
+                  'Hola',
+                  language: 'es',
+                  level: -23.456,
+                  duration: const Duration(milliseconds: 1250),
+                ),
+              )!
               as PartnerFinal;
       expect(
         (final_.utterance, final_.text, final_.language, final_.level),
         (3, 'Hola', 'es', -23.5),
       );
+      expect(final_.duration, const Duration(milliseconds: 1250));
       final partial =
           roundTrip(partialMessage(4, 'Ho', level: -30))! as PartnerPartial;
       expect((partial.utterance, partial.text, partial.level), (4, 'Ho', -30));
       final speech = roundTrip(speechMessage(talking: true))! as PartnerSpeech;
       expect((speech.talking, speech.level), (true, null));
+      final aloud = roundTrip(aloudMessage(playing: true))! as PartnerAloud;
+      expect(aloud.playing, isTrue);
+      expect(
+        () => decodeSessionMessage({'t': 'aloud', 'on': 'yes'}),
+        throwsA(isA<LinkProtocolException>()),
+      );
       final heard =
           roundTrip(heardMessage(3, translation: 'Hello', done: true))!
               as PartnerHeard;

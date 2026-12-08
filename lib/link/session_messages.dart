@@ -24,6 +24,12 @@ Map<String, Object?> speechMessage({required bool talking, double? level}) => {
   if (level != null) 'level': _level(level),
 };
 
+/// This phone started or stopped playing a translation aloud.
+Map<String, Object?> aloudMessage({required bool playing}) => {
+  't': 'aloud',
+  'on': playing,
+};
+
 /// The words recognized so far in [utterance].
 Map<String, Object?> partialMessage(
   int utterance,
@@ -42,12 +48,14 @@ Map<String, Object?> finalMessage(
   String text, {
   required String language,
   required double level,
+  Duration duration = Duration.zero,
 }) => {
   't': 'final',
   'u': utterance,
   'text': _clip(text),
   'lang': language,
   'level': _level(level),
+  'ms': duration.inMilliseconds.clamp(0, 600000),
 };
 
 /// What this phone made of the other phone's [utterance].
@@ -80,6 +88,10 @@ PartnerEvent? decodeSessionMessage(Map<String, Object?> json) {
       final on = json['on'];
       if (on is! bool) throw const LinkProtocolException('bad speech');
       return PartnerSpeech(talking: on, level: _optionalLevel(json));
+    case 'aloud':
+      final on = json['on'];
+      if (on is! bool) throw const LinkProtocolException('bad aloud');
+      return PartnerAloud(playing: on);
     case 'partial':
       return PartnerPartial(
         _utterance(json),
@@ -92,6 +104,10 @@ PartnerEvent? decodeSessionMessage(Map<String, Object?> json) {
         _text(json),
         language: _language(json),
         level: _optionalLevel(json) ?? -120,
+        duration: switch (json['ms']) {
+          final int ms when ms >= 0 => Duration(milliseconds: ms),
+          _ => Duration.zero,
+        },
       );
     case 'heard':
       return PartnerHeard(

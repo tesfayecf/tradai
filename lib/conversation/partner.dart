@@ -33,6 +33,17 @@ final class PartnerSpeech extends PartnerEvent {
   final double? level;
 }
 
+/// The partner's phone started or stopped playing a translation through
+/// its loudspeaker (it has no headphones): this phone's microphone hears it,
+/// and must not take it for this phone's person.
+final class PartnerAloud extends PartnerEvent {
+  /// Creates the event.
+  const PartnerAloud({required this.playing});
+
+  /// Whether the partner's phone plays aloud now.
+  final bool playing;
+}
+
 /// The words recognized so far in an utterance of the partner.
 final class PartnerPartial extends PartnerEvent {
   /// Creates the event.
@@ -56,6 +67,7 @@ final class PartnerFinal extends PartnerEvent {
     this.text, {
     required this.language,
     required this.level,
+    this.duration = Duration.zero,
   });
 
   /// The partner's number for the utterance.
@@ -69,6 +81,9 @@ final class PartnerFinal extends PartnerEvent {
 
   /// How loud the partner's phone heard it, in dBFS.
   final double level;
+
+  /// How long the partner talked.
+  final Duration duration;
 }
 
 /// What the partner's phone made of an utterance of this phone.
@@ -110,18 +125,27 @@ abstract interface class PartnerLink {
   /// What the partner's phone reports.
   Stream<PartnerEvent> get events;
 
+  /// Tells the partner this phone's person now speaks [language].
+  void sendLanguage(String language);
+
   /// Tells the partner this phone's person started or stopped talking.
   void sendSpeech({required bool talking, double? level});
+
+  /// Tells the partner this phone started or stopped playing a translation
+  /// through its loudspeaker.
+  void sendAloud({required bool playing});
 
   /// Sends the words recognized so far in [utterance].
   void sendPartial(int utterance, String text, {double? level});
 
-  /// Sends the final text of [utterance], in [language].
+  /// Sends the final text of [utterance], in [language], heard at [level]
+  /// dBFS for [duration].
   void sendFinal(
     int utterance,
     String text, {
     required String language,
     required double level,
+    required Duration duration,
   });
 
   /// Tells the partner what this phone made of their [utterance].

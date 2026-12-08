@@ -125,6 +125,7 @@ class LinkService extends ChangeNotifier implements PartnerLink {
   StreamSubscription<Socket>? _serverSub;
   bool _advertising = false;
   StreamSubscription<DiscoveryEvent>? _browseSub;
+  bool _wifiHeld = false;
   final Map<String, NearbyPhone> _found = {};
   NearbyPhone? _gatewayPhone;
   Timer? _gatewayTimer;
@@ -201,8 +202,15 @@ class LinkService extends ChangeNotifier implements PartnerLink {
   Stream<PartnerEvent> get events => _events.stream;
 
   @override
+  void sendLanguage(String language) => setLanguage(language);
+
+  @override
   void sendSpeech({required bool talking, double? level}) =>
       _send(speechMessage(talking: talking, level: level));
+
+  @override
+  void sendAloud({required bool playing}) =>
+      _send(aloudMessage(playing: playing));
 
   @override
   void sendPartial(int utterance, String text, {double? level}) =>
@@ -214,8 +222,15 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     String text, {
     required String language,
     required double level,
+    required Duration duration,
   }) => _send(
-    finalMessage(utterance, text, language: language, level: level),
+    finalMessage(
+      utterance,
+      text,
+      language: language,
+      level: level,
+      duration: duration,
+    ),
     keep: true,
   );
 
@@ -259,6 +274,15 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     _problem = null;
     _phase = LinkPhase.searching;
     _notify();
+    try {
+      // From the first call on, Wi-Fi stays awake and is used even when
+      // mobile data is the phone's default network.
+      _wifiHeld = true;
+      await _discovery.setActive(true);
+    } on Object {
+      // Linking may still work.
+    }
+    if (generation != _generation) return;
     try {
       await _listen();
       if (generation != _generation) return;
@@ -664,7 +688,6 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     _gatewayTimer?.cancel();
     _gatewayTimer = null;
     _gatewayPhone = null;
-    unawaited(_discovery.setActive(true).catchError((Object _) {}));
     if (languageChanged) {
       _events.add(PartnerLanguageChanged(connection.peer.language));
     }
@@ -792,6 +815,8 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     await _serverSub?.cancel();
     _serverSub = null;
     await server?.close();
+    if (!_wifiHeld) return;
+    _wifiHeld = false;
     try {
       await _discovery.setActive(false);
     } on Object {
