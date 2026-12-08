@@ -101,6 +101,14 @@ dart run tool/bench/tts_synth.dart ~/tradai-packs/voice-ca-2 ca sentences.txt ou
 .sdk/bench-venv/bin/python -I tool/bench/tts_score.py sentences.txt out/ca ~/tradai-packs/asr-ca   # an offline NeMo pack; add `streaming` for asr-sk
 ```
 
+`final_latency.dart` measures the wait for the final text with the app's own detector, segmenter and
+recognizers (see the header of the file; native libraries as in `tool/model_tests.sh`) and writes the
+texts to a TSV that can be scored for word errors:
+
+```bash
+dart run tool/bench/final_latency.dart ~/tradai-packs ca fleurs-ca/test 60 - 0.2 out-ca.tsv   # padding, anticipation
+```
+
 ### Exporting the punctuation model
 
 The Catalan punctuation model ([decision 0018](_agents/decisions/0018-punctuation-for-catalan.md)) is
