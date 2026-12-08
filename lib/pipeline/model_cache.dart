@@ -14,7 +14,10 @@ class ModelCache {
   ModelCache(this.budgetBytes);
 
   /// The most bytes the cache keeps loaded (a single entry may exceed it).
-  final int budgetBytes;
+  ///
+  /// Lowering it evicts nothing at once: entries leave when the next model
+  /// is loaded and does not fit.
+  int budgetBytes;
 
   // Insertion order is recency order: the first entry is the least recently
   // used one.

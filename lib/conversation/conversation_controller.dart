@@ -44,6 +44,14 @@ typedef ListenEngineFactory = Future<ListenEngine> Function(
   ListenOptions options,
 );
 
+/// How much memory the listen and the speak engine may use for a
+/// conversation between languages [a] and [b].
+typedef MemoryPlan = ({int listen, int speak}) Function(
+  String a,
+  String b, {
+  required bool useNemotron,
+});
+
 /// What kind of [ConversationProblem] it is, so the screen can say it in
 /// each person's language and offer the fix.
 enum ProblemKind {
@@ -92,6 +100,7 @@ class ConversationController extends ChangeNotifier {
     required this._audio,
     required this._listenFactory,
     required this._speakFactory,
+    this._memoryPlan,
     this._clock = DateTime.now,
   }) : _settings = settings {
     final value = settings.value;
@@ -120,6 +129,7 @@ class ConversationController extends ChangeNotifier {
   final AudioPort _audio;
   final ListenEngineFactory _listenFactory;
   final SpeakEngineFactory _speakFactory;
+  final MemoryPlan? _memoryPlan;
   final DateTime Function() _clock;
 
   late String _appliedTop;
@@ -454,7 +464,17 @@ class ConversationController extends ChangeNotifier {
     pauseSeconds: value.pause.seconds,
   );
 
+  /// The memory split for the current pair of languages, when the app has
+  /// a plan for it.
+  ({int listen, int speak})? get _budgets => _memoryPlan?.call(
+    _settings.value.topLanguage,
+    _settings.value.bottomLanguage,
+    useNemotron: _settings.value.useNemotron,
+  );
+
   Future<void> _prepare(ListenEngine listen, Side side, int session) async {
+    final budgets = _budgets;
+    if (budgets != null) listen.setBudget(budgets.listen);
     await listen.setLanguage(language(side));
     if (session != _session) return;
     _phase = ConversationPhase.listening;
@@ -466,6 +486,8 @@ class ConversationController extends ChangeNotifier {
 
   Future<void> _preloadSpeech(Side side) async {
     try {
+      final budgets = _budgets;
+      if (budgets != null) _speak?.setBudget(budgets.speak);
       await _speak?.preload(language(side), language(side.other));
     } on Object catch (e) {
       _setError('$e');

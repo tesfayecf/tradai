@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,6 +43,30 @@ enum DeviceTier {
   /// Smallest total RAM of the [high] tier.
   static const int highTierRamBytes = 5632 * _mb;
 
+  /// How to split [budgetBytes] between the listen and the speak isolate for
+  /// a conversation between [a] and [b].
+  ///
+  /// The fixed shares ([listenBudgetBytes], [speakBudgetBytes]) hold when the
+  /// recognizers fit in the listen share. When they do not (English and
+  /// Spanish together take 293 MB against 234 MB), the listen isolate gets
+  /// what it needs, as far as the speak isolate's models still fit in the
+  /// rest: switching speakers must not reload a recognizer on every turn.
+  ({int listen, int speak}) budgetsFor(
+    String a,
+    String b, {
+    required bool useNemotron,
+  }) {
+    final need = Catalog.memoryNeeds(a, b, useNemotron: useNemotron);
+    var listen = listenBudgetBytes;
+    if (need.listen > listen) {
+      listen = math.max(
+        listen,
+        math.min(need.listen, budgetBytes - need.speak),
+      );
+    }
+    return (listen: listen, speak: budgetBytes - listen);
+  }
+
   /// The tier of a device with [totalRamBytes] of RAM.
   static DeviceTier forRam(int totalRamBytes) =>
       totalRamBytes >= highTierRamBytes ? high : standard;
@@ -78,6 +103,8 @@ class AppServices {
       settings: settings,
       packs: packs,
       audio: native,
+      memoryPlan: (a, b, {required useNemotron}) =>
+          tier.budgetsFor(a, b, useNemotron: useNemotron),
       listenFactory: (options) => WorkerListenEngine.spawn(
         ListenConfig(
           packsDir: info.packsDir,

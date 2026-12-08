@@ -178,6 +178,11 @@ class ListenWorker {
   Future<void> setLanguage(String language) =>
       _request((id) => _SetLanguage(id, language));
 
+  /// Changes the memory the recognizer cache may use, from the next load on.
+  void setBudget(int bytes) {
+    if (!_disposed) _commands.send(_SetBudget(bytes));
+  }
+
   /// Feeds one frame of 16 kHz mono audio. The array is copied, not shared.
   void feed(Float32List frame) {
     if (_disposed) return;
@@ -227,6 +232,12 @@ class _SetLanguage extends _Command {
 
   final int id;
   final String language;
+}
+
+class _SetBudget extends _Command {
+  const _SetBudget(this.bytes);
+
+  final int bytes;
 }
 
 class _Feed extends _Command {
@@ -301,6 +312,8 @@ class _ListenIsolate {
           _fail('Cannot load the recognizer for $language: $e');
           _out.send(_Reply(id, '$e'));
         }
+      case _SetBudget(:final bytes):
+        _cache.budgetBytes = bytes;
       case _Feed(:final data):
         final segmenter = _segmenter;
         final language = _language;

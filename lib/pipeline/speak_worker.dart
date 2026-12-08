@@ -256,6 +256,12 @@ class SpeakWorker {
     return completer.future;
   }
 
+  /// Changes the memory the translator and voice cache may use, from the
+  /// next load on.
+  void setBudget(int bytes) {
+    if (!_disposed) _commands.send(_SetBudget(bytes));
+  }
+
   /// Frees the models and stops the isolate.
   Future<void> dispose() async {
     if (_disposed) return;
@@ -296,6 +302,12 @@ class _Cancel extends _Command {
   const _Cancel(this.id);
 
   final int id;
+}
+
+class _SetBudget extends _Command {
+  const _SetBudget(this.bytes);
+
+  final int bytes;
 }
 
 class _Preload extends _Command {
@@ -364,6 +376,8 @@ class _SpeakIsolate {
       case _Request(:final request):
         _pending.add(request.id);
         _enqueue(command);
+      case _SetBudget(:final bytes):
+        _cache.budgetBytes = bytes;
       case _Preload():
         _enqueue(command);
       case _Dispose():
@@ -401,7 +415,7 @@ class _SpeakIsolate {
           case _Dispose(:final id):
             _dispose(id);
             return;
-          case _Cancel():
+          case _Cancel() || _SetBudget():
             break;
         }
       }
