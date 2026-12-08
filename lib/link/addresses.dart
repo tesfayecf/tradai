@@ -6,10 +6,10 @@ import 'dart:io';
 
 import 'discovery.dart';
 
-/// Interfaces of mobile data and of tunnels: never where the other phone
-/// is.
+/// Interfaces of mobile data, of tunnels and, on a computer running
+/// tool/link_peer.dart, of containers: never where the other phone is.
 final RegExp _notLocal = RegExp(
-  r'^(rmnet|r_rmnet|ccmni|pdp|clat|v4-|tun|ppp|dummy|ims|seth|lo)',
+  r'^(rmnet|r_rmnet|ccmni|pdp|clat|v4-|tun|ppp|dummy|ims|seth|lo|docker|br-|veth|virbr)',
 );
 
 /// The private IPv4 addresses of this phone on its Wi-Fi network or its own

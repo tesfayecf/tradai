@@ -35,6 +35,16 @@ To try two linked phones, install the app on two phones on the same Wi-Fi networ
 other's hotspot) and tap the button with two people on both. Each phone needs the packs for its
 own person's language and the translation from the other person's; the link screen offers them.
 
+With one phone, a computer on the same network can play the other phone, without models: it sends
+what is typed on it as what its person said, prints what the phone's person says, and shows what
+the phone heard. On the phone, open the help of the link screen and type an address the tool
+prints, or call the phone with `--call <address>`.
+
+```bash
+dart run tool/link_peer.dart --lang es                  # the computer's person speaks Spanish
+dart run tool/link_peer.dart --call 192.168.1.23 --yes --say "Hola, ¿qué tal?"
+```
+
 ## Tests
 
 ```bash
