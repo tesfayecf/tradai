@@ -20,13 +20,18 @@ import kotlin.concurrent.thread
 
 /**
  * Hosts the Flutter UI and exposes the platform services Dart needs: permissions, device
- * information, microphone capture, speaker playback, the screen-on flag and the import of language
- * packs from a folder the user picks.
+ * information, microphone capture, speaker playback, the screen-on flag, the import of language
+ * packs from a folder the user picks, finding other phones on the local network ([LocalLink]) and
+ * whether headphones are connected ([AudioRoutes]).
  */
 class MainActivity : FlutterActivity() {
     private var methodChannel: MethodChannel? = null
     private var micChannel: EventChannel? = null
     private var importChannel: EventChannel? = null
+    private var linkChannel: EventChannel? = null
+    private var routeChannel: EventChannel? = null
+    private var link: LocalLink? = null
+    private var routes: AudioRoutes? = null
     private var pendingPermission: MethodChannel.Result? = null
     private var pendingImport: MethodChannel.Result? = null
     private var importSink: EventChannel.EventSink? = null
@@ -51,6 +56,36 @@ class MainActivity : FlutterActivity() {
                 },
             )
         }
+        val localLink = LocalLink(applicationContext).also { link = it }
+        linkChannel = EventChannel(messenger, "tradai/link").also {
+            it.setStreamHandler(
+                object : EventChannel.StreamHandler {
+                    override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                        localLink.sink = events
+                        localLink.startBrowsing()
+                    }
+
+                    override fun onCancel(arguments: Any?) {
+                        localLink.stopBrowsing()
+                        localLink.sink = null
+                    }
+                },
+            )
+        }
+        val audioRoutes = AudioRoutes(applicationContext).also { routes = it }
+        routeChannel = EventChannel(messenger, "tradai/route").also {
+            it.setStreamHandler(
+                object : EventChannel.StreamHandler {
+                    override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                        audioRoutes.start(events)
+                    }
+
+                    override fun onCancel(arguments: Any?) {
+                        audioRoutes.stop()
+                    }
+                },
+            )
+        }
         importChannel = EventChannel(messenger, "tradai/import").also {
             it.setStreamHandler(
                 object : EventChannel.StreamHandler {
@@ -70,15 +105,26 @@ class MainActivity : FlutterActivity() {
         methodChannel?.setMethodCallHandler(null)
         micChannel?.setStreamHandler(null)
         importChannel?.setStreamHandler(null)
+        linkChannel?.setStreamHandler(null)
+        routeChannel?.setStreamHandler(null)
+        link?.release()
+        routes?.stop()
         methodChannel = null
         micChannel = null
         importChannel = null
+        linkChannel = null
+        routeChannel = null
+        link = null
+        routes = null
         importSink = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onDestroy() {
         TradaiAudio.release()
+        TradaiAudio.fullDuplex = false
+        link?.release()
+        routes?.stop()
         stopService(Intent(this, CaptureService::class.java))
         pendingPermission?.success(false)
         pendingPermission = null
@@ -130,6 +176,20 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
             }
             "importPacks" -> importPacks(result)
+            "setFullDuplex" -> {
+                TradaiAudio.fullDuplex = call.argument<Boolean>("on") ?: false
+                result.success(null)
+            }
+            "linkAdvertise" -> linkAdvertise(call, result)
+            "linkStopAdvertising" -> {
+                link?.stopAdvertising()
+                result.success(null)
+            }
+            "linkGateway" -> result.success(link?.gateway())
+            "linkSetActive" -> {
+                link?.setActive(call.argument<Boolean>("on") ?: false)
+                result.success(null)
+            }
             "setKeepScreenOn" -> {
                 val on = call.argument<Boolean>("on") ?: false
                 if (on) {
@@ -177,7 +237,27 @@ class MainActivity : FlutterActivity() {
             "cacheDir" to cacheDir.absolutePath,
             "sdkInt" to Build.VERSION.SDK_INT,
             "abi" to Build.SUPPORTED_ABIS[0],
+            // The model, not the name the owner gave the phone: it is shown to the other phones
+            // on the network.
+            "deviceName" to Build.MODEL,
         )
+    }
+
+    private fun linkAdvertise(call: MethodCall, result: MethodChannel.Result) {
+        val name = call.argument<String>("name")
+        val port = call.argument<Int>("port")
+        val attributes = call.argument<Map<String, String>>("attributes")
+        if (name == null || port == null || attributes == null) {
+            result.error("BAD_ARGUMENTS", "linkAdvertise needs a name, a port and attributes", null)
+            return
+        }
+        val localLink = link
+        if (localLink == null) {
+            result.error("LINK_UNAVAILABLE", "The local network link is not ready", null)
+            return
+        }
+        localLink.advertise(name, port, attributes)
+        result.success(null)
     }
 
     /** Lets the user pick a folder of packs and copies it; replies with null when cancelled. */

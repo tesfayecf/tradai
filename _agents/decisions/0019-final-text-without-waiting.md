@@ -41,7 +41,7 @@ the utterance early (offline). And a streaming recognizer was fed 1.5 s of silen
    rule was a fixed 1.2 s. Captions now come quickly at the start, when decoding is cheap, and further
    apart as the utterance grows, and a slow device is not kept busy by captions (its microphone frames
    would queue up behind them). How the values were chosen, and how long English utterances are decoded
-   in windows, is in [decision 0020](0020-decode-long-english-utterances-in-windows.md).
+   in windows, is in [decision 0021](0021-decode-long-english-utterances-in-windows.md).
 
 ## Rationale
 
@@ -96,7 +96,7 @@ measurement; the offline recognizers now update about every 0.8 s, and the first
 and Catalan comes in 120 to 160 ms instead of 0.55 to 1.7 s.) English costs more than the streaming
 recognizer it replaced (Parakeet is a bigger model, and its captions decode the buffer again): about
 twice on short turns and three and a half times on sentences at ×1. That work does not add to the wait,
-and on a slow device the share and the windows of decision 0020 keep it from growing with the speed
+and on a slow device the share and the windows of decision 0021 keep it from growing with the speed
 (0.271 of real time on sentences at ×8, 0.390 at ×16, against 0.151 and 0.294 before). Catalan costs
 what it did on short turns and half on sentences at ×8. Beam search added nothing measurable to
 Spanish and 10 % to Slovak.
@@ -153,7 +153,7 @@ none, which is the 1.6 s tail the comment in `recognizer.dart` had found necessa
 - **A smaller offline model for English**: no faster English model within the quality of Parakeet was
   found.
 - Windows, caption intervals and shares, thread counts and the quiet time before anticipating are
-  compared in [decision 0020](0020-decode-long-english-utterances-in-windows.md).
+  compared in [decision 0021](0021-decode-long-english-utterances-in-windows.md).
 
 ## Consequences
 

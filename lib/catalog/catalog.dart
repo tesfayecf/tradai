@@ -196,7 +196,7 @@ class AsrModel {
 
   /// Whether an offline model decodes long utterances in windows, committing
   /// the text that has had enough audio after it, so that the work after the
-  /// speech ends stays bounded (decision 0020). Only for a model whose word
+  /// speech ends stays bounded (decision 0021). Only for a model whose word
   /// errors were measured not to rise with it.
   final bool windowed;
 
@@ -608,6 +608,25 @@ class Catalog {
       }
     }
     return (listen: listen, speak: speak);
+  }
+
+  /// Every pack one phone of a linked conversation needs, when its person
+  /// speaks [own] and the other phone's person [partner]: this phone only
+  /// recognizes its own person, and translates and speaks what the partner
+  /// says ([partner] → [own]). The partner's phone does the other direction.
+  static List<ModelPack> linkedPacks(
+    String own,
+    String partner, {
+    required bool useNemotron,
+  }) {
+    final ids = <String>{
+      vadPackId,
+      recognizerFor(own, useNemotron: useNemotron).packId,
+      for (final m in translationRoute(partner, own)) m.packId,
+      voiceFor(own).packId,
+      ?language(own).punctuationPackId,
+    };
+    return [for (final id in ids) pack(id)];
   }
 
   /// Every pack a conversation between [a] and [b] needs, in download order.

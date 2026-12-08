@@ -48,7 +48,7 @@ class ListenConfig {
   /// The decode of an offline recognizer that fits in the pause: what the
   /// detector still waits for after the recognizer is told to prepare the end,
   /// and at least 0.3 s. A recognizer that decodes long utterances in windows
-  /// shortens them on a device that decodes slower than this (decision 0020).
+  /// shortens them on a device that decodes slower than this (decision 0021).
   double get decodeBudgetSeconds =>
       math.max(0.3, minSilenceSeconds - anticipateSeconds);
 

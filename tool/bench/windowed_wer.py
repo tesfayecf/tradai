@@ -1,7 +1,7 @@
 """Word errors of an offline NeMo transducer when a long utterance is decoded in windows.
 
 A prototype of `OfflineBufferedRecognizer(windowed: ...)` over the same sherpa-onnx decoder, to try
-settings on a FLEURS test set before they go into the app (decision 0020). Audio arrives as the live
+settings on a FLEURS test set before they go into the app (decision 0021). Audio arrives as the live
 captions need it, a decode every 0.5 s of new audio; once the window is longer than TRIGGER seconds
 the tokens with MARGIN seconds of audio after them are committed and the window starts CONTEXT seconds
 before the first token that is not. The text is the committed tokens plus the last window's tokens,

@@ -87,4 +87,13 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
 - **Windows suit one offline recognizer and not the other (2026-12-08).** Decoding a long utterance in
   windows left English word errors unchanged (9.50 % on 300 FLEURS utterances, whole or windowed) and
   raised Catalan's from 4.55 % to 5.43 and 5.51 % with the settings tried, even with few seams. Check
-  every model separately ([decision 0020](../decisions/0020-decode-long-english-utterances-in-windows.md)).
+  every model separately ([decision 0021](../decisions/0021-decode-long-english-utterances-in-windows.md)).
+- **A cancelled subscription can hang a widget test (2026-12-08).** Cancelling a subscription to a
+  broadcast stream returns a future of the root zone, which the fake clock of `testWidgets` never
+  completes, so `await subscription.cancel()` (as in `ConversationController.endLinked`) waits
+  forever there. The link screen's tests let the real event loop turn with `tester.runAsync`
+  (`settle` in `test/ui/link_screen_test.dart`) and unmount the screen before `tearDown` disposes
+  what it uses.
+- **`ensureVisible` moves a list on the next frame (2026-12-08).** `scrollUntilVisible` does not
+  drag when the target is already built in the list's cache extent, off screen, and the jump it
+  ends with shows only after a frame: pump before tapping the target.

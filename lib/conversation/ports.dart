@@ -9,6 +9,19 @@ import 'dart:typed_data';
 import '../pipeline/listen_worker.dart';
 import '../pipeline/speak_worker.dart';
 
+/// Where the app's speech is heard.
+class AudioRoute {
+  /// Creates the route.
+  const AudioRoute({required this.headphones, this.name = ''});
+
+  /// Whether headphones (wired, USB, Bluetooth or a hearing aid) are
+  /// connected, so only the wearer hears the app.
+  final bool headphones;
+
+  /// The headphones' name, empty when unknown or without headphones.
+  final String name;
+}
+
 /// Microphone capture, playback and screen control of the platform.
 abstract interface class AudioPort {
   /// Asks for the microphone permission; true when it is granted.
@@ -35,6 +48,15 @@ abstract interface class AudioPort {
 
   /// Keeps the screen on while [on] is true.
   Future<void> setKeepScreenOn(bool on);
+
+  /// The audio output while listened to: the current one first, then each
+  /// change. Listen once; every listener starts a new native subscription.
+  Stream<AudioRoute> get routes;
+
+  /// With [on], capture keeps going while a clip plays (only with
+  /// headphones: otherwise the microphone would hear the translation), and
+  /// a clip is stopped when the headphones go away.
+  Future<void> setFullDuplex(bool on);
 }
 
 /// Voice activity detection and recognition.

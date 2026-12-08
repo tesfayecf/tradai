@@ -31,11 +31,29 @@ flutter build apk --release --split-per-abi   # build/app/outputs/flutter-apk/ap
 
 Install packs from the app's packs screen, or import them from a folder (see [`README.md`](README.md#language-packs)).
 
+To try two linked phones, install the app on two phones on the same Wi-Fi network (or one on the
+other's hotspot) and tap the button with two people on both. Each phone needs the packs for its
+own person's language and the translation from the other person's; the link screen offers them.
+
+With one phone, a computer on the same network can play the other phone, without models: it sends
+what is typed on it as what its person said, prints what the phone's person says, and shows what
+the phone heard. On the phone, open the help of the link screen and type an address the tool
+prints, or call the phone with `--call <address>`.
+
+```bash
+dart run tool/link_peer.dart --lang es                  # the computer's person speaks Spanish
+dart run tool/link_peer.dart --call 192.168.1.23 --yes --say "Hola, ¿qué tal?"
+```
+
 ## Tests
 
 ```bash
 flutter test                                  # unit and widget tests; model tests are skipped
 ```
+
+The link tests (`test/link/`) open real TCP sockets on the loopback interface; discovery is faked.
+`test/link/two_phones_test.dart` links two whole conversation controllers through them, with fake
+speech engines.
 
 ### Model tests
 
@@ -91,7 +109,7 @@ curl -sL https://huggingface.co/datasets/google/fleurs/resolve/main/data/sk_sk/a
 ```
 
 `windowed_wer.py` prototypes the windowed decoding of long English utterances
-([decision 0020](_agents/decisions/0020-decode-long-english-utterances-in-windows.md)) over the same
+([decision 0021](_agents/decisions/0021-decode-long-english-utterances-in-windows.md)) over the same
 decoder, to try its three settings (trigger, margin, context, in seconds) on FLEURS before they go into
 the app; it prints the word errors with and without windows. It needs a model's FLEURS test set as above:
 
@@ -273,8 +291,9 @@ to the audio, the turn flow or the native code, and before a release.
 ### Screenshots without a device
 
 `test/screens_preview_test.dart` renders the conversation screen in its main states (idle, speaking,
-hand-over, hearing, a start problem, missing packs, the language choice), the packs screen and the
-settings to PNG files, on a 360 × 740 dp screen with the Roboto and Material Icons fonts from the
+hand-over, hearing, a start problem, missing packs, the language choice), the packs screen, the
+settings and the link screen (phones nearby, help, the code, a conversation in headphones and on the
+loudspeaker, ended, missing packs) to PNG files, on a 360 × 740 dp screen with the Roboto and Material Icons fonts from the
 Flutter SDK. It is skipped unless `SHOTS` names the output folder. Use it to review a UI change in
 seconds. Text without a glyph in that Roboto (arrows, for example) shows as boxes there but not on a
 phone, which falls back to its system fonts.

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart';
 
 import '../../conversation/ports.dart';
+import '../../link/discovery.dart';
 
 /// What the platform tells us about the device and where app files live.
 class DeviceInfo {
@@ -14,6 +15,7 @@ class DeviceInfo {
     required this.cacheDir,
     required this.sdkInt,
     required this.abi,
+    this.deviceName = 'Phone',
   });
 
   /// Parses the map returned by the `deviceInfo` platform method.
@@ -24,6 +26,10 @@ class DeviceInfo {
     cacheDir: map['cacheDir']! as String,
     sdkInt: map['sdkInt']! as int,
     abi: map['abi']! as String,
+    deviceName: switch (map['deviceName']) {
+      final String name when name.trim().isNotEmpty => name.trim(),
+      _ => 'Phone',
+    },
   );
 
   /// Total physical memory in bytes.
@@ -43,6 +49,9 @@ class DeviceInfo {
 
   /// Primary CPU ABI, for example `arm64-v8a`.
   final String abi;
+
+  /// The phone's model, shown to the other phones when linking.
+  final String deviceName;
 }
 
 /// What an import of language packs copied.
@@ -87,15 +96,23 @@ class ImportProgress {
   final int files;
 }
 
-/// Dart side of the native audio and device services (see `MainActivity.kt`).
+/// Dart side of the native audio, device and local network services (see
+/// `MainActivity.kt`).
 ///
 /// Audio is float32 little-endian mono PCM in both directions.
-class NativeBridge implements AudioPort {
+class NativeBridge implements AudioPort, LinkDiscovery {
   /// Creates a bridge; the channels default to the ones the platform registers.
-  NativeBridge({MethodChannel? method, EventChannel? mic, EventChannel? import})
-    : _method = method ?? const MethodChannel('tradai/native'),
-      _mic = mic ?? const EventChannel('tradai/mic'),
-      _import = import ?? const EventChannel('tradai/import');
+  NativeBridge({
+    MethodChannel? method,
+    EventChannel? mic,
+    EventChannel? import,
+    EventChannel? link,
+    EventChannel? route,
+  }) : _method = method ?? const MethodChannel('tradai/native'),
+       _mic = mic ?? const EventChannel('tradai/mic'),
+       _import = import ?? const EventChannel('tradai/import'),
+       _link = link ?? const EventChannel('tradai/link'),
+       _route = route ?? const EventChannel('tradai/route');
 
   /// The bridge used by the app.
   static final NativeBridge instance = NativeBridge();
@@ -103,6 +120,8 @@ class NativeBridge implements AudioPort {
   final MethodChannel _method;
   final EventChannel _mic;
   final EventChannel _import;
+  final EventChannel _link;
+  final EventChannel _route;
 
   /// Asks for the microphone (and notification) permission and returns whether the microphone is
   /// allowed.
@@ -172,6 +191,85 @@ class NativeBridge implements AudioPort {
   Stream<ImportProgress> get importProgress => _import
       .receiveBroadcastStream()
       .map((event) => ImportProgress.fromMap(event as Map<Object?, Object?>));
+
+  /// Where speech is heard: the current output first, then each change.
+  @override
+  Stream<AudioRoute> get routes => _route.receiveBroadcastStream().map((event) {
+    final map = event is Map ? event : const <Object?, Object?>{};
+    return AudioRoute(
+      headphones: map['headphones'] == true,
+      name: switch (map['name']) {
+        final String name => name,
+        _ => '',
+      },
+    );
+  });
+
+  /// With headphones the microphone stays on while the app speaks.
+  @override
+  Future<void> setFullDuplex(bool on) =>
+      _method.invokeMethod<void>('setFullDuplex', {'on': on});
+
+  /// Announces this phone on the local network (DNS-SD).
+  @override
+  Future<void> advertise(LinkAdvert advert) =>
+      _method.invokeMethod<void>('linkAdvertise', {
+        'name': 'Tradai ${advert.identity.id}',
+        'port': advert.port,
+        'attributes': advert.attributes,
+      });
+
+  @override
+  Future<void> stopAdvertising() =>
+      _method.invokeMethod<void>('linkStopAdvertising');
+
+  /// The other phones on the local network; listening starts the search,
+  /// cancelling stops it. A service that is not described in full is
+  /// skipped: anything on the network can announce itself.
+  @override
+  Stream<DiscoveryEvent> browse() => _link
+      .receiveBroadcastStream()
+      .map(_discoveryEvent)
+      .where((event) => event != null)
+      .cast<DiscoveryEvent>();
+
+  static DiscoveryEvent? _discoveryEvent(Object? event) {
+    if (event is! Map) return null;
+    final key = event['key'];
+    if (key is! String) return null;
+    if (event['event'] == 'lost') return ServiceLost(key);
+    final host = event['host'];
+    final port = event['port'];
+    final attributes = event['attributes'];
+    if (event['event'] != 'found' ||
+        host is! String ||
+        port is! int ||
+        attributes is! Map) {
+      return null;
+    }
+    return ServiceFound(
+      DiscoveredService(
+        key: key,
+        host: host,
+        port: port,
+        attributes: {
+          for (final MapEntry(:key, :value) in attributes.entries)
+            if (key is String) key: value is String ? value : '',
+        },
+      ),
+    );
+  }
+
+  /// The Wi-Fi router's address: a phone sharing its hotspot is the router
+  /// of the phones connected to it.
+  @override
+  Future<String?> gateway() => _method.invokeMethod<String>('linkGateway');
+
+  /// Keeps Wi-Fi awake and fast while linked, and makes sure the link uses
+  /// Wi-Fi even when the phone's default network is mobile data.
+  @override
+  Future<void> setActive(bool active) =>
+      _method.invokeMethod<void>('linkSetActive', {'on': active});
 
   static Float32List _toFloat32(Uint8List bytes) {
     if (bytes.offsetInBytes % Float32List.bytesPerElement != 0) {

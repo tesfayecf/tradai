@@ -14,14 +14,34 @@ import 'package:tradai/app/app.dart';
 import 'package:tradai/app/services.dart';
 import 'package:tradai/catalog/pack_store.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
+import 'package:tradai/conversation/partner.dart';
+import 'package:tradai/link/handshake.dart';
+import 'package:tradai/link/link_service.dart';
 import 'package:tradai/pipeline/listen_worker.dart';
 import 'package:tradai/ui/conversation_screen.dart';
+import 'package:tradai/ui/link_screen.dart';
 import 'package:tradai/ui/packs_screen.dart';
 import 'package:tradai/ui/settings_screen.dart';
 
 import 'conversation/fakes.dart';
+import 'ui/fake_link.dart';
 
 final _out = Platform.environment['SHOTS'];
+
+const _galaxy = LinkIdentity(
+  id: 'fedcba9876543210',
+  name: 'Galaxy A14',
+  language: 'es',
+);
+
+const _redmi = LinkIdentity(
+  id: '0011223344556677',
+  name: 'Redmi Note 13',
+  language: 'fr',
+);
+
+/// This phone's address on the Wi-Fi network, as the link screen reads it.
+Future<List<String>> _addresses() async => const ['192.168.1.40'];
 
 Future<void> _font(String family, List<String> files) async {
   final loader = FontLoader(family);
@@ -55,6 +75,7 @@ void main() {
   late FakeListen listen;
   late FakeSpeak speak;
   late FakeAudio audio;
+  late FakeLinkService link;
 
   Future<void> setUp(WidgetTester tester, {bool installed = true}) =>
       tester.runAsync(() async {
@@ -67,6 +88,7 @@ void main() {
         listen = FakeListen();
         speak = FakeSpeak();
         audio = FakeAudio();
+        link = FakeLinkService();
         services = AppServices(
           tier: DeviceTier.standard,
           totalRamBytes: 4 * 1024 * 1024 * 1024,
@@ -80,6 +102,8 @@ void main() {
             listenFactory: (_) async => listen,
             speakFactory: () async => speak,
           ),
+          link: link,
+          deviceName: 'Pixel 8',
         );
       });
 
@@ -110,6 +134,66 @@ void main() {
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       File('$_out/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
     });
+  }
+
+  /// Lets the app finish what it started: a cancelled subscription
+  /// completes in the real event loop, which the test's clock does not run.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  /// Leaves the link screen, which ends the link, before the next test.
+  Future<void> leave(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  }
+
+  /// What the other phone says, translated and spoken on this one.
+  Future<void> partnerSays(
+    WidgetTester tester,
+    int utterance,
+    String text,
+    String translation, {
+    bool finish = true,
+  }) async {
+    link.eventsValue.add(
+      PartnerFinal(utterance, text, language: 'es', level: -20),
+    );
+    await tester.pump();
+    await tester.pump();
+    final id = services.controller.turns.last.id;
+    speak
+      ..sentence(id, 0, text, translation)
+      ..audio(id, 0);
+    await tester.pump();
+    await tester.pump();
+    if (!finish) return;
+    audio.plays.last.complete(true);
+    speak.done(id);
+    await tester.pump();
+    await tester.pump();
+  }
+
+  /// What this phone's person says, and what the other phone heard.
+  Future<void> iSay(
+    WidgetTester tester,
+    int utterance,
+    String text,
+    String heard,
+  ) async {
+    listen.controller
+      ..add(const ListenSpeechStarted())
+      ..add(ListenFinal(text, 'en'));
+    await tester.pump();
+    await tester.pump();
+    link.eventsValue.add(
+      PartnerHeard(utterance, translation: heard, done: true),
+    );
+    await tester.pump();
+    await tester.pump();
   }
 
   Future<void> feed(WidgetTester tester, ListenEvent e) async {
@@ -208,5 +292,105 @@ void main() {
     await setUp(tester);
     await show(tester, const SettingsScreen());
     await shot(tester, '09-settings');
+  }, skip: skip);
+
+  testWidgets('link: phones nearby', (tester) async {
+    await setUp(tester);
+    await show(tester, const LinkScreen(addresses: _addresses));
+    link.set(
+      nearby: const [
+        NearbyPhone(identity: _galaxy, host: '192.168.1.41', port: 47862),
+        NearbyPhone(identity: _redmi, host: '192.168.1.57', port: 47862),
+      ],
+    );
+    await shot(tester, '10-link-search');
+    await leave(tester);
+  }, skip: skip);
+
+  testWidgets('link: help', (tester) async {
+    await setUp(tester);
+    await show(tester, const LinkScreen(addresses: _addresses));
+    await tester.ensureVisible(find.text('The phones do not find each other?'));
+    await tester.pump();
+    await tester.tap(find.text('The phones do not find each other?'));
+    await settle(tester);
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Connect'));
+    await tester.pump();
+    await shot(tester, '11-link-help');
+    await leave(tester);
+  }, skip: skip);
+
+  testWidgets('link: code', (tester) async {
+    await setUp(tester);
+    await show(tester, const LinkScreen(addresses: _addresses));
+    link.set(
+      phase: LinkPhase.pairing,
+      pairing: const Pairing(peer: _galaxy, code: '042917', incoming: true),
+    );
+    await shot(tester, '12-link-code');
+    await leave(tester);
+  }, skip: skip);
+
+  testWidgets('link: conversation in headphones', (tester) async {
+    await setUp(tester);
+    audio.setRoute(const AudioRoute(headphones: true, name: 'Pixel Buds Pro'));
+    await show(tester, const LinkScreen(addresses: _addresses));
+    link.set(phase: LinkPhase.connected, partner: _galaxy, clearPairing: true);
+    await settle(tester);
+    await partnerSays(
+      tester,
+      0,
+      'Hola, ¿sabes dónde está la estación de tren?',
+      'Hello, do you know where the train station is?',
+    );
+    await iSay(
+      tester,
+      0,
+      'Yes, it is two streets away, on the right.',
+      'Sí, está a dos calles, a la derecha.',
+    );
+    link.eventsValue
+      ..add(const PartnerSpeech(talking: true, level: -20))
+      ..add(const PartnerPartial(1, 'Muchas gracias, ¿y', level: -20));
+    await tester.pump();
+    await tester.pump();
+    await shot(tester, '13-link-talking');
+    link.eventsValue.add(const PartnerSpeech(talking: false));
+    await partnerSays(
+      tester,
+      1,
+      'Muchas gracias. ¿Y hay un café cerca?',
+      'Thank you very much. And is there a café nearby?',
+      finish: false,
+    );
+    await shot(tester, '14-link-playing');
+    await leave(tester);
+  }, skip: skip);
+
+  testWidgets('link: loudspeaker, then ended', (tester) async {
+    await setUp(tester);
+    await show(tester, const LinkScreen(addresses: _addresses));
+    link.set(phase: LinkPhase.connected, partner: _galaxy, clearPairing: true);
+    await settle(tester);
+    await partnerSays(
+      tester,
+      0,
+      'Hola, ¿sabes dónde está la estación de tren?',
+      'Hello, do you know where the train station is?',
+    );
+    await shot(tester, '15-link-aloud');
+    link.set(phase: LinkPhase.ended);
+    await settle(tester);
+    await shot(tester, '16-link-ended');
+    await leave(tester);
+  }, skip: skip);
+
+  testWidgets('link: missing packs', (tester) async {
+    await setUp(tester, installed: false);
+    await show(tester, const LinkScreen(addresses: _addresses));
+    link.set(phase: LinkPhase.connected, partner: _redmi, clearPairing: true);
+    await settle(tester);
+    await shot(tester, '17-link-missing');
+    await leave(tester);
   }, skip: skip);
 }

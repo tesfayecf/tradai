@@ -1,4 +1,4 @@
-# 0020: Long English utterances are decoded in windows, and offline captions cost less
+# 0021: Long English utterances are decoded in windows, and offline captions cost less
 
 - **Status:** Accepted
 - **Date:** 2026-12-08
