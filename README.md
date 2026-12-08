@@ -5,7 +5,7 @@ screen and a microphone button. What one says is shown as live captions, transla
 and spoken aloud in the other person's language. Then the other person's half listens by itself, so after the
 first tap the conversation goes back and forth hands-free; a tap interrupts the app or ends a
 sentence early. Speech recognition, translation and speech synthesis
-all run on the phone; nothing is sent anywhere.
+all run on the phone; nothing is sent to a server.
 
 Languages: English, Spanish, Catalan and Slovak, plus French and German, in any pair
 (pairs without English are translated through English). Catalan uses an offline recognizer, so
@@ -13,12 +13,23 @@ its captions appear in steps and are slower than for the other languages
 ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)); Slovak has
 a streaming recognizer of its own ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
 
+## Two phones
+
+Each person can also use their own phone, with headphones. On both phones, tap the button with two
+people between the halves; the phones must be on the same Wi-Fi network, or one joins the other's
+hotspot, which works anywhere without internet. Both people check that their phones show the same
+six digits. Then each phone listens to its own person, and the other person hears the translation
+in their headphones in their own language and can talk at the same time. The phones talk to each
+other directly and encrypted; nothing goes through the internet
+([decision 0020](_agents/decisions/0020-two-phones-linked-on-the-local-network.md)).
+
 ## How it works
 
 Voice detection (Silero VAD) → speech recognition (streaming Zipformer, or Nemotron 3.5 on phones
 with 6 GB of RAM or more; an offline Conformer for Catalan) → translation
 (Opus-MT) → speech synthesis (Piper voices). The app mutes
-the microphone while it speaks. Details: [`ARCHITECTURE.md`](ARCHITECTURE.md).
+the microphone while it speaks, except on a linked phone with headphones. Details:
+[`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ## Language packs
 
