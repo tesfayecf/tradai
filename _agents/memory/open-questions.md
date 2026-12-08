@@ -25,14 +25,15 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **Moonshine second pass for English (2026-12-06).** Could improve the final English transcript
   after each utterance.
 
-- **Offline caption and final-text latency on a phone (2026-12-06, updated 2026-12-08).** The
-  offline recognizers (Catalan, English) re-decode the buffer for each caption and once for the
-  final text. On the development machine the final text is ready as the detector ends the utterance,
-  because it is decoded during the pause ([decision 0019](../decisions/0019-final-text-without-waiting.md)),
-  and the caption interval adapts to the decode time (0.4 to 1.2 s). On a budget ARM phone this is not
-  measured: a decode longer than the 0.6 s left of the pause is only partly hidden, and long
-  utterances (up to 20 s) decode slower. Measure it with `tool/bench/final_latency.dart` logic on a
-  phone, or by timing the listen worker in the end-to-end test.
+- **Offline recognizers on a phone (2026-12-06, updated 2026-12-08).** English (Parakeet) and Catalan
+  re-decode the buffer for captions and decode once for the final text. On the development machine the
+  final text is ready as the detector ends the utterance, because it is decoded during the pause
+  ([decision 0019](../decisions/0019-final-text-without-waiting.md)). Nothing is measured on an ARM phone.
+  A simulation that slows every processing time (`tool/bench/final_latency.dart`, last argument) says:
+  Catalan is better than before at 4 and 8 times slower; English is better at 4 times slower and worse at
+  8 times (332 against 216 ms). Measure on a real phone; if English is slower there than the old streaming
+  Kroko, options are more decoder threads (2 now), an earlier anticipation on slow devices or int8 Kroko
+  English for the standard tier.
 - **Flaky round-trip tests (2026-12-07).** With the Omnilingual recognizer the model tests "round
   trip ca/sk" failed now and then on one expected word, a different one per run ("ďakuerm" for
   "ďakujem", "kdeje" for "kde je", "sius plau" for "si us plau"). Unverified cause: the Piper

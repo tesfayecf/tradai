@@ -34,7 +34,7 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   Catalan uses an **offline** NeMo Conformer-Transducer (`OfflineRecognizer`, model type
   `nemo_transducer`, [decision 0016](_agents/decisions/0016-a-faster-recognizer-for-catalan.md)): `OfflineBufferedRecognizer` implements the same `StreamingRecognizer`
   interface by buffering the utterance's audio, re-decoding the whole buffer for a live caption at
-  most once per 0.4 to 1.2 s of new audio (twice the last decode's duration) and decoding it once more at the end (or earlier, see below). The segmenter ends
+  most once per 0.5 s of new audio and only while captions have taken less than a sixth of the time heard so far, and decoding it once more at the end (or earlier, see below). The segmenter ends
   utterances at 20 s
   ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)).
   When the utterance has been quiet for 0.2 s (the detector still waits out its 0.8 s pause), the
