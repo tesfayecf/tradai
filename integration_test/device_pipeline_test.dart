@@ -30,7 +30,7 @@ void main() {
     await tester.runAsync(() async {
       final info = await NativeBridge.instance.deviceInfo();
       final installer = PackInstaller(info.packsDir);
-      for (final id in ['vad-silero-v5', 'asr-es', 'mt-en-es', 'voice-es']) {
+      for (final id in ['vad-silero-v5', 'asr-es', 'mt-en-es', 'voice-es-2']) {
         await installer.install(Catalog.pack(id));
         expect(installer.isInstalled(Catalog.pack(id)), isTrue, reason: id);
       }
