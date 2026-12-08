@@ -403,6 +403,42 @@ const Map<String, List<(String, List<int>, List<String>)>> _cases = {
 };
 
 void main() {
+  group('SentencePiece ids', () {
+    SentencePiece withIds() => SentencePiece.fromBytes(
+      _model([
+        ('<unk>', 0, _unknown),
+        ('<s>', 0, _control),
+        ('</s>', 0, _control),
+        ('▁', -3, null),
+        ('a', -4, _normal),
+        ('▁ab', -2, _normal),
+      ]),
+      keepIds: true,
+    );
+
+    test('are the positions of the pieces, control pieces included', () {
+      final model = withIds();
+      expect(model.unknownId, 0);
+      expect(model.beginId, 1);
+      expect(model.endId, 2);
+      expect(model.idOf('▁'), 3);
+      expect(model.idOf('a'), 4);
+      expect(model.idOf('▁ab'), 5);
+    });
+
+    test('an unknown piece gets the unknown id', () {
+      final model = withIds();
+      expect(model.idOf('▁zz'), 0);
+      expect(model.encode('ab q').map(model.idOf).toList(), [5, 3, 0]);
+    });
+
+    test('are only available when asked for', () {
+      final model = _tiny();
+      expect(() => model.idOf('a'), throwsStateError);
+      expect(() => model.beginId, throwsStateError);
+    });
+  });
+
   group('SentencePiece (hand-built models)', () {
     test('segments with the best total score', () {
       // "▁ab" scores -6 as one piece but -5 as "▁" + "ab".
