@@ -2,7 +2,7 @@
 
 Tradai is an offline, two-person conversation translator for phones. Every model runs on the
 device; the network is used only to download language packs, which can also be copied onto the
-device by hand. Android is the built and tested target; the Dart code stays platform-neutral so
+device by hand, and to link two phones directly on a local network. Android is the built and tested target; the Dart code stays platform-neutral so
 iOS can follow ([decision 0004](_agents/decisions/0004-android-first-ios-later.md)).
 
 ## Pipeline
@@ -54,7 +54,8 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
 - **Split screen, one button per speaker.** The top half faces the other person (rotated 180°). The
   language of each half is fixed; there is no automatic language detection.
 - **Half-duplex.** While the app speaks, the microphone frames are dropped natively and the
-  recognizer is reset afterwards, so the app never translates its own voice.
+  recognizer is reset afterwards, so the app never translates its own voice. A linked phone with
+  headphones is the exception ([below](#two-linked-phones)).
 - **Turn-taking** ([decision 0011](_agents/decisions/0011-hands-free-turn-taking-and-one-button-per-moment.md)).
   With hands-free turn-taking (the default), when the translation of the listening side has been
   spoken the other side listens by itself. A tap on a button means what the moment needs
@@ -66,13 +67,68 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   pauses; the translation is split into sentences and each is synthesized and played as soon as it
   is ready, while the next one is synthesized.
 
+## Two linked phones
+
+Two people can each use their own phone
+([decision 0020](_agents/decisions/0020-two-phones-linked-on-the-local-network.md)). The link
+screen (`lib/ui/link_screen.dart`) starts the `LinkService` (`lib/link/link_service.dart`), which:
+
+- **Finds the other phone.** It listens on TCP port 47862 (or any free port) and announces itself
+  with DNS-SD as `_tradai._tcp`, with its id, its model name and its person's language
+  (`LocalLink.kt` through `NsdManager`, event channel `tradai/link`). Every 5 s it also probes the
+  Wi-Fi gateway on that port, which is the other phone when this one is on its hotspot. A person can
+  type the other phone's address instead (`addresses.dart`).
+- **Pairs.** `LinkConnection` (`link_connection.dart`) runs the handshake (`handshake.dart`): the
+  caller commits to its X25519 key before it sees the other's and reveals it afterwards; both derive
+  the keys with HKDF-SHA256 and a six-digit code from the transcript. Both people compare the code
+  and confirm it; until both have, nothing else passes. Frames are length-prefixed (`frames.dart`)
+  and every message is sealed with ChaCha20-Poly1305 (`crypto/`), one key per direction with a
+  counter nonce. Pings detect a silent network; after a drop the caller redials with a resume
+  ticket for up to a minute, without a new code, while messages wait in an outbox. Two phones
+  calling each other at once keep the call of the phone with the smaller id.
+- **Carries text** (`session_messages.dart`): the person's language (`profile`), whether they are
+  talking and how loud (`speech`), whether the phone plays a translation on its loudspeaker
+  (`aloud`), live captions (`partial`), the final text with its language, loudness and length
+  (`final`), and what the listener's phone did with it (`heard`: the translation, done, failed or
+  dropped).
+
+`ConversationController.startLinked(link)` makes the controller one person's side: the bottom side
+is this phone's person, the top side the other phone. It listens to its own person only; their
+final text goes to the other phone instead of being translated here, and the `heard` reports fill
+in the translation shown under it. The other person's final text becomes a top turn, translated
+into this person's language and spoken. Nothing is handed over and the top side never listens.
+Packs: `Catalog.linkedPacks` (the voice detector, this person's recognizer and voice, and the
+translation from the other person's language).
+
+- **Full duplex.** `AudioRoutes.kt` reports headphones (wired, USB, Bluetooth A2DP or LE, hearing
+  aids) on the event channel `tradai/route`. With headphones the controller asks `TradaiAudio` to
+  keep the microphone on while it plays (`setFullDuplex`), so the person can talk over the
+  translation and stop it; without them the phone stays half-duplex. When the headphones go away
+  (`ACTION_AUDIO_BECOMING_NOISY`) the clip that plays stops and the phone is half-duplex again.
+- **Cross-talk guard** (`lib/conversation/cross_talk.dart`). In one room both phones hear both
+  people. An utterance's loudness is the mean of the louder half of its frames' dBFS, counting the
+  half second before the voice detector fired. A phone does not send an utterance when the other
+  phone heard speech at least 8 dB louder during at least half of it, and drops a received one that
+  it heard itself at least 8 dB louder. It ignores what it hears while the other phone plays a
+  translation on its loudspeaker (`aloud`, for 20 s at most). While its person talks it says so
+  every second with the loudness, which covers recognizers without live captions (Catalan).
+- **Network.** While the link screen is open, `LocalLink.kt` holds a low-latency Wi-Fi lock and,
+  when Wi-Fi is not the default network (a hotspot without internet while mobile data is on),
+  binds the process to Wi-Fi, following network changes.
+
+The protocol and the cryptography are pure Dart and run on a computer: `test/link/` runs the link
+over real TCP on the loopback interface, and `two_phones_test.dart` two whole phones talking through
+it with fake speech engines.
+
 ## Processes and isolates
 
 | Where | What runs there |
 | --- | --- |
 | Android `TradaiAudio` (Kotlin) | `AudioRecord` capture (16 kHz, mono, `VOICE_RECOGNITION` source, echo canceler when available), `AudioTrack` playback, half-duplex gating |
 | Android `CaptureService` (Kotlin) | Foreground service of type `microphone` that keeps the process alive while capturing |
-| Main isolate (Dart) | UI, `ConversationController`, the platform bridge, downloads, espeak-ng data extraction |
+| Android `LocalLink` (Kotlin) | DNS-SD announcing and browsing (`NsdManager`), the Wi-Fi gateway, the Wi-Fi lock and network binding while linking |
+| Android `AudioRoutes` (Kotlin) | Whether headphones are connected; stops the clip when they go away |
+| Main isolate (Dart) | UI, `ConversationController`, `LinkService` and its sockets, the platform bridge, downloads, espeak-ng data extraction |
 | Listen isolate (Dart) | VAD + ASR, streaming or offline (sherpa-onnx) |
 | Speak isolate (Dart) | Translation (ONNX Runtime via FFI) + phonemizer + TTS (sherpa-onnx) |
 
@@ -95,16 +151,17 @@ budget of 234 MB next to one streaming recognizer.
 | Path | Contents |
 | --- | --- |
 | `lib/main.dart`, `lib/app/` | Entry point, `MaterialApp`, theme, startup, `AppServices` (device tier, budgets, stores) |
-| `lib/conversation/` | `ConversationController`, turns, and the ports it depends on (`AudioPort`, `ListenEngine`, `SpeakEngine`) with adapters to the workers |
-| `lib/core/platform/` | `NativeBridge`: method channel `tradai/native`, event channels `tradai/mic` and `tradai/import` |
+| `lib/conversation/` | `ConversationController`, turns, and the ports it depends on (`AudioPort`, `ListenEngine`, `SpeakEngine`, `PartnerLink` for the other phone) with adapters to the workers; the cross-talk guard |
+| `lib/link/` | The link between two phones: `LinkService`, `LinkConnection`, handshake, frames, session messages, the discovery port, addresses, and `crypto/` (SHA-256, HKDF, X25519, ChaCha20-Poly1305) |
+| `lib/core/platform/` | `NativeBridge`: method channel `tradai/native`, event channels `tradai/mic`, `tradai/import`, `tradai/link` and `tradai/route` |
 | `lib/core/ort/` | Minimal ONNX Runtime C API bindings (`dart:ffi`) and a `OrtSessionRunner` |
 | `lib/core/storage/` | Settings as a JSON file; app directories |
 | `lib/core/download/` | Resumable HTTP download (`dart:io`) and `.tar.bz2` extraction |
 | `lib/catalog/` | Languages, model packs (URLs, sizes, files), installed-pack store |
 | `lib/pipeline/translation/` | SentencePiece tokenizer, Marian ONNX translator (cached greedy decoding), pivot router |
 | `lib/pipeline/` | Utterance segmenter, recognizers (streaming and offline), synthesizer, LRU model cache, sentence splitter, isolate workers |
-| `lib/ui/` | Conversation screen, speaker panel (turns as chat bubbles; the language choice opens inside the panel so it rotates with it), packs screen, settings and licences |
-| `android/app/src/main/kotlin/com/tradai/tradai/` | `MainActivity`, `TradaiAudio`, `CaptureService`, `PackImporter` |
+| `lib/ui/` | Conversation screen, speaker panel (turns as chat bubbles; the language choice opens inside the panel so it rotates with it), the conversation view and microphone button they share with the link screen, link screen, packs screen, settings and licences |
+| `android/app/src/main/kotlin/com/tradai/tradai/` | `MainActivity`, `TradaiAudio`, `CaptureService`, `PackImporter`, `LocalLink`, `AudioRoutes` |
 | `test/` | Unit tests (pure Dart) and opt-in model tests that need downloaded models |
 | `tool/` | `fetch_packs.dart` (install packs on a computer, then copy them to the phone), `model_tests.sh`, `opus_mt/` (export of our Opus-MT models and the Python reference of the translation tests) |
 
@@ -134,4 +191,5 @@ See [`_agents/decisions/`](_agents/decisions/README.md): 0002 Flutter, 0003 mini
 0004 Android first, 0005 speech models and tiers, 0006 Opus-MT through our own FFI, 0007 Piper voices
 and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tests, 0010 offline recognizer and our own Opus-MT exports,
 0011 hands-free turn-taking, 0012 public repository, 0013 Chinese and Russian no longer offered,
-0014 a streaming recognizer for Slovak, 0015 faster translation, 0016 a faster recognizer for Catalan.
+0014 a streaming recognizer for Slovak, 0015 faster translation, 0016 a faster recognizer for Catalan,
+0020 two phones linked on the local network.

@@ -48,4 +48,13 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
   kept its size but not its bytes, sherpa-onnx failed with "Protobuf parsing failed", and a new
   import skipped the file because the size matched. Installers now fsync before renaming and
   writing the marker, and the importer always copies.
+- **A cancelled subscription can hang a widget test (2026-12-08).** Cancelling a subscription to a
+  broadcast stream returns a future of the root zone, which the fake clock of `testWidgets` never
+  completes, so `await subscription.cancel()` (as in `ConversationController.endLinked`) waits
+  forever there. The link screen's tests let the real event loop turn with `tester.runAsync`
+  (`settle` in `test/ui/link_screen_test.dart`) and unmount the screen before `tearDown` disposes
+  what it uses.
+- **`ensureVisible` moves a list on the next frame (2026-12-08).** `scrollUntilVisible` does not
+  drag when the target is already built in the list's cache extent, off screen, and the jump it
+  ends with shows only after a frame: pump before tapping the target.
 

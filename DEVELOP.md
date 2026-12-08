@@ -31,11 +31,19 @@ flutter build apk --release --split-per-abi   # build/app/outputs/flutter-apk/ap
 
 Install packs from the app's packs screen, or import them from a folder (see [`README.md`](README.md#language-packs)).
 
+To try two linked phones, install the app on two phones on the same Wi-Fi network (or one on the
+other's hotspot) and tap the button with two people on both. Each phone needs the packs for its
+own person's language and the translation from the other person's; the link screen offers them.
+
 ## Tests
 
 ```bash
 flutter test                                  # unit and widget tests; model tests are skipped
 ```
+
+The link tests (`test/link/`) open real TCP sockets on the loopback interface; discovery is faked.
+`test/link/two_phones_test.dart` links two whole conversation controllers through them, with fake
+speech engines.
 
 ### Model tests
 
@@ -217,8 +225,9 @@ to the audio, the turn flow or the native code, and before a release.
 ### Screenshots without a device
 
 `test/screens_preview_test.dart` renders the conversation screen in its main states (idle, speaking,
-hand-over, hearing, a start problem, missing packs, the language choice), the packs screen and the
-settings to PNG files, on a 360 × 740 dp screen with the Roboto and Material Icons fonts from the
+hand-over, hearing, a start problem, missing packs, the language choice), the packs screen, the
+settings and the link screen (phones nearby, help, the code, a conversation in headphones and on the
+loudspeaker, ended, missing packs) to PNG files, on a 360 × 740 dp screen with the Roboto and Material Icons fonts from the
 Flutter SDK. It is skipped unless `SHOTS` names the output folder. Use it to review a UI change in
 seconds. Text without a glyph in that Roboto (arrows, for example) shows as boxes there but not on a
 phone, which falls back to its system fonts.
