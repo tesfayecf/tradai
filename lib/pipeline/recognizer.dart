@@ -91,6 +91,7 @@ abstract interface class ListenRecognizer implements StreamingRecognizer {
     String packDir, {
     String? language,
     double paddingSeconds = SherpaStreamingRecognizer.defaultPaddingSeconds,
+    OfflineDecoder Function(OfflineDecoder decoder)? wrapDecoder,
   }) => switch (model.kind) {
     AsrKind.streamingTransducer => SherpaStreamingRecognizer(
       model,
@@ -99,9 +100,10 @@ abstract interface class ListenRecognizer implements StreamingRecognizer {
       paddingSeconds: paddingSeconds,
     ),
     AsrKind.offlineNemoTransducer => OfflineBufferedRecognizer(
-      SherpaOfflineDecoder(model, packDir),
+      (wrapDecoder ?? (d) => d)(SherpaOfflineDecoder(model, packDir)),
       languages: model.languages,
-      minPartialInterval: const Duration(milliseconds: 400),
+      partialInterval: const Duration(milliseconds: 500),
+      captionShare: 1 / 6,
     ),
   };
 }
@@ -303,7 +305,9 @@ class SherpaOfflineDecoder implements OfflineDecoder {
 ///
 /// [text] decodes at most once per [partialInterval] of new audio and
 /// otherwise returns the last text, so live captions cost a bounded amount of
-/// work. [finish] decodes everything that was buffered.
+/// work; with a [captionShare] it also keeps the time spent on captions below
+/// that share of the audio heard so far. [finish] decodes everything that was
+/// buffered, unless [anticipateEnd] already did.
 class OfflineBufferedRecognizer implements ListenRecognizer {
   /// Creates a recognizer over [decoder] for audio at [sampleRate].
   ///
@@ -312,38 +316,36 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
     this._decoder, {
     this.sampleRate = 16000,
     this.partialInterval = const Duration(milliseconds: 1200),
-    Duration? minPartialInterval,
+    this.captionShare,
     this.languages,
     int Function()? microseconds,
-  }) : minPartialInterval = minPartialInterval ?? partialInterval,
-       _micros = microseconds ?? (() => DateTime.now().microsecondsSinceEpoch),
+  }) : _micros = microseconds ?? (() => DateTime.now().microsecondsSinceEpoch),
        _intervalSamples =
-           sampleRate *
-           (minPartialInterval ?? partialInterval).inMicroseconds ~/
-           1000000;
+           sampleRate * partialInterval.inMicroseconds ~/ 1000000;
 
   final OfflineDecoder _decoder;
 
   /// Sample rate of the audio fed in.
   final int sampleRate;
 
-  /// The most new audio between two caption decodes.
-  ///
-  /// With a shorter [minPartialInterval] the interval adapts: twice the time
-  /// the last decode took, between the two, so a fast device updates the
-  /// caption often and a slow one is never kept busy by captions.
+  /// The least new audio between two caption decodes.
   final Duration partialInterval;
 
-  /// The least new audio between two caption decodes; [partialInterval] when
-  /// not given (a fixed interval).
-  final Duration minPartialInterval;
+  /// The most time, as a fraction of the audio heard so far in the utterance,
+  /// that caption decodes may take, or null for no limit.
+  ///
+  /// A decode costs more the longer the utterance, so captions come quickly
+  /// at the start and further apart later, and a slow device is not kept busy
+  /// (with its microphone frames queueing up) by captions.
+  final double? captionShare;
 
   final int Function() _micros;
 
   /// Languages [setLanguage] accepts, or null for any.
   final Set<String>? languages;
 
-  int _intervalSamples;
+  final int _intervalSamples;
+  int _captionMicros = 0;
   final List<Float32List> _chunks = [];
   int _bufferedSamples = 0;
   int _decodedAtSamples = 0;
@@ -376,8 +378,9 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
   String get text {
     // After anticipateEnd only quiet audio arrives: the caption stands.
     if (_anticipated == null &&
-        _bufferedSamples - _decodedAtSamples >= _intervalSamples) {
-      _lastText = _decodeBuffer();
+        _bufferedSamples - _decodedAtSamples >= _intervalSamples &&
+        _withinCaptionShare) {
+      _lastText = _decodeBuffer(caption: true);
       _decodedAtSamples = _bufferedSamples;
     }
     return _lastText;
@@ -386,7 +389,7 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
   @override
   void anticipateEnd() {
     if (_bufferedSamples == 0 || _anticipated != null) return;
-    final text = _decodeBuffer();
+    final text = _decodeBuffer(caption: true);
     _anticipated = text.trim();
     // It is also the freshest caption.
     _lastText = text;
@@ -411,17 +414,19 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
     _decodedAtSamples = 0;
     _lastText = '';
     _anticipated = null;
+    _captionMicros = 0;
   }
 
-  String _decodeBuffer() {
+  bool get _withinCaptionShare {
+    final share = captionShare;
+    return share == null ||
+        _captionMicros <= share * 1e6 * _bufferedSamples / sampleRate;
+  }
+
+  String _decodeBuffer({bool caption = false}) {
     final start = _micros();
     final text = _decoder.decode(concatFloat32(_chunks), sampleRate);
-    final took = Duration(microseconds: _micros() - start);
-    final interval = Duration(microseconds: 2 * took.inMicroseconds);
-    final clamped = interval < minPartialInterval
-        ? minPartialInterval
-        : (interval > partialInterval ? partialInterval : interval);
-    _intervalSamples = sampleRate * clamped.inMicroseconds ~/ 1000000;
+    if (caption) _captionMicros += _micros() - start;
     return text;
   }
 

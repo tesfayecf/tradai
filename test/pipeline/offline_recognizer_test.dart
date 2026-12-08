@@ -228,45 +228,74 @@ void main() {
     });
   });
 
-  group('adaptive caption interval', () {
-    test('follows twice the decode time between the two limits', () {
+  group('caption share', () {
+    test('captions stay below their share of the audio heard', () {
       var now = 0;
-      var decodeMicros = 100000; // 0.1 s per decode
+      var decodeMicros = 100000; // 0.1 s per caption decode
       final slow = _FakeDecoder();
-      final adaptive = OfflineBufferedRecognizer(
+      final limited = OfflineBufferedRecognizer(
         slow,
-        minPartialInterval: const Duration(milliseconds: 400),
+        partialInterval: const Duration(milliseconds: 500),
+        captionShare: 0.25,
         microseconds: () => now,
       );
       slow.answer = (samples) {
         now += decodeMicros;
         return 'text ${samples.length}';
       };
-      // The first caption comes after the minimum interval.
-      adaptive.accept(_seconds(0.4));
-      expect(adaptive.text, 'text 6400');
-      // A 0.1 s decode makes the next interval 0.4 s (twice 0.1 is below the
-      // minimum).
-      adaptive.accept(_seconds(0.4));
-      expect(adaptive.text, 'text 12800');
-      // A 0.5 s decode makes it 1.0 s.
-      decodeMicros = 500000;
-      adaptive.accept(_seconds(0.4));
-      expect(adaptive.text, 'text 19200');
-      adaptive.accept(_seconds(0.9));
-      expect(adaptive.text, 'text 19200');
-      adaptive.accept(_seconds(0.1));
-      expect(adaptive.text, 'text 35200');
-      // A very slow decode is capped at the maximum interval, 1.2 s: the
-      // next decode, after 1.0 s, takes 5 s.
-      decodeMicros = 5000000;
-      adaptive.accept(_seconds(1.0));
-      expect(adaptive.text, 'text 51200');
-      adaptive.accept(_seconds(1.1));
-      expect(adaptive.text, 'text 51200');
-      adaptive.accept(_seconds(0.1));
-      expect(adaptive.text, 'text 70400');
-      expect(slow.decodedLengths, hasLength(6));
+      // The first caption needs only the interval: 0.1 s of captions for 0.5 s
+      // of audio is 20 %, under the 25 % share.
+      limited.accept(_seconds(0.5));
+      expect(limited.text, 'text 8000');
+      // 1.0 s heard: 0.1 s is 10 %, so the next one comes at once...
+      limited.accept(_seconds(0.5));
+      expect(limited.text, 'text 16000');
+      // ...but now 0.2 s of captions against 1.5 s heard is 13 %: allowed.
+      limited.accept(_seconds(0.5));
+      expect(limited.text, 'text 24000');
+      // A decode of 1 s makes the next wait until 1.0 s + 0.25 * heard is met.
+      decodeMicros = 1000000;
+      limited.accept(_seconds(0.5));
+      expect(limited.text, 'text 32000'); // 0.3 s of 2.0 s: allowed
+      // 1.3 s of captions need 5.2 s of audio at a 25 % share.
+      limited.accept(_seconds(0.5));
+      expect(limited.text, 'text 32000');
+      limited.accept(_seconds(2.6));
+      expect(limited.text, 'text 32000');
+      limited.accept(_seconds(0.2));
+      expect(limited.text, 'text 84800'); // 5.3 s heard
+      expect(slow.decodedLengths, hasLength(5));
+    });
+
+    test('without a share only the interval counts', () {
+      var now = 0;
+      final fixed = _FakeDecoder();
+      final recognizer = OfflineBufferedRecognizer(
+        fixed,
+        partialInterval: const Duration(milliseconds: 500),
+        microseconds: () => now += 5000000,
+      );
+      recognizer.accept(_seconds(0.5));
+      expect(recognizer.text, 'text 8000');
+      recognizer.accept(_seconds(0.5));
+      expect(recognizer.text, 'text 16000');
+    });
+
+    test('the final decode is not limited and counts for nothing', () {
+      var now = 0;
+      final d = _FakeDecoder();
+      final recognizer = OfflineBufferedRecognizer(
+        d,
+        partialInterval: const Duration(milliseconds: 500),
+        captionShare: 0.01,
+        microseconds: () => now += 1000000,
+      );
+      recognizer.accept(_seconds(0.5));
+      expect(recognizer.text, 'text 8000');
+      // The first caption took 1 s, far over the share: no more captions.
+      recognizer.accept(_seconds(1));
+      expect(recognizer.text, 'text 8000');
+      expect(recognizer.finish(), 'text 24000');
     });
   });
 }
