@@ -21,4 +21,17 @@ void main() {
   test('the end is anticipated after 0.2 s of quiet by default', () {
     expect(config().anticipateSeconds, 0.2);
   });
+
+  test(
+    'the decode that fits in the pause is what the detector still waits',
+    () {
+      expect(config().decodeBudgetSeconds, closeTo(0.6, 1e-9));
+      expect(config(minSilence: 1.3).decodeBudgetSeconds, closeTo(1.1, 1e-9));
+    },
+  );
+
+  test('the decode budget is never below 0.3 s', () {
+    expect(config(minSilence: 0.5).decodeBudgetSeconds, closeTo(0.3, 1e-9));
+    expect(config(minSilence: 0.3).decodeBudgetSeconds, 0.3);
+  });
 }

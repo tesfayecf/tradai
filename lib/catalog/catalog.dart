@@ -137,7 +137,9 @@ class AsrModel {
     required this.tokens,
     required this.languages,
     this.languageOptions = const {},
-  }) : kind = AsrKind.streamingTransducer;
+  }) : kind = AsrKind.streamingTransducer,
+       captionShare = null,
+       windowed = false;
 
   /// An offline NeMo transducer, which takes no language option.
   const AsrModel.nemoTransducer({
@@ -147,6 +149,8 @@ class AsrModel {
     required this.joiner,
     required this.tokens,
     required this.languages,
+    this.captionShare = 1 / 6,
+    this.windowed = false,
   }) : kind = AsrKind.offlineNemoTransducer,
        languageOptions = const {};
 
@@ -174,6 +178,19 @@ class AsrModel {
   /// For multilingual streaming models: value of the per-stream `language`
   /// option for each language code. Empty for the other models.
   final Map<String, String> languageOptions;
+
+  /// For an offline model: the most time its live captions may take, as a
+  /// fraction of the audio heard so far in the utterance. Each caption decodes
+  /// the buffer again, so this trades how often captions come (and how soon
+  /// the first does) against the work done while someone speaks. Null for a
+  /// streaming model.
+  final double? captionShare;
+
+  /// Whether an offline model decodes long utterances in windows, committing
+  /// the text that has had enough audio after it, so that the work after the
+  /// speech ends stays bounded (decision 0020). Only for a model whose word
+  /// errors were measured not to rise with it.
+  final bool windowed;
 
   /// Whether one streaming model serves several languages and so needs the
   /// `language` option. The offline NeMo transducer takes none.
@@ -390,6 +407,7 @@ class Catalog {
       joiner: 'joiner.int8.onnx',
       tokens: 'tokens.txt',
       languages: {'en'},
+      windowed: true,
     ),
     'asr-es': AsrModel(
       packId: 'asr-es',
@@ -441,6 +459,7 @@ class Catalog {
       joiner: 'joiner.int8.onnx',
       tokens: 'tokens.txt',
       languages: {'ca'},
+      captionShare: 1 / 10,
     ),
   };
 

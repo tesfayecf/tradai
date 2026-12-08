@@ -155,6 +155,23 @@ void main() {
       );
     });
 
+    test('only the offline recognizers have a caption share, and only '
+        'English decodes in windows', () {
+      for (final model in Catalog.recognizers.values) {
+        if (model.kind == AsrKind.offlineNemoTransducer) {
+          expect(model.captionShare, isNotNull, reason: model.packId);
+          expect(model.captionShare, inExclusiveRange(0, 1));
+        } else {
+          expect(model.captionShare, isNull, reason: model.packId);
+          expect(model.windowed, isFalse, reason: model.packId);
+        }
+      }
+      expect(Catalog.recognizers[englishAsrPackId]!.windowed, isTrue);
+      expect(Catalog.recognizers[catalanAsrPackId]!.windowed, isFalse);
+      expect(Catalog.recognizers[englishAsrPackId]!.captionShare, 1 / 6);
+      expect(Catalog.recognizers[catalanAsrPackId]!.captionShare, 1 / 10);
+    });
+
     test('recognizerFor picks the Catalan model, with or without '
         'Nemotron', () {
       for (final nemotron in [false, true]) {

@@ -196,12 +196,12 @@ class _SlowDecoder implements OfflineDecoder {
   final double factor;
 
   @override
-  String decode(Float32List samples, int sampleRate) {
+  OfflineDecoding decode(Float32List samples, int sampleRate) {
     final watch = Stopwatch()..start();
-    final text = _inner.decode(samples, sampleRate);
+    final result = _inner.decode(samples, sampleRate);
     final target = watch.elapsedMicroseconds * factor;
     while (watch.elapsedMicroseconds < target) {}
-    return text;
+    return result;
   }
 
   @override

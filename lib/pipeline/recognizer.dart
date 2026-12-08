@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
@@ -91,6 +92,7 @@ abstract interface class ListenRecognizer implements StreamingRecognizer {
     String packDir, {
     String? language,
     double paddingSeconds = SherpaStreamingRecognizer.defaultPaddingSeconds,
+    double decodeBudgetSeconds = defaultDecodeBudgetSeconds,
     OfflineDecoder Function(OfflineDecoder decoder)? wrapDecoder,
   }) => switch (model.kind) {
     AsrKind.streamingTransducer => SherpaStreamingRecognizer(
@@ -102,10 +104,21 @@ abstract interface class ListenRecognizer implements StreamingRecognizer {
     AsrKind.offlineNemoTransducer => OfflineBufferedRecognizer(
       (wrapDecoder ?? (d) => d)(SherpaOfflineDecoder(model, packDir)),
       languages: model.languages,
-      partialInterval: const Duration(milliseconds: 500),
-      captionShare: 1 / 6,
+      partialInterval: const Duration(milliseconds: 750),
+      captionShare: model.captionShare,
+      windowed: model.windowed
+          ? WindowedDecoding(
+              budget: Duration(
+                microseconds: (decodeBudgetSeconds * 1000000).round(),
+              ),
+            )
+          : null,
     ),
   };
+
+  /// The decode that fits in the pause with the default settings: the
+  /// detector's 0.8 s less the 0.2 s of quiet before the end is anticipated.
+  static const double defaultDecodeBudgetSeconds = 0.6;
 }
 
 /// A [StreamingRecognizer] backed by a sherpa-onnx streaming transducer.
@@ -243,13 +256,35 @@ class SherpaStreamingRecognizer implements ListenRecognizer {
   }
 }
 
+/// What an [OfflineDecoder] recognized: the text and, when the model gives
+/// them, the tokens that make it up with the second each starts at.
+class OfflineDecoding {
+  /// A result with only [text], or with [tokens] and their [timestamps].
+  const OfflineDecoding(
+    this.text, {
+    this.tokens = const [],
+    this.timestamps = const [],
+  });
+
+  /// The recognized text.
+  final String text;
+
+  /// The pieces of [text]; joined with nothing between them they give it
+  /// (a piece that starts a word has its space).
+  final List<String> tokens;
+
+  /// Seconds from the start of the decoded audio at which each token starts;
+  /// as many as [tokens], or none.
+  final List<double> timestamps;
+}
+
 /// Decodes a whole utterance at once.
 ///
 /// This is the part of an offline recognizer that holds the native model, so
 /// [OfflineBufferedRecognizer] can be tested with a fake.
 abstract interface class OfflineDecoder {
-  /// Returns the text of [samples], mono audio at [sampleRate].
-  String decode(Float32List samples, int sampleRate);
+  /// Returns what was recognized in [samples], mono audio at [sampleRate].
+  OfflineDecoding decode(Float32List samples, int sampleRate);
 
   /// Releases the native model.
   void free();
@@ -285,12 +320,17 @@ class SherpaOfflineDecoder implements OfflineDecoder {
   final sherpa.OfflineRecognizer _recognizer;
 
   @override
-  String decode(Float32List samples, int sampleRate) {
+  OfflineDecoding decode(Float32List samples, int sampleRate) {
     final stream = _recognizer.createStream();
     try {
       stream.acceptWaveform(samples: samples, sampleRate: sampleRate);
       _recognizer.decode(stream);
-      return _recognizer.getResult(stream).text;
+      final result = _recognizer.getResult(stream);
+      return OfflineDecoding(
+        result.text,
+        tokens: result.tokens,
+        timestamps: result.timestamps,
+      );
     } finally {
       stream.free();
     }
@@ -300,14 +340,67 @@ class SherpaOfflineDecoder implements OfflineDecoder {
   void free() => _recognizer.free();
 }
 
+/// How [OfflineBufferedRecognizer] decodes a long utterance in windows.
+///
+/// Decoding the whole buffer again for every caption and for the final text
+/// costs more the longer the utterance, and the final text is what the person
+/// waits for. Once the audio in the buffer is longer than [trigger], the
+/// tokens that have at least [margin] of audio after them are committed, the
+/// buffer is cut to start [context] before the first token that is not, and
+/// later decodes only cover that window. Short utterances never reach the
+/// trigger and are decoded whole, as before.
+///
+/// On a slow device a window of that length no longer decodes within the
+/// pause the detector waits anyway. The recognizer measures how long its
+/// decodes take per second of audio and, when a window of [trigger] would take
+/// more than [budget], scales the three settings down in proportion, never
+/// below [floor] of what they are: it gives up some context to keep the wait
+/// for the final text near what it would be on a fast device.
+class WindowedDecoding {
+  /// Creates the settings; the defaults are the ones measured on FLEURS
+  /// English (9.50 % word errors with and without windows on 300 utterances,
+  /// a quarter less audio decoded at the end).
+  const WindowedDecoding({
+    this.trigger = const Duration(seconds: 8),
+    this.margin = const Duration(seconds: 4),
+    this.context = const Duration(seconds: 3),
+    this.budget = const Duration(milliseconds: 600),
+    this.floor = 0.5,
+  });
+
+  /// Length of the buffered audio above which tokens are committed.
+  final Duration trigger;
+
+  /// Audio that must follow a token before it is committed.
+  final Duration margin;
+
+  /// Audio before the first uncommitted token kept for the next decodes.
+  final Duration context;
+
+  /// The decode that should fit in what the detector's pause leaves after the
+  /// recognizer is told to prepare the end (0.8 s less 0.2 s).
+  final Duration budget;
+
+  /// The smallest fraction of [trigger], [margin] and [context] used on a
+  /// slow device.
+  final double floor;
+
+  double get _budget => budget.inMicroseconds / 1e6;
+  double get _trigger => trigger.inMicroseconds / 1e6;
+  double get _margin => margin.inMicroseconds / 1e6;
+  double get _context => context.inMicroseconds / 1e6;
+}
+
 /// Turns an [OfflineDecoder] into a [StreamingRecognizer]: it buffers the
-/// utterance's audio and decodes the whole buffer again for each caption.
+/// utterance's audio and decodes the buffer again for each caption.
 ///
 /// [text] decodes at most once per [partialInterval] of new audio and
 /// otherwise returns the last text, so live captions cost a bounded amount of
 /// work; with a [captionShare] it also keeps the time spent on captions below
 /// that share of the audio heard so far. [finish] decodes everything that was
-/// buffered, unless [anticipateEnd] already did.
+/// buffered, unless [anticipateEnd] already did. With [windowed] a long
+/// utterance is decoded in windows, so that no decode covers more than a few
+/// seconds.
 class OfflineBufferedRecognizer implements ListenRecognizer {
   /// Creates a recognizer over [decoder] for audio at [sampleRate].
   ///
@@ -317,9 +410,10 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
     this.sampleRate = 16000,
     this.partialInterval = const Duration(milliseconds: 1200),
     this.captionShare,
+    this.windowed,
     this.languages,
     int Function()? microseconds,
-  }) : _micros = microseconds ?? (() => DateTime.now().microsecondsSinceEpoch),
+  }) : _micros = microseconds ?? (() => _clock.elapsedMicroseconds),
        _intervalSamples =
            sampleRate * partialInterval.inMicroseconds ~/ 1000000;
 
@@ -339,6 +433,14 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
   /// (with its microphone frames queueing up) by captions.
   final double? captionShare;
 
+  /// How a long utterance is decoded in windows, or null to decode it whole.
+  /// Needs a decoder that returns tokens with timestamps.
+  final WindowedDecoding? windowed;
+
+  // Only differences of it are used, so a monotonic clock is the right one:
+  // a change of the wall clock must not make a decode look free or endless.
+  static final Stopwatch _clock = Stopwatch()..start();
+
   final int Function() _micros;
 
   /// Languages [setLanguage] accepts, or null for any.
@@ -347,6 +449,18 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
   final int _intervalSamples;
   int _captionMicros = 0;
   final List<Float32List> _chunks = [];
+
+  // Windowed decoding: [_chunks] hold the audio from sample [_windowStart] of
+  // the utterance on, everything before it was committed as [_committed]
+  // tokens, the last one starting at [_committedLast] seconds and the next
+  // one at [_committedUntil].
+  int _windowStart = 0;
+  // Seconds a decode takes per second of audio on this device, smoothed over
+  // the decodes of at least a second so far; kept between utterances.
+  double? _decodeCost;
+  final List<String> _committed = [];
+  double _committedLast = 0;
+  double _committedUntil = 0;
   int _bufferedSamples = 0;
   int _decodedAtSamples = 0;
   String _lastText = '';
@@ -415,6 +529,10 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
     _lastText = '';
     _anticipated = null;
     _captionMicros = 0;
+    _windowStart = 0;
+    _committed.clear();
+    _committedLast = 0;
+    _committedUntil = 0;
   }
 
   bool get _withinCaptionShare {
@@ -423,11 +541,112 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
         _captionMicros <= share * 1e6 * _bufferedSamples / sampleRate;
   }
 
+  /// Decodes the buffered audio. A [caption] decode (also the one ahead of
+  /// the end) may commit text; the final one never does.
   String _decodeBuffer({bool caption = false}) {
+    final audio = concatFloat32(_chunks);
     final start = _micros();
-    final text = _decoder.decode(concatFloat32(_chunks), sampleRate);
-    if (caption) _captionMicros += _micros() - start;
-    return text;
+    final result = _decoder.decode(audio, sampleRate);
+    final took = _micros() - start;
+    if (caption) _captionMicros += took;
+    if (windowed == null) return result.text;
+    if (audio.length >= sampleRate) {
+      final cost = took / 1e6 / (audio.length / sampleRate);
+      final known = _decodeCost;
+      _decodeCost = known == null ? cost : 0.7 * known + 0.3 * cost;
+    }
+    return _stitch(result, commit: caption);
+  }
+
+  /// The fraction of the window settings in use: 1 while a window of the
+  /// trigger's length decodes within the budget, less on a slower device.
+  double _windowScale(WindowedDecoding settings) {
+    final cost = _decodeCost;
+    if (cost == null) return 1;
+    final full = cost * settings._trigger;
+    return full <= settings._budget
+        ? 1
+        : math.max(settings.floor, settings._budget / full);
+  }
+
+  /// The text of the whole utterance from the committed tokens and a decode of
+  /// the window; with [commit] it first commits the tokens that are old
+  /// enough and cuts the buffer.
+  String _stitch(OfflineDecoding result, {required bool commit}) {
+    final settings = windowed!;
+    final tokens = result.tokens;
+    if (tokens.isEmpty || tokens.length != result.timestamps.length) {
+      return _committed.isEmpty ? result.text : _committed.join().trim();
+    }
+    final offset = _windowStart / sampleRate;
+    final times = [for (final t in result.timestamps) offset + t];
+    var first = _committed.isEmpty ? 0 : _seam(tokens, times);
+    final heard = _bufferedSamples / sampleRate;
+    final scale = _windowScale(settings);
+    if (commit && heard - offset > settings._trigger * scale) {
+      final limit = heard - settings._margin * scale;
+      var end = first;
+      while (end < tokens.length && times[end] < limit) {
+        end++;
+      }
+      if (end > first) {
+        _committed.addAll(tokens.sublist(first, end));
+        _committedLast = times[end - 1];
+        _committedUntil = end < times.length ? times[end] : limit;
+        _cutBufferBefore(_committedUntil - settings._context * scale);
+        first = end;
+      }
+    }
+    if (_committed.isEmpty) return result.text;
+    return (_committed.join() + tokens.sublist(first).join()).trim();
+  }
+
+  /// Where in [tokens] (decoded from the window, starting at [times]) the
+  /// tokens after the committed ones begin.
+  ///
+  /// The last committed tokens are looked for among them, at the same moment
+  /// within 0.4 s; the closest match wins, three tokens before two before one.
+  /// Without a match the first token at or after the committed time is used.
+  int _seam(List<String> tokens, List<double> times) {
+    for (final k in const [3, 2, 1]) {
+      if (_committed.length < k) continue;
+      final tail = _committed.sublist(_committed.length - k);
+      int? found;
+      var closest = 0.4;
+      for (var i = 0; i + k <= tokens.length; i++) {
+        var same = true;
+        for (var j = 0; j < k && same; j++) {
+          same = tokens[i + j] == tail[j];
+        }
+        if (!same) continue;
+        final gap = (times[i + k - 1] - _committedLast).abs();
+        if (gap <= closest) {
+          closest = gap;
+          found = i + k;
+        }
+      }
+      if (found != null) return found;
+    }
+    final at = times.indexWhere((t) => t >= _committedUntil - 0.04);
+    return at < 0 ? tokens.length : at;
+  }
+
+  /// Drops the buffered audio before [seconds] of the utterance.
+  void _cutBufferBefore(double seconds) {
+    final target = (seconds * sampleRate).round();
+    var drop = target - _windowStart;
+    if (drop <= 0) return;
+    _windowStart = target;
+    while (drop > 0 && _chunks.isNotEmpty) {
+      final chunk = _chunks.first;
+      if (chunk.length <= drop) {
+        drop -= chunk.length;
+        _chunks.removeAt(0);
+      } else {
+        _chunks[0] = Float32List.sublistView(chunk, drop);
+        drop = 0;
+      }
+    }
   }
 
   @override

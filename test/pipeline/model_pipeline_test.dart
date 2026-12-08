@@ -132,6 +132,41 @@ void _reportAsr(String label, _Run run, Float32List audio) {
   );
 }
 
+/// An [OfflineDecoder] that notes the length of every decode.
+class _RecordingDecoder implements OfflineDecoder {
+  _RecordingDecoder(this._inner, this.lengths);
+
+  final OfflineDecoder _inner;
+  final List<int> lengths;
+
+  @override
+  OfflineDecoding decode(Float32List samples, int sampleRate) {
+    lengths.add(samples.length);
+    return _inner.decode(samples, sampleRate);
+  }
+
+  @override
+  void free() => _inner.free();
+}
+
+/// Word-level edit distance.
+int _wordDistance(List<String> a, List<String> b) {
+  var previous = List<int>.generate(b.length + 1, (j) => j);
+  for (var i = 1; i <= a.length; i++) {
+    final row = List<int>.filled(b.length + 1, 0)..[0] = i;
+    for (var j = 1; j <= b.length; j++) {
+      final cost = a[i - 1] == b[j - 1] ? 0 : 1;
+      row[j] = [
+        previous[j] + 1,
+        row[j - 1] + 1,
+        previous[j - 1] + cost,
+      ].reduce((x, y) => x < y ? x : y);
+    }
+    previous = row;
+  }
+  return previous[b.length];
+}
+
 void main() {
   final missing = [
     for (final v in _variables)
@@ -252,6 +287,68 @@ void main() {
       timeout: const Timeout(Duration(minutes: 5)),
     );
   });
+
+  test(
+    'English: a long utterance decoded in windows reads the same as whole',
+    () {
+      final model = Catalog.recognizers[englishAsrPackId]!;
+      _requirePacks([englishAsrPackId, Catalog.voiceFor('en').packId]);
+      final spoken = _speak(
+        'en',
+        'Good morning. I would like to book a table for four people tomorrow '
+            'evening, preferably near the window, because my grandmother is '
+            'visiting from the north and she loves watching the traffic go by. If '
+            'there is nothing free before eight in the evening, we can come a '
+            'little later, but please tell me whether the kitchen is still open '
+            'at that time, and whether you serve anything without meat.',
+      );
+      expect(spoken.speechSeconds, greaterThan(20));
+
+      /// Feeds the audio as the segmenter would, asking for the caption after
+      /// every frame, and returns the final text and the length of the
+      /// longest decode, in seconds of audio.
+      (String, double) run({required bool windowed}) {
+        final lengths = <int>[];
+        final recognizer = OfflineBufferedRecognizer(
+          _RecordingDecoder(
+            SherpaOfflineDecoder(model, _packDir(model.packId)),
+            lengths,
+          ),
+          partialInterval: const Duration(milliseconds: 500),
+          windowed: windowed ? const WindowedDecoding() : null,
+        );
+        try {
+          for (final frame in _frames(spoken.audio)) {
+            recognizer.accept(frame);
+            recognizer.text;
+          }
+          final text = recognizer.finish();
+          return (text, lengths.reduce((a, b) => a > b ? a : b) / 16000);
+        } finally {
+          recognizer.free();
+        }
+      }
+
+      final whole = run(windowed: false);
+      final windows = run(windowed: true);
+      _report(
+        'English windows: longest decode ${windows.$2.toStringAsFixed(1)} s '
+        'against ${whole.$2.toStringAsFixed(1)} s whole\n'
+        '  whole:   "${whole.$1}"\n  windows: "${windows.$1}"',
+      );
+      List<String> words(String text) => text
+          .toLowerCase()
+          .replaceAll(RegExp(r"[^a-z' ]"), ' ')
+          .split(RegExp(r'\s+'))
+          .where((w) => w.isNotEmpty)
+          .toList();
+      expect(_wordDistance(words(windows.$1), words(whole.$1)), lessThan(3));
+      expect(words(windows.$1).length, greaterThan(50));
+      expect(windows.$2, lessThan(whole.$2 * 0.6));
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
 
   group('Catalan and Slovak: voices and recognizers', () {
     const sentences = {

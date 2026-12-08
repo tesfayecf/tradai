@@ -45,6 +45,13 @@ class ListenConfig {
   /// 60 FLEURS utterances in Spanish and Slovak, 1.3 s were not (decision 0019).
   double get streamingPaddingSeconds => math.max(0.8, 1.6 - minSilenceSeconds);
 
+  /// The decode of an offline recognizer that fits in the pause: what the
+  /// detector still waits for after the recognizer is told to prepare the end,
+  /// and at least 0.3 s. A recognizer that decodes long utterances in windows
+  /// shortens them on a device that decodes slower than this (decision 0020).
+  double get decodeBudgetSeconds =>
+      math.max(0.3, minSilenceSeconds - anticipateSeconds);
+
   /// The quiet, in seconds, after which the recognizer prepares the final text
   /// in advance, so an offline recognizer's decode runs inside the pause the
   /// detector waits out; 0 turns it off (decision 0019).
@@ -413,6 +420,7 @@ class _ListenIsolate {
           _packDir(model.packId),
           language: language,
           paddingSeconds: _config.streamingPaddingSeconds,
+          decodeBudgetSeconds: _config.decodeBudgetSeconds,
         );
         if (punctuation == null) return recognizer;
         try {
