@@ -13,6 +13,7 @@ import '../conversation/conversation_controller.dart';
 import '../conversation/worker_engines.dart';
 import '../core/platform/native_bridge.dart';
 import '../core/storage/settings_store.dart';
+import '../link/link_service.dart';
 import '../pipeline/listen_worker.dart';
 import '../pipeline/speak_worker.dart';
 
@@ -49,8 +50,8 @@ enum DeviceTier {
 
 const int _mb = 1024 * 1024;
 
-/// Everything the screens need: settings, packs, the conversation and facts
-/// about the device.
+/// Everything the screens need: settings, packs, the conversation, the link
+/// to another phone and facts about the device.
 class AppServices {
   /// Creates services from ready parts (tests and [create]).
   AppServices({
@@ -60,6 +61,8 @@ class AppServices {
     required this.settings,
     required this.packs,
     required this.controller,
+    required this.link,
+    this.deviceName = 'Phone',
   });
 
   /// Reads the device, loads settings and packs, prepares the phonemizer data
@@ -101,6 +104,8 @@ class AppServices {
       settings: settings,
       packs: packs,
       controller: controller,
+      link: LinkService(discovery: native),
+      deviceName: info.deviceName,
     );
   }
 
@@ -122,9 +127,16 @@ class AppServices {
   /// The conversation.
   final ConversationController controller;
 
-  /// Frees the controller (and its isolates) and the stores.
+  /// The link to another phone on the local network.
+  final LinkService link;
+
+  /// The phone's model, shown to the other phones when linking.
+  final String deviceName;
+
+  /// Frees the controller (and its isolates), the link and the stores.
   void dispose() {
     controller.dispose();
+    link.dispose();
     packs.dispose();
     settings.dispose();
   }
