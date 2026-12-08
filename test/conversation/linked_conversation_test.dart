@@ -232,6 +232,15 @@ void main() {
   });
 
   group('what the partner says', () {
+    test('while this phone gets ready is kept, not lost', () async {
+      final linking = controller.startLinked(partner);
+      partner.emit(const PartnerFinal(0, 'Hola', language: 'es', level: -20));
+      await linking;
+      await settle();
+      expect(controller.turns.single.source, 'Hola');
+      expect(speak.requests.single.text, 'Hola');
+    });
+
     test(
       'is translated and spoken here, and the partner learns how it went',
       () async {

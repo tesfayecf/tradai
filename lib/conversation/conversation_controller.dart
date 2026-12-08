@@ -505,11 +505,14 @@ class ConversationController extends ChangeNotifier {
   Future<void> startLinked(PartnerLink partner) async {
     if (_partner == partner) return;
     if (_partner != null) await endLinked();
+    // Listen at once but hold the events: what the other phone sends while
+    // this one gets ready is handled once it is, not lost.
+    final events = partner.events.listen(_onPartnerEvent)..pause();
     await stop();
     await stopSpeaking();
     _clearConversation();
     _partner = partner;
-    _partnerSub = partner.events.listen(_onPartnerEvent);
+    _partnerSub = events..resume();
     _routeSub = _audio.routes.listen(
       _onRoute,
       onError: (Object e) => _setError('$e'),
