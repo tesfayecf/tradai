@@ -311,6 +311,26 @@ void main() {
       expect(host.nearby, isEmpty);
     });
 
+    test('a call given up before the code shows does not pair', () async {
+      final carol = _service(FakeDiscovery(network));
+      addTearDown(carol.dispose);
+      await carol.start(name: 'Moto G', language: 'fr');
+      final call = alice.connectTo('127.0.0.1', bob.port!);
+      expect(alice.dialing, isTrue);
+      alice.cancelCall();
+      expect(alice.dialing, isFalse);
+      // Another phone at once: only this call counts.
+      await alice.connectTo('127.0.0.1', carol.port!);
+      await call;
+      await until(() => carol.pairing != null, reason: 'carol sees the code');
+      expect(alice.pairing!.peer.name, 'Moto G');
+      expect(alice.problem, isNull);
+      // Bob saw a call that went away.
+      await until(
+        () => bob.phase == LinkPhase.searching && bob.pairing == null,
+      );
+    });
+
     test('stop turns everything off', () async {
       expect(aliceDiscovery.active, [true], reason: 'Wi-Fi kept on to search');
       await alice.stop();

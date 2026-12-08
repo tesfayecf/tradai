@@ -133,7 +133,7 @@ class LinkService extends ChangeNotifier implements PartnerLink {
 
   bool _dialing = false;
   String? _outgoingPeer;
-  bool _outgoingCancelled = false;
+  int _call = 0;
   LinkConnection? _pairingConnection;
   Pairing? _pairing;
 
@@ -319,9 +319,12 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     final me = _me;
     if (me == null || _phase != LinkPhase.searching || _dialing) return;
     final generation = _generation;
+    final call = ++_call;
+    // A call that was cancelled, or lost to the other phone's call, no
+    // longer counts.
+    bool current() => generation == _generation && call == _call;
     _dialing = true;
     _outgoingPeer = peerId;
-    _outgoingCancelled = false;
     _problem = null;
     _notify();
     try {
@@ -332,9 +335,8 @@ class LinkService extends ChangeNotifier implements PartnerLink {
         timeouts: _timeouts,
         random: _random,
       );
-      if (generation != _generation ||
+      if (!current() ||
           _phase != LinkPhase.searching ||
-          _outgoingCancelled ||
           connection.peer.id == me.id) {
         unawaited(connection.close(bye: false));
         return;
@@ -346,9 +348,9 @@ class LinkService extends ChangeNotifier implements PartnerLink {
       // problem worth showing.
       final crossed =
           _phase == LinkPhase.pairing && _pairing?.peer.id == peerId;
-      if (generation == _generation && !crossed) _problem = _describe(e);
+      if (current() && !crossed) _problem = _describe(e);
     } finally {
-      if (generation == _generation) {
+      if (current()) {
         _dialing = false;
         if (_phase != LinkPhase.pairing || (_pairing?.incoming ?? true)) {
           _outgoingPeer = null;
@@ -356,6 +358,15 @@ class LinkService extends ChangeNotifier implements PartnerLink {
         _notify();
       }
     }
+  }
+
+  /// Gives up the call being made, before the code shows.
+  void cancelCall() {
+    if (!_dialing) return;
+    _call++;
+    _dialing = false;
+    _outgoingPeer = null;
+    _notify();
   }
 
   /// This phone's person saw the same code on both phones.
@@ -607,7 +618,8 @@ class LinkService extends ChangeNotifier implements PartnerLink {
         // Both phones are calling each other: the call of the phone with
         // the smaller id goes through, on both phones.
         if (_me!.id.compareTo(caller.id) < 0) return true;
-        _outgoingCancelled = true;
+        _call++;
+        _dialing = false;
         return false;
       case LinkPhase.pairing:
         final pairing = _pairing;
