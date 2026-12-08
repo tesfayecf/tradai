@@ -3,7 +3,7 @@
 //
 //   . tool/env.sh
 //   dart run tool/bench/final_latency.dart <packs-dir> <language> <wav-dir> <count> \
-//       [padding-seconds|-] [anticipate-seconds|off] [out.tsv|-] [slowdown]
+//       [padding-seconds|-] [anticipate-seconds|off] [out.tsv|-] [slowdown] [peak:noise]
 //
 // <wav-dir> holds 16 kHz WAV files (FLEURS test audio); the first <count> are used, each preceded
 // by 0.5 s and followed by 2 s of silence. Audio goes in as 100 ms frames, like the microphone, and
@@ -13,11 +13,16 @@
 // detector ends the utterance until its final text exists. The texts go to out.tsv (name, text,
 // latency in ms) for scoring. [slowdown] multiplies every measured processing time, to stand in for a
 // slower device (a phone) by assuming the work scales linearly (an offline decoder really takes
-// that much longer, so the recognizer's own timing, which sets its caption interval, sees it). Besides the wait it prints the
+// that much longer, so the recognizer's own timing, which sets its caption interval, sees it).
+// [peak:noise], for example 0.15:0.01, puts the speech in a room like a phone hears it: each clip is
+// scaled so its loudest 100 ms frame has an RMS of `peak`, white noise of RMS `noise` is added, and
+// the padding is the clip's own quietest half second looped (room tone) instead of digital silence,
+// which would make every pause perfectly quiet. Besides the wait it prints the
 // compute per second of speech (everything the listen isolate does, detector included) and how the
 // captions behave: the delay of the first one after the detector reports speech, and the median gap
 // between caption changes. The native libraries come from TRADAI_SHERPA_LIB.
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
@@ -32,7 +37,8 @@ void main(List<String> args) {
   if (args.length < 4) {
     stderr.writeln(
       'usage: final_latency.dart packs-dir language wav-dir count '
-      '[padding-seconds|-] [anticipate-seconds|off] [out.tsv|-] [slowdown]',
+      '[padding-seconds|-] [anticipate-seconds|off] [out.tsv|-] [slowdown] '
+      '[peak:noise]',
     );
     exit(64);
   }
@@ -46,6 +52,10 @@ void main(List<String> args) {
       ? Duration(milliseconds: (double.parse(args[5]) * 1000).round())
       : null;
   final slow = args.length > 7 ? double.parse(args[7]) : 1.0;
+  final room = args.length > 8
+      ? args[8].split(':').map(double.parse).toList()
+      : null;
+  final rng = math.Random(7);
   final lib = Platform.environment['TRADAI_SHERPA_LIB']!;
   sherpa.initBindings(lib.endsWith('.so') ? File(lib).parent.path : lib);
 
@@ -88,8 +98,10 @@ void main(List<String> args) {
   final watch = Stopwatch();
   for (final file in files.take(count)) {
     final speech = _readWav(file.readAsBytesSync());
-    final audio = Float32List(speech.length + _rate ~/ 2 + 2 * _rate)
-      ..setRange(_rate ~/ 2, _rate ~/ 2 + speech.length, speech);
+    final audio = room == null
+        ? (Float32List(speech.length + _rate ~/ 2 + 2 * _rate)
+            ..setRange(_rate ~/ 2, _rate ~/ 2 + speech.length, speech))
+        : _inRoom(speech, room[0], room[1], rng);
     segmenter.reset();
     speechSeconds += speech.length / _rate;
     var previousDone = 0.0;
@@ -157,6 +169,58 @@ void main(List<String> args) {
 }
 
 void await_(IOSink? sink) => sink?.close();
+
+double _rms(Float32List x, int from, int to) {
+  var sum = 0.0;
+  for (var i = from; i < to; i++) {
+    sum += x[i] * x[i];
+  }
+  return math.sqrt(sum / (to - from));
+}
+
+/// [speech] as a phone in a room hears it, with 0.5 s before and 2 s after.
+Float32List _inRoom(
+  Float32List speech,
+  double peak,
+  double noise,
+  math.Random rng,
+) {
+  var loudest = 0.0;
+  for (var i = 0; i + _frame <= speech.length; i += _frame) {
+    loudest = math.max(loudest, _rms(speech, i, i + _frame));
+  }
+  final gain = loudest > 0 ? peak / loudest : 1.0;
+  final scaled = Float32List.fromList([for (final s in speech) s * gain]);
+  // The room tone: the quietest half second of the clip.
+  final tone = _rate ~/ 2;
+  var quietest = 0;
+  var quietestLevel = double.infinity;
+  for (var i = 0; i + tone <= scaled.length; i += _frame) {
+    final level = _rms(scaled, i, i + tone);
+    if (level < quietestLevel) {
+      quietestLevel = level;
+      quietest = i;
+    }
+  }
+  final before = _rate ~/ 2;
+  final audio = Float32List(before + scaled.length + 2 * _rate);
+  for (var i = 0; i < before; i++) {
+    audio[i] = scaled[quietest + i % tone];
+  }
+  audio.setRange(before, before + scaled.length, scaled);
+  for (var i = before + scaled.length; i < audio.length; i++) {
+    audio[i] = scaled[quietest + i % tone];
+  }
+  if (noise > 0) {
+    for (var i = 0; i < audio.length; i++) {
+      final u = 1 - rng.nextDouble();
+      final v = rng.nextDouble();
+      audio[i] +=
+          noise * math.sqrt(-2 * math.log(u)) * math.cos(2 * math.pi * v);
+    }
+  }
+  return audio;
+}
 
 Float32List _readWav(Uint8List bytes) {
   final data = ByteData.sublistView(bytes);

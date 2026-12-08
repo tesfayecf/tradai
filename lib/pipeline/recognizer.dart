@@ -21,14 +21,17 @@ class SileroSpeechDetector implements SpeechDetector {
   /// Loads the Silero model at [modelPath] for 16 kHz audio.
   ///
   /// [minSilenceSeconds] is the silence that ends speech.
-  SileroSpeechDetector(String modelPath, {double minSilenceSeconds = 0.8})
-    : _vad = sherpa.VoiceActivityDetector(
+  SileroSpeechDetector(
+    String modelPath, {
+    double minSilenceSeconds = 0.8,
+    double minSpeechSeconds = 0.25,
+  }) : _vad = sherpa.VoiceActivityDetector(
         config: sherpa.VadModelConfig(
           sileroVad: sherpa.SileroVadModelConfig(
             model: modelPath,
             threshold: 0.5,
             minSilenceDuration: minSilenceSeconds,
-            minSpeechDuration: 0.25,
+            minSpeechDuration: minSpeechSeconds,
             windowSize: 512,
             // Longer than the segmenter's own limit, so the detector never
             // splits speech by itself.
