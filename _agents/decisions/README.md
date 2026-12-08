@@ -27,3 +27,5 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0014](0014-a-streaming-recognizer-for-slovak.md) | A streaming recognizer for Slovak | Accepted | 2026-12-07 |
 | [0015](0015-faster-translation.md) | Faster translation: a key/value cache, tiny models and direct pairs | Accepted | 2026-12-07 |
 | [0016](0016-a-faster-recognizer-for-catalan.md) | A faster recognizer for Catalan | Accepted | 2026-12-07 |
+| [0017](0017-quality-pass-recognizers-voices-and-memory-plan.md) | A quality pass: beam search, Parakeet for English, better voices, a memory plan | Accepted | 2026-12-08 |
+| [0018](0018-punctuation-for-catalan.md) | Punctuation and capitals for Catalan text before translation | Accepted | 2026-12-08 |

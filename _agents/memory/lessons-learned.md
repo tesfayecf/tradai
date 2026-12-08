@@ -48,4 +48,13 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
   kept its size but not its bytes, sherpa-onnx failed with "Protobuf parsing failed", and a new
   import skipped the file because the size matched. Installers now fsync before renaming and
   writing the marker, and the importer always copies.
-
+- **A wait loop that pgreps its own command line never ends (2026-12-08).** `until [ -z "$(pgrep -f
+  'flutter.*build')" ]` matched the shell running the loop itself; wait on the build's process id or
+  its output file instead.
+- **ONNX Runtime outputs that are not float cannot be read by our binding (2026-12-08).**
+  `lib/core/ort/ort_api.dart` reads float tensors only, so the punctuation model is exported with a
+  Cast to float on every output (`tool/punct/export.py`). The same applies to any model added later.
+- **Recognizer output style matters to translation (2026-12-08).** Opus-MT lost up to 6 chrF points
+  on lower-case, unpunctuated text of the same content (Tatoeba, ca→en 67.2 → 61.7); check what a
+  recognizer writes before judging a translation pair
+  ([decision 0018](../decisions/0018-punctuation-for-catalan.md)).

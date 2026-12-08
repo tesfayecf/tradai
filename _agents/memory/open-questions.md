@@ -18,9 +18,10 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   could only serve English.
 - **Interface language (2026-12-06).** Panel hints are in each panel's language; all other UI text
   is English only.
-- **Beam search (2026-12-06).** Translation is greedy; a small beam over the cached decoder
-  ([decision 0015](../decisions/0015-faster-translation.md)) might translate better at a few times
-  the cost.
+- **Beam search in translation (2026-12-06, measured 2026-12-08).** Beams of 2 and 4 gave the same
+  chrF as greedy on FLEURS en→es at 4 to 8 times the time
+  ([decision 0017](../decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)); not
+  worth it unless a model is shown to gain from it.
 - **Moonshine second pass for English (2026-12-06).** Could improve the final English transcript
   after each utterance.
 
@@ -65,3 +66,17 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **Localized accessibility labels (2026-12-06).** The microphone button's labels ("Start
   listening", "Stop listening", "Finish speaking", "Stop speaking") are English in both halves;
   the end-to-end test finds the button by them.
+
+- **ARM speed of the quality pass (2026-12-08).** Parakeet (English, offline, 131 MB), the fp32
+  Piper voices (English, Spanish, Catalan) and the 36 MB punctuation model were measured only on
+  x86 ([decisions 0017 and 0018](../decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)).
+  On a budget ARM phone Parakeet may need more than the 1.2 s caption interval for long utterances,
+  and fp32 voices may not be faster than int8 there. Measure on a phone; the fix would be int8
+  voices again (the old packs) or the caption interval of the Catalan note above.
+- **Punctuation for other languages (2026-12-08).** Only Catalan text gets the punctuation model.
+  Spanish, Slovak, French and German streaming recognizers were not measured with and without
+  restoration; the model's languages include Spanish, French, Italian, Portuguese, Romanian and
+  Catalan, not Slovak.
+- **Slovak voice (2026-12-08).** Every Slovak voice tried (Piper `sk_SK-lili`, a Coqui VITS voice)
+  has a round-trip word-error rate above 20 % and UTMOS around 2; a better Slovak voice is the
+  largest remaining quality gap.

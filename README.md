@@ -8,15 +8,15 @@ sentence early. Speech recognition, translation and speech synthesis
 all run on the phone; nothing is sent anywhere.
 
 Languages: English, Spanish, Catalan and Slovak, plus French and German, in any pair
-(pairs without English are translated through English). Catalan uses an offline recognizer, so
-its captions appear in steps and are slower than for the other languages
+(pairs without English are translated through English). English and Catalan use offline recognizers, so
+their captions appear in steps and are slower than for the other languages
 ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)); Slovak has
 a streaming recognizer of its own ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
 
 ## How it works
 
 Voice detection (Silero VAD) → speech recognition (streaming Zipformer, or Nemotron 3.5 on phones
-with 6 GB of RAM or more; an offline Conformer for Catalan) → translation
+with 6 GB of RAM or more; offline Parakeet for English and an offline Conformer with punctuation for Catalan) → translation
 (Opus-MT) → speech synthesis (Piper voices). The app mutes
 the microphone while it speaks. Details: [`ARCHITECTURE.md`](ARCHITECTURE.md).
 

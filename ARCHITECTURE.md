@@ -10,9 +10,10 @@ iOS can follow ([decision 0004](_agents/decisions/0004-android-first-ios-later.m
 A cascade of small specialist models, one stage after another:
 
 ```
-mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Nemotron, offline Conformer)
+mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Nemotron, offline Parakeet and Conformer)
         ▲                                            │ partial text ─► live caption
         │ muted while speaking                       ▼ final text at end of utterance
+                                                     (Catalan: + punctuation and capitals)
    speaker ◄── TTS (Piper VITS / Kokoro) ◄── MT (Opus-MT Marian, direct or through English)
                 one sentence at a time
 ```
@@ -22,7 +23,10 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   ends (0.8 s of silence by default; 0.5 or 1.3 s in the settings). The recognizer then gets 1.5 s of silence padding so the last syllables
   are decoded, and a fresh stream is created for the next utterance.
 - **Speech recognition:** sherpa-onnx `OnlineRecognizer`, one streaming transducer per language
-  (Zipformer) for English, Spanish, French and German. On devices with at least 6 GB of RAM, the multilingual Nemotron 3.5 streaming model can
+  (Zipformer) for Spanish, French and German, decoded with `modified_beam_search` (8 active paths,
+  [decision 0017](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)).
+  English uses the offline NeMo Parakeet-TDT 110M, which writes capitals and punctuation, through
+  the same buffered path as Catalan. On devices with at least 6 GB of RAM, the multilingual Nemotron 3.5 streaming model can
   replace them (not for Catalan, which Nemotron lacks, nor Slovak, where it is less accurate); the language is set per stream with the
   `language` option ([decision 0005](_agents/decisions/0005-speech-models-and-tiers.md)).
   Slovak has its own streaming Zipformer2 from Hugging Face
@@ -33,6 +37,10 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   most once per 1.2 s of new audio and decoding it once more at the end. The segmenter ends
   utterances at 20 s
   ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)).
+  The Catalan recognizer writes lower-case text without punctuation, so `PunctuatingRecognizer`
+  runs a small int8 punctuation, truecasing and sentence-boundary model (`Punctuator`, our
+  ONNX Runtime binding and SentencePiece) on the final text, which the turn then shows and
+  translates ([decision 0018](_agents/decisions/0018-punctuation-for-catalan.md)).
 - **Translation:** Opus-MT (Marian) models exported to ONNX, run through the ONNX Runtime library that
   sherpa-onnx already ships, called directly with `dart:ffi`. The tokenizer (SentencePiece unigram) and
   the greedy decoder are our own Dart code
@@ -44,7 +52,8 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   inputs. English, Spanish and Catalan use the tiny Opus-MT models (35 MB per direction), Slovak
   the base ones (139 MB), all exported by us and hosted as GitHub release assets; French and German
   use the Xenova exports ([decision 0015](_agents/decisions/0015-faster-translation.md)).
-- **Speech synthesis:** sherpa-onnx `OfflineTts` with Piper VITS voices; text is converted to phonemes
+- **Speech synthesis:** sherpa-onnx `OfflineTts` with Piper VITS voices (fp32 files for English,
+  Spanish and Catalan, [decision 0017](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)); text is converted to phonemes
   with `piper_phonemize` (espeak-ng)
   ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)). Kokoro is not offered
   yet ([open questions](_agents/memory/open-questions.md)).
@@ -87,8 +96,12 @@ The device tier comes from total RAM, reported natively: below 5.5 GB is **stand
 model file sizes): standard 520 MB, high 1400 MB, split 45 % to the listen isolate and 55 % to the
 speak isolate. Loading a model that does not fit evicts the least recently used ones first; a model
 larger than the whole budget is still loaded alone: only Nemotron (about 680 MB) is, and it is
-offered only on the high tier. The Catalan recognizer (142 MB) fits the standard tier's listen
-budget of 234 MB next to one streaming recognizer.
+offered only on the high tier. The split is a default: `DeviceTier.budgetsFor` gives the listen
+isolate what the chosen pair's recognizers and punctuation model need (`Catalog.memoryNeeds`) as long
+as the translators and voices still fit in the rest of the tier's budget, and the controller sends
+the result with `setBudget` to both workers when the pair changes. Example: English (Parakeet,
+131 MB) and Spanish (streaming) together exceed 234 MB, and a Catalan pair adds the 36 MB
+punctuation model to the 142 MB recognizer.
 
 ## Code layout
 
@@ -102,6 +115,7 @@ budget of 234 MB next to one streaming recognizer.
 | `lib/core/download/` | Resumable HTTP download (`dart:io`) and `.tar.bz2` extraction |
 | `lib/catalog/` | Languages, model packs (URLs, sizes, files), installed-pack store |
 | `lib/pipeline/translation/` | SentencePiece tokenizer, Marian ONNX translator (cached greedy decoding), pivot router |
+| `lib/pipeline/punctuation/` | `Punctuator` (punctuation, capitals and sentence boundaries) |
 | `lib/pipeline/` | Utterance segmenter, recognizers (streaming and offline), synthesizer, LRU model cache, sentence splitter, isolate workers |
 | `lib/ui/` | Conversation screen, speaker panel (turns as chat bubbles; the language choice opens inside the panel so it rotates with it), packs screen, settings and licences |
 | `android/app/src/main/kotlin/com/tradai/tradai/` | `MainActivity`, `TradaiAudio`, `CaptureService`, `PackImporter` |
@@ -134,4 +148,5 @@ See [`_agents/decisions/`](_agents/decisions/README.md): 0002 Flutter, 0003 mini
 0004 Android first, 0005 speech models and tiers, 0006 Opus-MT through our own FFI, 0007 Piper voices
 and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tests, 0010 offline recognizer and our own Opus-MT exports,
 0011 hands-free turn-taking, 0012 public repository, 0013 Chinese and Russian no longer offered,
-0014 a streaming recognizer for Slovak, 0015 faster translation, 0016 a faster recognizer for Catalan.
+0014 a streaming recognizer for Slovak, 0015 faster translation, 0016 a faster recognizer for Catalan,
+0017 a quality pass (beam search, Parakeet, voices, memory plan), 0018 punctuation for Catalan.

@@ -22,7 +22,9 @@ the app then works without any network.
   reliably, plus French and German, which are nice to have and are not optimized. Catalan and
   Slovak use our own Opus-MT exports; Catalan uses an offline recognizer
   ([decision 0016](../decisions/0016-a-faster-recognizer-for-catalan.md)), Slovak a
-  streaming one ([decision 0014](../decisions/0014-a-streaming-recognizer-for-slovak.md)). Chinese and
+  streaming one ([decision 0014](../decisions/0014-a-streaming-recognizer-for-slovak.md)). English
+  uses the offline Parakeet and Catalan text is punctuated by a small model
+  ([decisions 0017 and 0018](../decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)). Chinese and
   Russian were dropped ([decision 0013](../decisions/0013-chinese-and-russian-are-no-longer-offered.md)).
 - Tested on the development machine and on an Android emulator, not yet on a physical phone; see
   [open questions](open-questions.md).
