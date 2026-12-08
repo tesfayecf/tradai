@@ -20,10 +20,11 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
 
 - **Voice activity detection:** Silero VAD through sherpa-onnx. It decides when speech starts
   (a 0.6 s pre-roll is fed to the recognizer so the first word is not cut) and when the utterance
-  ends (0.8 s of silence by default; 0.5 or 1.3 s in the settings). The recognizer then gets 1.5 s of silence padding so the last syllables
-  are decoded, and a fresh stream is created for the next utterance.
+  ends (0.8 s of silence by default; 0.5 or 1.3 s in the settings). A streaming recognizer then gets 0.8 s of silence padding (1.1 s with the
+  0.5 s pause) so the last syllables are decoded, and a fresh stream is created for the next utterance.
 - **Speech recognition:** sherpa-onnx `OnlineRecognizer`, one streaming transducer per language
-  (Zipformer) for Spanish, French and German, decoded with `modified_beam_search` (8 active paths,
+  (Zipformer) for Spanish, French and German, decoded with `modified_beam_search` (8 active paths;
+  Nemotron, which the beam hurt, uses greedy search,
   [decision 0017](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)).
   English uses the offline NeMo Parakeet-TDT 110M, which writes capitals and punctuation, through
   the same buffered path as Catalan. On devices with at least 6 GB of RAM, the multilingual Nemotron 3.5 streaming model can
@@ -33,8 +34,15 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
   Catalan uses an **offline** NeMo Conformer-Transducer (`OfflineRecognizer`, model type
   `nemo_transducer`, [decision 0016](_agents/decisions/0016-a-faster-recognizer-for-catalan.md)): `OfflineBufferedRecognizer` implements the same `StreamingRecognizer`
-  interface by buffering the utterance's audio, re-decoding the whole buffer for a live caption at
-  most once per 0.5 s of new audio and only while captions have taken less than a sixth of the time heard so far, and decoding it once more at the end (or earlier, see below). The segmenter ends
+  interface by buffering the utterance's audio, re-decoding the buffer for a live caption at
+  most once per 0.75 s of new audio and only while captions have taken less than a share of the time
+  heard so far (a sixth for English, a tenth for Catalan), and decoding it once more at the end (or
+  earlier, see below). English, whose word errors were measured not to rise with it, decodes an
+  utterance longer than 8 s in windows: the tokens with 4 s of audio after them are committed, the
+  buffer is cut 3 s before the first token that is not, and later decodes cover only that window;
+  on a device that decodes such a window in more than the 0.6 s the pause leaves, the three numbers
+  shrink in proportion, to half at the most
+  ([decision 0020](_agents/decisions/0020-decode-long-english-utterances-in-windows.md)). The segmenter ends
   utterances at 20 s
   ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)).
   When the utterance has been quiet for 0.2 s (the detector still waits out its 0.8 s pause), the
@@ -155,4 +163,4 @@ and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tes
 0011 hands-free turn-taking, 0012 public repository, 0013 Chinese and Russian no longer offered,
 0014 a streaming recognizer for Slovak, 0015 faster translation, 0016 a faster recognizer for Catalan,
 0017 a quality pass (beam search, Parakeet, voices, memory plan), 0018 punctuation for Catalan,
-0019 the final text without waiting.
+0019 the final text without waiting, 0020 long English utterances decoded in windows.

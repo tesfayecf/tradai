@@ -31,7 +31,7 @@ function index or a leaked buffer crashes or corrupts memory), the Marian tokeni
   ([decision 0015](_agents/decisions/0015-faster-translation.md)). Catalan uses an offline NeMo Conformer
   ([decision 0016](_agents/decisions/0016-a-faster-recognizer-for-catalan.md)), Slovak a
   streaming Zipformer from Hugging Face ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
-  English uses the offline Parakeet, streaming recognizers use beam search, Catalan text gets punctuation
+  English uses the offline Parakeet, streaming recognizers use beam search (Nemotron greedy), Catalan text gets punctuation
   from a small model, and the listen and speak memory budgets follow the pair
   ([decisions 0017 and 0018](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)).
 - Piper voices need phonemes from `piper_phonemize`; sherpa-onnx 2.0 ignores `dataDir`
@@ -118,6 +118,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0017 quality pass](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md) | Changing the English recognizer, beam search, the voices or the memory budgets |
 | [0018 Catalan punctuation](_agents/decisions/0018-punctuation-for-catalan.md) | Changing the punctuation model or what text the turns show |
 | [0019 final text without waiting](_agents/decisions/0019-final-text-without-waiting.md) | Changing the segmenter, the padding, the caption interval or anything that adds to the wait for the final text |
+| [0020 long English utterances in windows](_agents/decisions/0020-decode-long-english-utterances-in-windows.md) | Changing how an offline recognizer decodes a long utterance, its caption share, or enabling windows for another model |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

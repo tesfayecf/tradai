@@ -26,14 +26,19 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   after each utterance.
 
 - **Offline recognizers on a phone (2026-12-06, updated 2026-12-08).** English (Parakeet) and Catalan
-  re-decode the buffer for captions and decode once for the final text. On the development machine the
-  final text is ready as the detector ends the utterance, because it is decoded during the pause
-  ([decision 0019](../decisions/0019-final-text-without-waiting.md)). Nothing is measured on an ARM phone.
-  A simulation that slows every processing time (`tool/bench/final_latency.dart`, last argument) says:
-  Catalan is better than before at 4 and 8 times slower; English is better at 4 times slower and worse at
-  8 times (332 against 216 ms). Measure on a real phone; if English is slower there than the old streaming
-  Kroko, options are more decoder threads (2 now), an earlier anticipation on slow devices or int8 Kroko
-  English for the standard tier.
+  re-decode the buffer for captions (every 0.75 s) and decode once for the final text; English decodes
+  utterances over 8 s in windows that shrink on a slow device
+  ([decisions 0019](../decisions/0019-final-text-without-waiting.md) and
+  [0020](../decisions/0020-decode-long-english-utterances-in-windows.md)). On the development machine
+  the final text is ready as the detector ends the utterance, because it is decoded during the pause.
+  **Nothing is measured on an ARM phone.** A simulation that slows every processing time
+  (`tool/bench/final_latency.dart`, last argument; it assumes the work scales linearly) says: Catalan
+  waits less than before at 4 and 8 times slower; English waits less than before up to 8 times slower
+  on sentences and up to 16 times slower on short turns, and 11 % more on sentences at 16 times (501
+  against 452 ms), with a p90 above the old one from 8 times. Measure the real factor (seconds of
+  Parakeet decoding per second of audio: 0.011 on the development machine) and the wait. If English
+  is slower on a phone than the old Kroko was: lower the windows' floor (0.5 now) or the caption share,
+  more decoder threads (4 are 10 % faster than 2 on x86) or Kroko English for the standard tier.
 - **Flaky round-trip tests (2026-12-07).** With the Omnilingual recognizer the model tests "round
   trip ca/sk" failed now and then on one expected word, a different one per run ("ďakuerm" for
   "ďakujem", "kdeje" for "kde je", "sius plau" for "si us plau"). Unverified cause: the Piper

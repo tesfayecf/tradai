@@ -90,6 +90,15 @@ curl -sL https://huggingface.co/datasets/google/fleurs/resolve/main/data/sk_sk/a
 .sdk/bench-venv/bin/python -I tool/bench/asr_bench.py fleurs-sk streaming=$HOME/tradai-packs/asr-sk omnilingual=$HOME/tradai-packs/asr-omnilingual
 ```
 
+`windowed_wer.py` prototypes the windowed decoding of long English utterances
+([decision 0020](_agents/decisions/0020-decode-long-english-utterances-in-windows.md)) over the same
+decoder, to try its three settings (trigger, margin, context, in seconds) on FLEURS before they go into
+the app; it prints the word errors with and without windows. It needs a model's FLEURS test set as above:
+
+```bash
+.sdk/bench-venv/bin/python -I tool/bench/windowed_wer.py fleurs-en 100 ~/tradai-packs/asr-en-2 8 4 3
+```
+
 `tts_synth.dart` renders a file of sentences (one per line) to WAV files through the app's own
 phonemizer and `Synthesizer`, and prints the real-time factor; `tts_score.py` recognizes the files with
 a recognizer pack and prints the round-trip word errors; `tts_mos.py` predicts naturalness (UTMOS;
@@ -107,6 +116,20 @@ texts to a TSV that can be scored for word errors:
 
 ```bash
 dart run tool/bench/final_latency.dart ~/tradai-packs ca fleurs-ca/test 60 - 0.2 out-ca.tsv   # padding, anticipation
+dart run tool/bench/final_latency.dart ~/tradai-packs en fleurs-en/test 30 0.8 0.2 - 8        # a device 8 times slower
+```
+
+The last argument multiplies every processing time (an offline decoder really takes that long), to
+stand in for a slower device. It assumes the work scales linearly: it is a sensitivity analysis, not
+a measurement on a phone. To compare two versions like for like, check the older commit out in a
+`git worktree` and run the same tool from there with the same arguments.
+
+`speak_latency.dart` measures the other half of a turn: the time from a request to the first spoken
+audio (translation and synthesis of the first sentence) on a worker that already loaded the pair, and
+the cold load of the pair. It needs the native libraries as `tool/model_tests.sh` does:
+
+```bash
+dart run tool/bench/speak_latency.dart ~/tradai-packs en es sentences.txt 20   # one sentence per line
 ```
 
 ### Exporting the punctuation model

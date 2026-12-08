@@ -8,9 +8,10 @@ sentence early. Speech recognition, translation and speech synthesis
 all run on the phone; nothing is sent anywhere.
 
 Languages: English, Spanish, Catalan and Slovak, plus French and German, in any pair
-(pairs without English are translated through English). English and Catalan use offline recognizers, so
-their captions appear in steps and are slower than for the other languages
-([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)); Slovak has
+(pairs without English are translated through English). English and Catalan use offline recognizers, which
+write the whole utterance again for each caption (about every 0.75 s), so earlier words can change as more is
+said ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md),
+[decision 0020](_agents/decisions/0020-decode-long-english-utterances-in-windows.md)); Slovak has
 a streaming recognizer of its own ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
 
 ## How it works
