@@ -42,7 +42,7 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   buffer is cut 3 s before the first token that is not, and later decodes cover only that window;
   on a device that decodes such a window in more than the 0.6 s the pause leaves, the three numbers
   shrink in proportion, to half at the most
-  ([decision 0020](_agents/decisions/0020-decode-long-english-utterances-in-windows.md)). The segmenter ends
+  ([decision 0021](_agents/decisions/0021-decode-long-english-utterances-in-windows.md)). The segmenter ends
   utterances at 20 s
   ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)).
   When the utterance has been quiet for 0.2 s (the detector still waits out its 0.8 s pause), the
