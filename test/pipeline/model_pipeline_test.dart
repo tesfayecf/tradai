@@ -16,8 +16,10 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 import 'package:tradai/catalog/catalog.dart';
+import 'package:tradai/core/ort/ort_api.dart';
 import 'package:tradai/pipeline/audio_utils.dart';
 import 'package:tradai/pipeline/listen_worker.dart';
+import 'package:tradai/pipeline/punctuation/punctuator.dart';
 import 'package:tradai/pipeline/recognizer.dart';
 import 'package:tradai/pipeline/speak_worker.dart';
 import 'package:tradai/pipeline/synthesizer.dart';
@@ -300,12 +302,80 @@ void main() {
       );
     }
 
+    // Python reference: tool/punct/reference.py on the pack.
+    test(
+      'Punctuator restores Catalan text like the Python reference',
+      () {
+        _requirePacks([punctuationPackId]);
+        final ort = OrtRuntime.open(libraryPath: _env('TRADAI_ORT_LIB'));
+        final punctuator = Punctuator(_packDir(punctuationPackId), ort);
+        try {
+          for (final (text, expected) in [
+            (
+              "on és l'estació de tren voldria un cafè amb llet si us plau",
+              [
+                "On és l'estació de tren?",
+                'Voldria un cafè amb llet, si us plau.',
+              ],
+            ),
+            ('bon dia com estàs avui', ['Bon dia.', 'Com estàs avui?']),
+            (
+              'el romanticisme va tenir un component important de determinisme '
+                  'cultural dibuixat per escriptors com goethe fichte i schlegel',
+              [
+                'El romanticisme va tenir un component important de '
+                    'determinisme cultural, dibuixat per escriptors com Goethe, '
+                    'Fichte i Schlegel.',
+              ],
+            ),
+            (
+              'què vols per sopar aquesta nit',
+              ['Què vols per sopar aquesta nit?'],
+            ),
+            (
+              'no ho sé potser anirem al cinema amb la maria i el joan demà',
+              [
+                'No ho sé.',
+                'Potser anirem al cinema amb la Maria i el Joan demà.',
+              ],
+            ),
+          ]) {
+            expect(punctuator.restore(text), expected, reason: text);
+          }
+          expect(punctuator.restore('   '), isEmpty);
+          // Text longer than the model's window is restored in parts.
+          final long = List.filled(120, 'bon dia com estàs avui').join(' ');
+          final sentences = punctuator.restore(long);
+          expect(sentences.length, greaterThan(100));
+          expect(
+            sentences.join(' ').toLowerCase().replaceAll(RegExp('[.?,]'), ''),
+            contains('bon dia'),
+          );
+          final watch = Stopwatch()..start();
+          for (var i = 0; i < 20; i++) {
+            punctuator.restore(
+              'on és l\'estació de tren voldria un cafè amb llet',
+            );
+          }
+          _report(
+            'Punctuator: ${watch.elapsedMilliseconds / 20} ms per sentence',
+          );
+        } finally {
+          punctuator.dispose();
+          ort.dispose();
+        }
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+
     test(
       'ListenWorker loads the Catalan recognizer and switches back',
       () async {
         _requirePacks([
           vadPackId,
           catalanAsrPackId,
+          punctuationPackId,
           englishAsrPackId,
           'asr-sk',
         ]);
@@ -316,6 +386,7 @@ void main() {
             // The standard-tier listen budget (45 % of 520 MB).
             budgetBytes: 234 * 1000 * 1000,
             sherpaLibPath: _folderOf(_env('TRADAI_SHERPA_LIB')!),
+            ortLibPath: _env('TRADAI_ORT_LIB'),
           ),
         );
         final events = <ListenEvent>[];
@@ -342,6 +413,10 @@ void main() {
           expect(end.single.language, 'ca');
           _report('ListenWorker ca final: "${end.single.text}"');
           expect(end.single.text.toLowerCase(), contains('estació'));
+          // The recognizer writes lower case without punctuation; the
+          // punctuation model adds capitals and marks.
+          expect(end.single.text, startsWith('On'));
+          expect(end.single.text, contains('?'));
           expect(events.whereType<ListenPartial>(), isNotEmpty);
 
           // Another language evicts it and still works.

@@ -156,6 +156,7 @@ class _PackTile extends StatelessWidget {
     PackKind.asr => Icons.mic_none,
     PackKind.translation => Icons.translate,
     PackKind.voice => Icons.record_voice_over_outlined,
+    PackKind.punctuation => Icons.short_text,
   };
 
   @override

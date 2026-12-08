@@ -10,12 +10,13 @@ void main() {
   group('Catalog', () {
     test('pack ids are unique', () {
       // Catalog.packs is keyed by id, so a duplicate id would make it
-      // smaller than the sum of the typed model tables plus the VAD.
+      // smaller than the sum of the typed model tables plus the VAD and the
+      // punctuation model.
       final expected =
           Catalog.recognizers.length +
           Catalog.voices.length +
           Catalog.translations.length +
-          1;
+          2;
       expect(Catalog.packs, hasLength(expected));
       for (final entry in Catalog.packs.entries) {
         expect(entry.value.id, entry.key);
@@ -95,6 +96,43 @@ void main() {
       )) {
         expect(streaming.files, hasLength(4), reason: streaming.packId);
       }
+    });
+
+    test('only Catalan gets punctuation, and its pack is a listen model', () {
+      for (final language in Catalog.languages) {
+        expect(
+          language.punctuationPackId,
+          language.code == 'ca' ? punctuationPackId : isNull,
+          reason: language.code,
+        );
+      }
+      final pack = Catalog.pack(punctuationPackId);
+      expect(pack.kind, PackKind.punctuation);
+      expect(pack.licence, contains('Apache-2.0'));
+      expect(
+        [for (final s in pack.sources) (s as FileSource).path],
+        ['model.onnx', 'sp.model'],
+      );
+      for (final source in pack.sources) {
+        expect(
+          source.url,
+          'https://github.com/tesfayecf/tradai/releases/download/punct-1/'
+          'punct-romance.${(source as FileSource).path}',
+        );
+      }
+      // Counted with the recognizers: the listen isolate loads it.
+      final ca = Catalog.memoryNeeds('ca', 'es', useNemotron: false);
+      final es = Catalog.memoryNeeds('es', 'en', useNemotron: false);
+      expect(
+        ca.listen - es.listen,
+        pack.memoryBytes +
+            Catalog.pack(catalanAsrPackId).memoryBytes -
+            Catalog.pack(englishAsrPackId).memoryBytes,
+      );
+      expect(
+        Catalog.requiredPacks('en', 'es', useNemotron: false).map((p) => p.id),
+        isNot(contains(punctuationPackId)),
+      );
     });
 
     test('English uses the offline Parakeet, Spanish and Slovak stream', () {
@@ -194,6 +232,7 @@ void main() {
         unorderedEquals([
           vadPackId,
           catalanAsrPackId,
+          punctuationPackId,
           'asr-sk',
           'voice-ca-2',
           'voice-sk',

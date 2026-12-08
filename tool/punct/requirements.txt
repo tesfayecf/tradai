@@ -1,0 +1,5 @@
+# Python environment of tool/punct (see DEVELOP.md, "Exporting the punctuation model").
+onnx==1.23.2
+onnxruntime==1.32.0
+sentencepiece==0.2.3
+numpy==2.5.5

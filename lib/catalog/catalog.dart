@@ -18,6 +18,10 @@ enum PackKind {
 
   /// Speech synthesis voice.
   voice,
+
+  /// Punctuation and capitals for the text of a recognizer that writes
+  /// neither.
+  punctuation,
 }
 
 /// Where the bytes of a pack come from.
@@ -237,6 +241,7 @@ class Language {
     required this.nativeName,
     required this.asrPackId,
     required this.voicePackId,
+    this.punctuationPackId,
   });
 
   /// ISO 639-1 code.
@@ -253,6 +258,11 @@ class Language {
 
   /// Voice pack.
   final String voicePackId;
+
+  /// Pack of the punctuation model run on the recognized text, for a language
+  /// whose recognizer writes lower-case text without punctuation; null for
+  /// the others.
+  final String? punctuationPackId;
 }
 
 const _sherpaAsr =
@@ -272,6 +282,12 @@ const _slovakAsr =
 /// models").
 const _ownModels =
     'https://github.com/tesfayecf/tradai/releases/download/models-2';
+
+/// GitHub release holding our export of the punctuation model, one asset per
+/// file named `punct-romance.<file>` (see DEVELOP.md, "Exporting the
+/// punctuation model").
+const _ownPunctuation =
+    'https://github.com/tesfayecf/tradai/releases/download/punct-1';
 
 /// GitHub release holding our own speech recognizer export, one asset per file
 /// named `asr-<language>.<file>` (see DEVELOP.md, "Exporting the Catalan
@@ -298,6 +314,9 @@ const nemotronPackId = 'asr-nemotron-3.5-streaming';
 
 /// Pack id of the offline Catalan recognizer.
 const catalanAsrPackId = 'asr-ca';
+
+/// Pack id of the Romance punctuation model.
+const punctuationPackId = 'punct-romance';
 
 /// Pack id of the offline English recognizer.
 const englishAsrPackId = 'asr-en-2';
@@ -345,6 +364,7 @@ class Catalog {
       nativeName: 'Català',
       asrPackId: catalanAsrPackId,
       voicePackId: 'voice-ca-2',
+      punctuationPackId: punctuationPackId,
     ),
     Language(
       code: 'sk',
@@ -551,7 +571,7 @@ class Catalog {
     var speak = 0;
     for (final pack in requiredPacks(a, b, useNemotron: useNemotron)) {
       switch (pack.kind) {
-        case PackKind.asr:
+        case PackKind.asr || PackKind.punctuation:
           listen += pack.memoryBytes;
         case PackKind.translation || PackKind.voice:
           speak += pack.memoryBytes;
@@ -576,6 +596,8 @@ class Catalog {
       for (final m in translationRoute(b, a)) m.packId,
       voiceFor(a).packId,
       voiceFor(b).packId,
+      ?language(a).punctuationPackId,
+      ?language(b).punctuationPackId,
     };
     return [for (final id in ids) pack(id)];
   }
@@ -782,6 +804,26 @@ final List<ModelPack> _packs = [
         'stt_ca-es_conformer_transducer_large by the Barcelona Supercomputing '
         'Center (CC BY 4.0), fine-tuned from NVIDIA stt_es_conformer_transducer_large '
         '(CC BY 4.0); int8 export by this project.',
+  ),
+  ModelPack(
+    id: punctuationPackId,
+    kind: PackKind.punctuation,
+    title: 'Punctuation Catalan',
+    sources: [
+      for (final (file, bytes) in const [
+        ('model.onnx', 36357575),
+        ('sp.model', 593127),
+      ])
+        FileSource(
+          url: '$_ownPunctuation/punct-romance.$file',
+          bytes: bytes,
+          path: file,
+        ),
+    ],
+    memoryBytes: 36357575 + 593127,
+    licence:
+        'punctuation_fullstop_truecase_romance by 1-800-BAD-CODE '
+        '(Apache-2.0); int8 export by this project.',
   ),
   _voicePack(
     'voice-en-2',

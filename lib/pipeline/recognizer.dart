@@ -5,6 +5,7 @@ import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 import '../catalog/catalog.dart';
 import 'audio_utils.dart';
+import 'punctuation/punctuator.dart';
 import 'utterance_segmenter.dart';
 
 /// Joins a pack folder and a file name relative to it.
@@ -364,5 +365,49 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
   void free() {
     reset();
     _decoder.free();
+  }
+}
+
+/// A [ListenRecognizer] whose final texts get punctuation and capitals from a
+/// [TextRestorer], for a recognizer that writes lower-case text without
+/// punctuation. Live captions stay as the recognizer writes them.
+///
+/// When the restorer fails the recognizer's own text is returned, so a
+/// broken model never loses what was said.
+class PunctuatingRecognizer implements ListenRecognizer {
+  /// Wraps [recognizer]; [free] releases both.
+  PunctuatingRecognizer(this._recognizer, this._punctuator);
+
+  final ListenRecognizer _recognizer;
+  final TextRestorer _punctuator;
+
+  @override
+  void setLanguage(String language) => _recognizer.setLanguage(language);
+
+  @override
+  void accept(Float32List samples) => _recognizer.accept(samples);
+
+  @override
+  String get text => _recognizer.text;
+
+  @override
+  String finish() {
+    final raw = _recognizer.finish();
+    if (raw.trim().isEmpty) return raw;
+    try {
+      final restored = _punctuator.restore(raw).join(' ').trim();
+      return restored.isEmpty ? raw : restored;
+    } on Object {
+      return raw;
+    }
+  }
+
+  @override
+  void reset() => _recognizer.reset();
+
+  @override
+  void free() {
+    _recognizer.free();
+    _punctuator.dispose();
   }
 }

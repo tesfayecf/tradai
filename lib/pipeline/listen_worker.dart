@@ -6,7 +6,9 @@ import 'dart:typed_data';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 import '../catalog/catalog.dart';
+import '../core/ort/ort_api.dart';
 import 'model_cache.dart';
+import 'punctuation/punctuator.dart';
 import 'recognizer.dart';
 import 'utterance_segmenter.dart';
 
@@ -19,6 +21,7 @@ class ListenConfig {
     this.useNemotron = false,
     this.minSilenceSeconds = 0.8,
     this.sherpaLibPath,
+    this.ortLibPath,
   });
 
   /// Folder holding the installed packs, one subfolder per pack id.
@@ -38,6 +41,10 @@ class ListenConfig {
   /// `sherpa_onnx.initBindings`; null on Android and iOS, where the library
   /// is part of the app.
   final String? sherpaLibPath;
+
+  /// Path of the ONNX Runtime library file, which runs the punctuation
+  /// model; null on Android and iOS.
+  final String? ortLibPath;
 }
 
 /// Something the [ListenWorker] reports.
@@ -299,6 +306,11 @@ class _ListenIsolate {
   String _packDir(String packId) =>
       '${_config.packsDir}${Platform.pathSeparator}$packId';
 
+  OrtRuntime? _ort;
+
+  OrtRuntime get _runtime =>
+      _ort ??= OrtRuntime.open(libraryPath: _config.ortLibPath);
+
   void handle(_Command command, void Function() closePort) {
     switch (command) {
       case _SetLanguage(:final id, :final language):
@@ -343,6 +355,8 @@ class _ListenIsolate {
         _segmenter = null;
         try {
           _cache.clear();
+          _ort?.dispose();
+          _ort = null;
           _vad?.free();
         } on Object catch (e) {
           _out.send(_Reply(id, '$e'));
@@ -375,14 +389,28 @@ class _ListenIsolate {
     );
     // A model larger than the budget (Nemotron, 680 MB) evicts every
     // other recognizer and is then loaded on its own: see ModelCache.
+    final punctuation = Catalog.language(language).punctuationPackId;
     final asr = _cache.obtain<ListenRecognizer>(
       model.packId,
-      Catalog.pack(model.packId).memoryBytes,
-      () => ListenRecognizer.fromPack(
-        model,
-        _packDir(model.packId),
-        language: language,
-      ),
+      Catalog.pack(model.packId).memoryBytes +
+          (punctuation == null ? 0 : Catalog.pack(punctuation).memoryBytes),
+      () {
+        final recognizer = ListenRecognizer.fromPack(
+          model,
+          _packDir(model.packId),
+          language: language,
+        );
+        if (punctuation == null) return recognizer;
+        try {
+          return PunctuatingRecognizer(
+            recognizer,
+            Punctuator(_packDir(punctuation), _runtime),
+          );
+        } on Object {
+          recognizer.free();
+          rethrow;
+        }
+      },
       (r) => r.free(),
     );
     asr.setLanguage(language);
