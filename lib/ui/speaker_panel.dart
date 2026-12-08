@@ -3,14 +3,15 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/services.dart';
 import '../catalog/catalog.dart';
 import '../conversation/conversation_controller.dart';
+import 'conversation_view.dart';
 import 'language_selection.dart';
+import 'mic_button.dart';
 import 'packs_screen.dart' show PacksScreen, megabytes;
 import 'ui_strings.dart';
 
@@ -119,7 +120,7 @@ class _SpeakerPanelState extends State<SpeakerPanel> {
             ],
           );
         } else {
-          body = _Conversation(side: _side, controller: controller);
+          body = ConversationView(side: _side, controller: controller);
         }
         // A notice brings its own action; the microphone would only repeat
         // it (or be disabled), and the half is short on small phones.
@@ -339,204 +340,6 @@ class _Notice extends StatelessWidget {
   }
 }
 
-/// The turns and the live caption as chat bubbles, newest at the bottom:
-/// what this person said on the right, what the other said (translated) on
-/// the left.
-class _Conversation extends StatelessWidget {
-  const _Conversation({required this.side, required this.controller});
-
-  final Side side;
-  final ConversationController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final turns = controller.turns.reversed.toList();
-    final mine = controller.activeSide == side;
-    final caption = mine ? controller.partial : '';
-    // Voice detected but no words yet: show that something is coming.
-    final hasCaption = caption.isNotEmpty || (mine && controller.hearing);
-    // Older turns fade out under the language pill instead of being cut.
-    return ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (bounds) => const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Colors.transparent, Colors.black],
-        stops: [0, 0.08],
-      ).createShader(bounds),
-      // A reversed list stays anchored to its bottom edge, so the newest
-      // entry is always in view without scroll code.
-      child: ListView.builder(
-        reverse: true,
-        padding: const EdgeInsets.fromLTRB(12, 16, 12, 4),
-        itemCount: turns.length + (hasCaption ? 1 : 0),
-        itemBuilder: (context, index) {
-          if (hasCaption && index == 0) {
-            return _Caption(text: caption);
-          }
-          final turn = turns[index - (hasCaption ? 1 : 0)];
-          return _TurnTile(
-            turn: turn,
-            side: side,
-            onReplay: controller.canReplay(turn)
-                ? () => controller.replay(turn)
-                : null,
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// A chat bubble on the right ([own]) or on the left.
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.own, required this.child});
-
-  final bool own;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    const round = Radius.circular(20);
-    const tail = Radius.circular(6);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Align(
-        alignment: own ? Alignment.centerRight : Alignment.centerLeft,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: MediaQuery.sizeOf(context).width * 0.8,
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: own
-                  ? scheme.surfaceContainerHighest
-                  : scheme.primaryContainer,
-              borderRadius: BorderRadius.only(
-                topLeft: round,
-                topRight: round,
-                bottomLeft: own ? round : tail,
-                bottomRight: own ? tail : round,
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-              child: child,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Caption extends StatelessWidget {
-  const _Caption({required this.text});
-
-  /// The words so far; empty while only the voice was detected.
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return _Bubble(
-      own: true,
-      child: Text(
-        text.isEmpty ? '…' : '$text …',
-        style: theme.textTheme.bodyLarge?.copyWith(
-          fontStyle: FontStyle.italic,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
-  }
-}
-
-class _TurnTile extends StatelessWidget {
-  const _TurnTile({required this.turn, required this.side, this.onReplay});
-
-  final Turn turn;
-  final Side side;
-
-  /// Plays the spoken translation again; null when there is none.
-  final VoidCallback? onReplay;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final own = turn.speaker == side;
-    final failed = turn.status == TurnStatus.failed;
-    final translation = failed
-        ? (turn.error ?? 'Translation failed')
-        : turn.translation.isEmpty
-        ? '…'
-        : turn.translation;
-    if (own) {
-      // What this person said, and below it what the other person heard.
-      return _Bubble(
-        own: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(turn.source, style: theme.textTheme.bodyLarge),
-            const SizedBox(height: 4),
-            Text(
-              translation,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: failed ? scheme.error : scheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    // What the other person said, translated: the largest text on screen.
-    final onBubble = scheme.onPrimaryContainer;
-    final replay = onReplay;
-    return _Bubble(
-      own: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            translation,
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: failed ? scheme.error : onBubble,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Text(
-                  turn.source,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: onBubble.withValues(alpha: 0.7),
-                  ),
-                ),
-              ),
-              // The person the translation is for can hear it again.
-              if (replay != null)
-                IconButton(
-                  icon: const Icon(Icons.replay, size: 20),
-                  color: onBubble,
-                  tooltip: 'Play again',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: replay,
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-enum _MicState { idle, preparing, waiting, hearing, speaking }
-
 class _MicSection extends StatelessWidget {
   const _MicSection({
     required this.side,
@@ -553,30 +356,30 @@ class _MicSection extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final mine = controller.activeSide == side;
     final listening = mine && controller.phase == ConversationPhase.listening;
-    final _MicState state;
+    final MicState state;
     final String hint;
     var warn = false;
     var emphasize = false;
     if (mine && controller.phase == ConversationPhase.preparing) {
-      (state, hint) = (_MicState.preparing, strings.preparing);
+      (state, hint) = (MicState.preparing, strings.preparing);
     } else if (controller.speaking) {
-      (state, hint) = (_MicState.speaking, strings.speaking);
+      (state, hint) = (MicState.speaking, strings.speaking);
     } else if (listening && controller.hearing) {
-      (state, hint) = (_MicState.hearing, strings.listening);
+      (state, hint) = (MicState.hearing, strings.listening);
     } else if (listening && controller.notHeard == side) {
-      (state, hint) = (_MicState.waiting, strings.notHeard);
+      (state, hint) = (MicState.waiting, strings.notHeard);
       warn = true;
     } else if (listening) {
       final handedOver = controller.handedOver == side;
       (state, hint) = (
-        _MicState.waiting,
+        MicState.waiting,
         handedOver ? strings.yourTurn : strings.speakNow,
       );
       emphasize = true;
     } else if (controller.busy.contains(side)) {
-      (state, hint) = (_MicState.idle, strings.translating);
+      (state, hint) = (MicState.idle, strings.translating);
     } else {
-      (state, hint) = (_MicState.idle, strings.tap);
+      (state, hint) = (MicState.idle, strings.tap);
     }
     final style = Theme.of(context).textTheme.bodyLarge?.copyWith(
       color: warn ? scheme.error : (emphasize ? scheme.primary : null),
@@ -589,9 +392,9 @@ class _MicSection extends StatelessWidget {
         children: [
           // Room for the level ring, so it never covers the hint.
           SizedBox.square(
-            dimension: _MicButtonState.outerSize,
+            dimension: MicButton.outerSize,
             child: Center(
-              child: _MicButton(
+              child: MicButton(
                 state: state,
                 level: controller.inputLevel,
                 onPressed: () => controller.tap(side),
@@ -615,163 +418,6 @@ class _MicSection extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// The round microphone button, 80 dp wide.
-///
-/// Listening, a ring around it follows the microphone level, so people see
-/// that they are heard; it breathes slowly while waiting for a voice.
-class _MicButton extends StatefulWidget {
-  const _MicButton({
-    required this.state,
-    required this.level,
-    required this.onPressed,
-  });
-
-  final _MicState state;
-  final ValueListenable<double> level;
-  final VoidCallback onPressed;
-
-  @override
-  State<_MicButton> createState() => _MicButtonState();
-}
-
-class _MicButtonState extends State<_MicButton>
-    with SingleTickerProviderStateMixin {
-  static const double _size = 80;
-
-  /// The button with its largest ring.
-  static const double outerSize = 102;
-
-  late final AnimationController _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  );
-
-  bool get _animated => switch (widget.state) {
-    _MicState.waiting || _MicState.hearing || _MicState.speaking => true,
-    _ => false,
-  };
-
-  @override
-  void initState() {
-    super.initState();
-    _syncPulse();
-  }
-
-  @override
-  void didUpdateWidget(_MicButton oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _syncPulse();
-  }
-
-  void _syncPulse() {
-    if (_animated) {
-      if (!_pulse.isAnimating) unawaited(_pulse.repeat(reverse: true));
-    } else {
-      _pulse.stop();
-      _pulse.value = 0;
-    }
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final state = widget.state;
-    final listening = state == _MicState.waiting || state == _MicState.hearing;
-    final ringColor = state == _MicState.speaking
-        ? scheme.tertiary
-        : scheme.primary;
-    // Idle is a tonal button, listening the strong primary colour, speaking
-    // the tertiary one: three states that differ at a glance.
-    final background = switch (state) {
-      _MicState.waiting || _MicState.hearing => scheme.primary,
-      _MicState.speaking => scheme.tertiary,
-      _ => scheme.primaryContainer,
-    };
-    final foreground = switch (state) {
-      _MicState.waiting || _MicState.hearing => scheme.onPrimary,
-      _MicState.speaking => scheme.onTertiary,
-      _ => scheme.onPrimaryContainer,
-    };
-    final icon = switch (state) {
-      _MicState.speaking => Icons.stop_rounded,
-      _MicState.hearing => Icons.graphic_eq,
-      _ => Icons.mic,
-    };
-    return Semantics(
-      button: true,
-      label: switch (state) {
-        _MicState.idle => 'Start listening',
-        _MicState.preparing => 'Loading',
-        _MicState.waiting => 'Stop listening',
-        _MicState.hearing => 'Finish speaking',
-        _MicState.speaking => 'Stop speaking',
-      },
-      excludeSemantics: true,
-      child: SizedBox(
-        width: _size,
-        height: _size,
-        child: AnimatedBuilder(
-          animation: Listenable.merge([_pulse, widget.level]),
-          builder: (context, child) {
-            final level = listening ? widget.level.value : 0.0;
-            final breathe = _animated ? 0.06 * _pulse.value : 0.0;
-            // At most outerSize / _size.
-            final scale = 1 + breathe + 0.2 * level;
-            return Stack(
-              alignment: Alignment.center,
-              clipBehavior: Clip.none,
-              children: [
-                if (_animated)
-                  Transform.scale(
-                    scale: scale,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: ringColor.withValues(alpha: 0.16 + 0.24 * level),
-                      ),
-                      child: const SizedBox.square(dimension: _size),
-                    ),
-                  ),
-                child!,
-              ],
-            );
-          },
-          child: Material(
-            color: background,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: state != _MicState.preparing ? widget.onPressed : null,
-              child: SizedBox.square(
-                dimension: _size,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    if (state == _MicState.preparing)
-                      SizedBox.expand(
-                        child: CircularProgressIndicator(
-                          strokeWidth: 3,
-                          color: scheme.primary,
-                        ),
-                      ),
-                    Icon(icon, size: 36, color: foreground),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
