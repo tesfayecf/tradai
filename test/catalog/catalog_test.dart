@@ -167,6 +167,12 @@ void main() {
         }
       }
       expect(Catalog.recognizers[englishAsrPackId]!.windowed, isTrue);
+      // Beam search is for the streaming models it was measured on, not Nemotron.
+      for (final model in Catalog.recognizers.values.where(
+        (m) => m.kind == AsrKind.streamingTransducer,
+      )) {
+        expect(model.beamSearch, model.packId != nemotronPackId);
+      }
       expect(Catalog.recognizers[catalanAsrPackId]!.windowed, isFalse);
       expect(Catalog.recognizers[englishAsrPackId]!.captionShare, 1 / 6);
       expect(Catalog.recognizers[catalanAsrPackId]!.captionShare, 1 / 10);

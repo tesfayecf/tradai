@@ -18,7 +18,9 @@ greedy search. Piper voices were int8 and the Spanish one (davefx) was the weake
 ## Decision
 
 1. **Beam search for streaming recognizers.** `OnlineRecognizerConfig` uses
-   `modified_beam_search` with `maxActivePaths: 8`.
+   `modified_beam_search` with `maxActivePaths: 8`, except for Nemotron (`AsrModel.beamSearch`),
+   which uses greedy search: on it the beam made more word errors, cost more and made the final text
+   lose its last words four times as often (table below).
 2. **English uses NVIDIA's Parakeet-TDT 110M** (sherpa-onnx's int8 export, pack `asr-en-2`) through
    the offline NeMo transducer path of [decision 0016](0016-a-faster-recognizer-for-catalan.md).
    It writes capitals and punctuation.
@@ -43,6 +45,9 @@ Measured on the development machine:
 | Beam 8, Slovak (100 utterances) | 11.0 % | 9.7 % |
 | Beam 8, Spanish (100 utterances) | 6.6 % | 6.5 % |
 | Compute of beam 8 | 0.020–0.035 | 0.027–0.038 of real time |
+| Beam 8 on Nemotron English (60 FLEURS utterances), **not adopted** | WER 12.8 %, compute 0.140, final text 179 ms after the end | 14.9 %, 0.186, 224 ms |
+| Beam 8 on Nemotron Spanish (60 utterances), **not adopted** | WER 6.2 %, compute 0.139, 183 ms | 6.4 %, 0.188, 243 ms |
+| Beam 8 on Nemotron Spanish, one synthesized sentence 160 times: final texts that do not end with its last word, **not adopted** | 7 of 160 | 28 of 160 (at 0.8, 1.5 and 3.0 s of padding alike) |
 | Parakeet vs Kroko beam 8, English (60 utterances) | 13.9 % | 8.5 % (8.0 % with beam) |
 | Spanish voice, int8: davefx → claude | UTMOS 2.37, round-trip WER 3.9 % | UTMOS 3.24, 3.0 % |
 | fp32 instead of int8 | UTMOS en 4.30 → 4.47, es 3.24 → 3.48, ca 3.06 → 3.20 | RTF 0.107 → 0.038 (es), 0.106 → 0.037 (en) |
@@ -62,6 +67,9 @@ drops by 40 %. For the Slovak voice noise scales 0.3/0.8 gave a little better UT
 - **NeMo streaming English models** (480 and 1040 ms chunks, 60 FLEURS utterances): WER 34.6 % and
   23.9 %, worse than Kroko (13.9 %). Not used.
 - **A beam for the Catalan Conformer:** 5.41 % against 5.28 % greedy and slower. Not used.
+- **A beam for Nemotron:** worse on every measure above (`asr_bench.py` kinds `streaming` and
+  `streaming-beam`); found when the Nemotron Spanish round-trip test failed in 2 of 20 runs with the
+  beam and in none of 40 without it.
 - **Moonshine for Spanish** (3.7 % WER on 60 utterances, but 1.6 s to the final text against 37 ms
   for Kroko): too slow for the timing constraint.
 - **Other voices** (English lessac, ryan, libritts_r, hfc_female; Spanish miro, sharvard, ald,

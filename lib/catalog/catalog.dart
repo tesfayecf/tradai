@@ -137,6 +137,7 @@ class AsrModel {
     required this.tokens,
     required this.languages,
     this.languageOptions = const {},
+    this.beamSearch = true,
   }) : kind = AsrKind.streamingTransducer,
        captionShare = null,
        windowed = false;
@@ -152,7 +153,8 @@ class AsrModel {
     this.captionShare = 1 / 6,
     this.windowed = false,
   }) : kind = AsrKind.offlineNemoTransducer,
-       languageOptions = const {};
+       languageOptions = const {},
+       beamSearch = false;
 
   /// Pack holding the model.
   final String packId;
@@ -178,6 +180,12 @@ class AsrModel {
   /// For multilingual streaming models: value of the per-stream `language`
   /// option for each language code. Empty for the other models.
   final Map<String, String> languageOptions;
+
+  /// For a streaming model: whether it decodes with a beam of 8 hypotheses
+  /// instead of greedy search (decision 0017). Nemotron does not: the beam made
+  /// its final texts lose their last words about four times as often (28 of 160
+  /// synthesized sentences against 7).
+  final bool beamSearch;
 
   /// For an offline model: the most time its live captions may take, as a
   /// fraction of the audio heard so far in the utterance. Each caption decodes
@@ -451,6 +459,7 @@ class Catalog {
       // Slovak's own recognizer (decision 0014), so it is not offered for it.
       languages: {'en', 'es', 'fr', 'de'},
       languageOptions: {'en': 'en', 'es': 'es', 'fr': 'fr', 'de': 'de'},
+      beamSearch: false,
     ),
     catalanAsrPackId: AsrModel.nemoTransducer(
       packId: catalanAsrPackId,

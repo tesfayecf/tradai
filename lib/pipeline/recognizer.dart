@@ -151,8 +151,11 @@ class SherpaStreamingRecognizer implements ListenRecognizer {
              debug: false,
            ),
            // A beam of 8 hypotheses costs about 10 % more compute and made 2 to
-           // 17 % fewer word errors than greedy search in our benchmark (decision 0017).
-           decodingMethod: 'modified_beam_search',
+           // 17 % fewer word errors than greedy search in our benchmark
+           // (decision 0017), except for Nemotron, which it hurt.
+           decodingMethod: model.beamSearch
+               ? 'modified_beam_search'
+               : 'greedy_search',
            maxActivePaths: 8,
            // The voice activity detector ends utterances, not the recognizer.
            enableEndpoint: false,
