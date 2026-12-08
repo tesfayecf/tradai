@@ -60,7 +60,7 @@ void main() {
         final language = Catalog.language(code);
         expect(language.nativeName, native);
         expect(language.asrPackId, asr);
-        expect(language.voicePackId, 'voice-$code');
+        expect(language.voicePackId, startsWith('voice-$code'));
         expect(Catalog.voiceFor(code).language, code);
         expect(Catalog.voiceFor(code).espeakVoice, code);
       }
@@ -97,6 +97,26 @@ void main() {
       }
     });
 
+    test('English uses the offline Parakeet, Spanish and Slovak stream', () {
+      final english = Catalog.recognizers[englishAsrPackId]!;
+      expect(english.kind, AsrKind.offlineNemoTransducer);
+      expect(english.languages, {'en'});
+      expect(Catalog.language('en').asrPackId, englishAsrPackId);
+      expect(
+        Catalog.pack(englishAsrPackId).memoryBytes,
+        131113202 + 3955863 + 1411403,
+      );
+      expect(Catalog.pack(englishAsrPackId).licence, contains('CC BY 4.0'));
+      expect(
+        Catalog.recognizerFor('en', useNemotron: false).packId,
+        englishAsrPackId,
+      );
+      expect(
+        Catalog.recognizerFor('es', useNemotron: false).kind,
+        AsrKind.streamingTransducer,
+      );
+    });
+
     test('recognizerFor picks the Catalan model, with or without '
         'Nemotron', () {
       for (final nemotron in [false, true]) {
@@ -120,7 +140,7 @@ void main() {
       );
     });
 
-    test('Nemotron still serves the languages with a streaming recognizer', () {
+    test('Nemotron still serves the languages with their own recognizers', () {
       for (final code in ['en', 'es', 'fr', 'de']) {
         expect(
           Catalog.recognizerFor(code, useNemotron: true).packId,
@@ -128,7 +148,7 @@ void main() {
         );
         expect(
           Catalog.recognizerFor(code, useNemotron: false).packId,
-          'asr-$code',
+          Catalog.language(code).asrPackId,
         );
       }
       expect(
@@ -175,7 +195,7 @@ void main() {
           vadPackId,
           catalanAsrPackId,
           'asr-sk',
-          'voice-ca',
+          'voice-ca-2',
           'voice-sk',
           'mt-ca-en',
           'mt-en-sk',
@@ -322,7 +342,7 @@ void main() {
           vadPackId,
           'asr-es',
           'asr-fr',
-          'voice-es',
+          'voice-es-2',
           'voice-fr',
           'mt-es-en',
           'mt-en-fr',

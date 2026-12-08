@@ -299,6 +299,9 @@ const nemotronPackId = 'asr-nemotron-3.5-streaming';
 /// Pack id of the offline Catalan recognizer.
 const catalanAsrPackId = 'asr-ca';
 
+/// Pack id of the offline English recognizer.
+const englishAsrPackId = 'asr-en-2';
+
 /// Pack id of the translation direction [from] → [to].
 String translationPackId(String from, String to) => 'mt-$from-$to';
 
@@ -312,15 +315,15 @@ class Catalog {
       code: 'en',
       englishName: 'English',
       nativeName: 'English',
-      asrPackId: 'asr-en',
-      voicePackId: 'voice-en',
+      asrPackId: englishAsrPackId,
+      voicePackId: 'voice-en-2',
     ),
     Language(
       code: 'es',
       englishName: 'Spanish',
       nativeName: 'Español',
       asrPackId: 'asr-es',
-      voicePackId: 'voice-es',
+      voicePackId: 'voice-es-2',
     ),
     Language(
       code: 'fr',
@@ -341,7 +344,7 @@ class Catalog {
       englishName: 'Catalan',
       nativeName: 'Català',
       asrPackId: catalanAsrPackId,
-      voicePackId: 'voice-ca',
+      voicePackId: 'voice-ca-2',
     ),
     Language(
       code: 'sk',
@@ -360,11 +363,11 @@ class Catalog {
 
   /// Recognizers by pack id.
   static const Map<String, AsrModel> recognizers = {
-    'asr-en': AsrModel(
-      packId: 'asr-en',
-      encoder: 'encoder.onnx',
-      decoder: 'decoder.onnx',
-      joiner: 'joiner.onnx',
+    englishAsrPackId: AsrModel.nemoTransducer(
+      packId: englishAsrPackId,
+      encoder: 'encoder.int8.onnx',
+      decoder: 'decoder.int8.onnx',
+      joiner: 'joiner.int8.onnx',
       tokens: 'tokens.txt',
       languages: {'en'},
     ),
@@ -423,21 +426,21 @@ class Catalog {
 
   /// Voices by pack id.
   static const Map<String, VoiceModel> voices = {
-    'voice-en': VoiceModel(
-      packId: 'voice-en',
+    'voice-en-2': VoiceModel(
+      packId: 'voice-en-2',
       model: 'en_US-amy-medium.onnx',
       modelConfig: 'en_US-amy-medium.onnx.json',
       tokens: 'tokens.txt',
       language: 'en',
       espeakVoice: 'en-us',
     ),
-    'voice-es': VoiceModel(
-      packId: 'voice-es',
-      model: 'es_ES-davefx-medium.onnx',
-      modelConfig: 'es_ES-davefx-medium.onnx.json',
+    'voice-es-2': VoiceModel(
+      packId: 'voice-es-2',
+      model: 'es_MX-claude-high.onnx',
+      modelConfig: 'es_MX-claude-high.onnx.json',
       tokens: 'tokens.txt',
       language: 'es',
-      espeakVoice: 'es',
+      espeakVoice: 'es-419',
     ),
     'voice-fr': VoiceModel(
       packId: 'voice-fr',
@@ -455,8 +458,8 @@ class Catalog {
       language: 'de',
       espeakVoice: 'de',
     ),
-    'voice-ca': VoiceModel(
-      packId: 'voice-ca',
+    'voice-ca-2': VoiceModel(
+      packId: 'voice-ca-2',
       model: 'ca_ES-upc_ona-medium.onnx',
       modelConfig: 'ca_ES-upc_ona-medium.onnx.json',
       tokens: 'tokens.txt',
@@ -533,6 +536,30 @@ class Catalog {
       translations[translationPackId(from, pivotLanguage)]!,
       translations[translationPackId(pivotLanguage, to)]!,
     ];
+  }
+
+  /// The memory the models of a conversation between [a] and [b] take once
+  /// loaded: the recognizers (`listen`, held by the listen isolate) and the
+  /// translators and voices (`speak`, held by the speak isolate). The voice
+  /// activity detector is small and stays outside both.
+  static ({int listen, int speak}) memoryNeeds(
+    String a,
+    String b, {
+    required bool useNemotron,
+  }) {
+    var listen = 0;
+    var speak = 0;
+    for (final pack in requiredPacks(a, b, useNemotron: useNemotron)) {
+      switch (pack.kind) {
+        case PackKind.asr:
+          listen += pack.memoryBytes;
+        case PackKind.translation || PackKind.voice:
+          speak += pack.memoryBytes;
+        case PackKind.vad:
+          break;
+      }
+    }
+    return (listen: listen, speak: speak);
   }
 
   /// Every pack a conversation between [a] and [b] needs, in download order.
@@ -678,12 +705,13 @@ final List<ModelPack> _packs = [
     licence: 'Silero VAD (MIT).',
   ),
   _asrPack(
-    'asr-en',
+    englishAsrPackId,
     'Speech recognition English',
-    'sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06',
-    57267600,
-    70092599 + 617488 + 336817,
-    'Kroko streaming Zipformer (see README in the pack).',
+    'sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8',
+    108035095,
+    131113202 + 3955863 + 1411403,
+    'NVIDIA Parakeet-TDT 110M (CC BY 4.0), int8 conversion by the sherpa-onnx '
+        'project.',
   ),
   _asrPack(
     'asr-es',
@@ -756,18 +784,18 @@ final List<ModelPack> _packs = [
         '(CC BY 4.0); int8 export by this project.',
   ),
   _voicePack(
-    'voice-en',
+    'voice-en-2',
     'Voice English (Amy)',
-    'vits-piper-en_US-amy-medium-int8',
-    21028122,
-    18681741,
+    'vits-piper-en_US-amy-medium',
+    67223746,
+    63201425,
   ),
   _voicePack(
-    'voice-es',
-    'Voice Spanish (Davefx)',
-    'vits-piper-es_ES-davefx-medium-int8',
-    21171632,
-    18579718,
+    'voice-es-2',
+    'Voice Spanish (Claude)',
+    'vits-piper-es_MX-claude-high',
+    67207890,
+    62949322,
   ),
   _voicePack(
     'voice-fr',
@@ -784,11 +812,11 @@ final List<ModelPack> _packs = [
     18579705,
   ),
   _voicePack(
-    'voice-ca',
+    'voice-ca-2',
     'Voice Catalan (Ona)',
-    'vits-piper-ca_ES-upc_ona-medium-int8',
-    21037706,
-    18579711,
+    'vits-piper-ca_ES-upc_ona-medium',
+    67223188,
+    63149192,
     licence:
         'Piper voice upc_ona; dataset CC BY-SA 3.0 ES (see the MODEL_CARD '
         'in the pack).',

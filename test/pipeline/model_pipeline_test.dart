@@ -196,7 +196,7 @@ void main() {
         roundTrip(
           language: 'en',
           text: 'Good morning, where is the train station?',
-          asrModel: Catalog.recognizers['asr-en']!,
+          asrModel: Catalog.recognizers[englishAsrPackId]!,
           expected: ['morning', 'station'],
         );
       },
@@ -303,7 +303,12 @@ void main() {
     test(
       'ListenWorker loads the Catalan recognizer and switches back',
       () async {
-        _requirePacks([vadPackId, catalanAsrPackId, 'asr-en', 'asr-sk']);
+        _requirePacks([
+          vadPackId,
+          catalanAsrPackId,
+          englishAsrPackId,
+          'asr-sk',
+        ]);
         final spoken = _speak('ca', sentences['ca']!.$1);
         final worker = await ListenWorker.spawn(
           ListenConfig(
@@ -541,7 +546,11 @@ void main() {
   test(
     'ListenWorker recognizes synthesized English in an isolate',
     () async {
-      _requirePacks([vadPackId, 'asr-en', Catalog.voiceFor('en').packId]);
+      _requirePacks([
+        vadPackId,
+        englishAsrPackId,
+        Catalog.voiceFor('en').packId,
+      ]);
       final spoken = _speak('en', 'Good morning, where is the train station?');
       final worker = await ListenWorker.spawn(
         ListenConfig(
