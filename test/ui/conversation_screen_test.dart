@@ -6,10 +6,12 @@ import 'package:tradai/app/services.dart';
 import 'package:tradai/catalog/pack_store.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
 import 'package:tradai/core/storage/settings_store.dart';
+import 'package:tradai/link/link_service.dart';
 import 'package:tradai/ui/conversation_screen.dart';
 import 'package:tradai/ui/speaker_panel.dart';
 
 import '../conversation/fakes.dart';
+import '../link/fakes.dart' show FakeDiscovery, FakeNetwork;
 
 import 'package:tradai/pipeline/listen_worker.dart';
 
@@ -42,6 +44,7 @@ void main() {
         settings: settings,
         packs: packs,
         controller: controller,
+        link: LinkService(discovery: FakeDiscovery(FakeNetwork())),
       );
     });
   }
@@ -55,6 +58,7 @@ void main() {
   }
 
   tearDown(() {
+    services.link.dispose();
     services.controller.dispose();
     services.packs.dispose();
     services.settings.dispose();

@@ -8,10 +8,12 @@ import 'package:tradai/app/services.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
 import 'package:tradai/core/platform/native_bridge.dart';
 import 'package:tradai/core/storage/settings_store.dart';
+import 'package:tradai/link/link_service.dart';
 import 'package:tradai/ui/packs_screen.dart';
 import 'package:tradai/ui/settings_screen.dart';
 
 import '../conversation/fakes.dart';
+import '../link/fakes.dart' show FakeDiscovery, FakeNetwork;
 
 Finder nemotronSwitch() => find.ancestor(
   of: find.textContaining('Nemotron'),
@@ -40,6 +42,7 @@ void main() {
           listenFactory: (_) async => FakeListen(),
           speakFactory: () async => FakeSpeak(),
         ),
+        link: LinkService(discovery: FakeDiscovery(FakeNetwork())),
       );
     });
   }
@@ -57,6 +60,7 @@ void main() {
   }
 
   tearDown(() {
+    services.link.dispose();
     services.controller.dispose();
     services.packs.dispose();
     services.settings.dispose();
