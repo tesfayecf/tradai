@@ -90,15 +90,18 @@ abstract interface class ListenRecognizer implements StreamingRecognizer {
     AsrModel model,
     String packDir, {
     String? language,
+    double paddingSeconds = SherpaStreamingRecognizer.defaultPaddingSeconds,
   }) => switch (model.kind) {
     AsrKind.streamingTransducer => SherpaStreamingRecognizer(
       model,
       packDir,
       language: language,
+      paddingSeconds: paddingSeconds,
     ),
     AsrKind.offlineNemoTransducer => OfflineBufferedRecognizer(
       SherpaOfflineDecoder(model, packDir),
       languages: model.languages,
+      minPartialInterval: const Duration(milliseconds: 400),
     ),
   };
 }
@@ -114,27 +117,32 @@ class SherpaStreamingRecognizer implements ListenRecognizer {
   /// [AsrModel.languages]); it is mapped through [AsrModel.languageOptions]
   /// to the value of the stream's `language` option. Single-language models
   /// ignore it.
-  SherpaStreamingRecognizer(this.model, String packDir, {String? language})
-    : _recognizer = sherpa.OnlineRecognizer(
-        sherpa.OnlineRecognizerConfig(
-          model: sherpa.OnlineModelConfig(
-            transducer: sherpa.OnlineTransducerModelConfig(
-              encoder: _inPack(packDir, model.encoder),
-              decoder: _inPack(packDir, model.decoder),
-              joiner: _inPack(packDir, model.joiner),
-            ),
-            tokens: _inPack(packDir, model.tokens),
-            numThreads: 2,
-            debug: false,
-          ),
-          // A beam of 8 hypotheses costs about 10 % more compute and made 2 to
-          // 17 % fewer word errors than greedy search in our benchmark (decision 0017).
-          decodingMethod: 'modified_beam_search',
-          maxActivePaths: 8,
-          // The voice activity detector ends utterances, not the recognizer.
-          enableEndpoint: false,
-        ),
-      ) {
+  SherpaStreamingRecognizer(
+    this.model,
+    String packDir, {
+    String? language,
+    double paddingSeconds = defaultPaddingSeconds,
+  }) : _paddingSamples = (_sampleRate * paddingSeconds).round(),
+       _recognizer = sherpa.OnlineRecognizer(
+         sherpa.OnlineRecognizerConfig(
+           model: sherpa.OnlineModelConfig(
+             transducer: sherpa.OnlineTransducerModelConfig(
+               encoder: _inPack(packDir, model.encoder),
+               decoder: _inPack(packDir, model.decoder),
+               joiner: _inPack(packDir, model.joiner),
+             ),
+             tokens: _inPack(packDir, model.tokens),
+             numThreads: 2,
+             debug: false,
+           ),
+           // A beam of 8 hypotheses costs about 10 % more compute and made 2 to
+           // 17 % fewer word errors than greedy search in our benchmark (decision 0017).
+           decodingMethod: 'modified_beam_search',
+           maxActivePaths: 8,
+           // The voice activity detector ends utterances, not the recognizer.
+           enableEndpoint: false,
+         ),
+       ) {
     _stream = _recognizer.createStream();
     if (model.isMultilingual) {
       setLanguage(language ?? model.languages.first);
@@ -150,11 +158,13 @@ class SherpaStreamingRecognizer implements ListenRecognizer {
 
   static const int _sampleRate = 16000;
 
-  /// Silence fed before the final result is read. The streaming models lag
-  /// by a chunk plus look-ahead: with the detector's 0.6 s of trailing
-  /// silence plus 0.5 s the last syllables were missing in 1 of 10 runs, with
-  /// 1.0 s or more in none of 20. Padding costs only a little decoding time.
-  static const int _paddingSamples = _sampleRate * 3 ~/ 2;
+  /// Seconds of silence fed before the final result is read when the
+  /// utterance ends. The streaming models lag by a chunk plus look-ahead:
+  /// with the detector's 0.6 s of trailing silence plus 0.5 s the last
+  /// syllables were missing in 1 of 10 runs, with 1.0 s or more in none of 20.
+  static const double defaultPaddingSeconds = 1.5;
+
+  final int _paddingSamples;
 
   /// Selects the language of a multilingual model for the next audio.
   ///
@@ -179,6 +189,13 @@ class SherpaStreamingRecognizer implements ListenRecognizer {
   void accept(Float32List samples) {
     _stream.acceptWaveform(samples: samples, sampleRate: _sampleRate);
   }
+
+  // The quiet audio is decoded as it arrives; nothing to prepare.
+  @override
+  void anticipateEnd() {}
+
+  @override
+  void speechResumed() {}
 
   @override
   String get text {
@@ -295,26 +312,46 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
     this._decoder, {
     this.sampleRate = 16000,
     this.partialInterval = const Duration(milliseconds: 1200),
+    Duration? minPartialInterval,
     this.languages,
-  }) : _intervalSamples =
-           sampleRate * partialInterval.inMicroseconds ~/ 1000000;
+    int Function()? microseconds,
+  }) : minPartialInterval = minPartialInterval ?? partialInterval,
+       _micros = microseconds ?? (() => DateTime.now().microsecondsSinceEpoch),
+       _intervalSamples =
+           sampleRate *
+           (minPartialInterval ?? partialInterval).inMicroseconds ~/
+           1000000;
 
   final OfflineDecoder _decoder;
 
   /// Sample rate of the audio fed in.
   final int sampleRate;
 
-  /// Minimum amount of new audio between two caption decodes.
+  /// The most new audio between two caption decodes.
+  ///
+  /// With a shorter [minPartialInterval] the interval adapts: twice the time
+  /// the last decode took, between the two, so a fast device updates the
+  /// caption often and a slow one is never kept busy by captions.
   final Duration partialInterval;
+
+  /// The least new audio between two caption decodes; [partialInterval] when
+  /// not given (a fixed interval).
+  final Duration minPartialInterval;
+
+  final int Function() _micros;
 
   /// Languages [setLanguage] accepts, or null for any.
   final Set<String>? languages;
 
-  final int _intervalSamples;
+  int _intervalSamples;
   final List<Float32List> _chunks = [];
   int _bufferedSamples = 0;
   int _decodedAtSamples = 0;
   String _lastText = '';
+
+  // The decode made ahead of the end of the utterance, valid while only quiet
+  // audio follows it.
+  String? _anticipated;
 
   /// Seconds of audio buffered for the current utterance.
   double get bufferedSeconds => _bufferedSamples / sampleRate;
@@ -337,7 +374,9 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
 
   @override
   String get text {
-    if (_bufferedSamples - _decodedAtSamples >= _intervalSamples) {
+    // After anticipateEnd only quiet audio arrives: the caption stands.
+    if (_anticipated == null &&
+        _bufferedSamples - _decodedAtSamples >= _intervalSamples) {
       _lastText = _decodeBuffer();
       _decodedAtSamples = _bufferedSamples;
     }
@@ -345,8 +384,22 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
   }
 
   @override
+  void anticipateEnd() {
+    if (_bufferedSamples == 0 || _anticipated != null) return;
+    final text = _decodeBuffer();
+    _anticipated = text.trim();
+    // It is also the freshest caption.
+    _lastText = text;
+    _decodedAtSamples = _bufferedSamples;
+  }
+
+  @override
+  void speechResumed() => _anticipated = null;
+
+  @override
   String finish() {
-    final result = _bufferedSamples == 0 ? '' : _decodeBuffer().trim();
+    final result =
+        _anticipated ?? (_bufferedSamples == 0 ? '' : _decodeBuffer().trim());
     reset();
     return result;
   }
@@ -357,9 +410,20 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
     _bufferedSamples = 0;
     _decodedAtSamples = 0;
     _lastText = '';
+    _anticipated = null;
   }
 
-  String _decodeBuffer() => _decoder.decode(concatFloat32(_chunks), sampleRate);
+  String _decodeBuffer() {
+    final start = _micros();
+    final text = _decoder.decode(concatFloat32(_chunks), sampleRate);
+    final took = Duration(microseconds: _micros() - start);
+    final interval = Duration(microseconds: 2 * took.inMicroseconds);
+    final clamped = interval < minPartialInterval
+        ? minPartialInterval
+        : (interval > partialInterval ? partialInterval : interval);
+    _intervalSamples = sampleRate * clamped.inMicroseconds ~/ 1000000;
+    return text;
+  }
 
   @override
   void free() {
@@ -389,6 +453,12 @@ class PunctuatingRecognizer implements ListenRecognizer {
 
   @override
   String get text => _recognizer.text;
+
+  @override
+  void anticipateEnd() => _recognizer.anticipateEnd();
+
+  @override
+  void speechResumed() => _recognizer.speechResumed();
 
   @override
   String finish() {

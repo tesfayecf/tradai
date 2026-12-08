@@ -175,4 +175,98 @@ void main() {
     expect(decoder.freed, isTrue);
     expect(recognizer.bufferedSeconds, 0);
   });
+  group('anticipating the end', () {
+    test('decodes ahead and finish returns that text without decoding', () {
+      decoder.answer = (samples) => ' text ${samples.length} ';
+      recognizer.accept(_seconds(2));
+      recognizer.anticipateEnd();
+      expect(decoder.decodedLengths, [32000]);
+      // Quiet audio follows; it does not change the text.
+      recognizer.accept(_seconds(0.5, value: 0));
+      expect(recognizer.finish(), 'text 32000');
+      expect(decoder.decodedLengths, [32000]);
+      expect(recognizer.bufferedSeconds, 0);
+    });
+
+    test('is done once per quiet run', () {
+      recognizer.accept(_seconds(2));
+      recognizer.anticipateEnd();
+      recognizer.anticipateEnd();
+      expect(decoder.decodedLengths, hasLength(1));
+    });
+
+    test('the caption stands and is not decoded again while quiet', () {
+      recognizer.accept(_seconds(1));
+      recognizer.anticipateEnd();
+      expect(recognizer.text, 'text 16000');
+      recognizer.accept(_seconds(3, value: 0));
+      expect(recognizer.text, 'text 16000');
+      expect(decoder.decodedLengths, [16000]);
+    });
+
+    test('speech after it makes finish decode everything again', () {
+      recognizer.accept(_seconds(1));
+      recognizer.anticipateEnd();
+      recognizer.speechResumed();
+      recognizer.accept(_seconds(1));
+      expect(recognizer.finish(), 'text 32000');
+      expect(decoder.decodedLengths, [16000, 32000]);
+    });
+
+    test('an empty buffer decodes nothing', () {
+      recognizer.anticipateEnd();
+      expect(decoder.decodedLengths, isEmpty);
+      expect(recognizer.finish(), '');
+    });
+
+    test('the next utterance is not served the old text', () {
+      recognizer.accept(_seconds(1));
+      recognizer.anticipateEnd();
+      recognizer.finish();
+      recognizer.accept(_seconds(2));
+      expect(recognizer.finish(), 'text 32000');
+    });
+  });
+
+  group('adaptive caption interval', () {
+    test('follows twice the decode time between the two limits', () {
+      var now = 0;
+      var decodeMicros = 100000; // 0.1 s per decode
+      final slow = _FakeDecoder();
+      final adaptive = OfflineBufferedRecognizer(
+        slow,
+        minPartialInterval: const Duration(milliseconds: 400),
+        microseconds: () => now,
+      );
+      slow.answer = (samples) {
+        now += decodeMicros;
+        return 'text ${samples.length}';
+      };
+      // The first caption comes after the minimum interval.
+      adaptive.accept(_seconds(0.4));
+      expect(adaptive.text, 'text 6400');
+      // A 0.1 s decode makes the next interval 0.4 s (twice 0.1 is below the
+      // minimum).
+      adaptive.accept(_seconds(0.4));
+      expect(adaptive.text, 'text 12800');
+      // A 0.5 s decode makes it 1.0 s.
+      decodeMicros = 500000;
+      adaptive.accept(_seconds(0.4));
+      expect(adaptive.text, 'text 19200');
+      adaptive.accept(_seconds(0.9));
+      expect(adaptive.text, 'text 19200');
+      adaptive.accept(_seconds(0.1));
+      expect(adaptive.text, 'text 35200');
+      // A very slow decode is capped at the maximum interval, 1.2 s: the
+      // next decode, after 1.0 s, takes 5 s.
+      decodeMicros = 5000000;
+      adaptive.accept(_seconds(1.0));
+      expect(adaptive.text, 'text 51200');
+      adaptive.accept(_seconds(1.1));
+      expect(adaptive.text, 'text 51200');
+      adaptive.accept(_seconds(0.1));
+      expect(adaptive.text, 'text 70400');
+      expect(slow.decodedLengths, hasLength(6));
+    });
+  });
 }

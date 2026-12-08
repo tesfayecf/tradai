@@ -183,7 +183,11 @@ void main() {
       final again = _recognize(segmenter, spoken.audio);
       expect(again.finals, hasLength(1), reason: '${again.events}');
       for (final word in expected) {
-        expect(again.finals.single.toLowerCase(), contains(word));
+        expect(
+          again.finals.single.toLowerCase(),
+          contains(word),
+          reason: '${again.events}',
+        );
       }
     } finally {
       asr.free();

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'audio_utils.dart';
@@ -32,6 +33,16 @@ abstract interface class StreamingRecognizer {
 
   /// Drops the current utterance without producing a result.
   void reset();
+
+  /// Tells the recognizer that the audio has gone quiet and the utterance
+  /// will probably end soon, so it may do the work of [finish] ahead of time
+  /// (an offline recognizer decodes the whole utterance now, while the
+  /// detector still waits out the pause). Audio fed after this call and
+  /// before [finish] is quiet; if speech returns, [speechResumed] follows.
+  void anticipateEnd();
+
+  /// Speech returned after [anticipateEnd]: whatever was prepared is stale.
+  void speechResumed();
 }
 
 /// Something that happened while segmenting audio into utterances.
@@ -89,7 +100,11 @@ class UtteranceSegmenter {
     int sampleRate = 16000,
     Duration preRoll = const Duration(milliseconds: 400),
     Duration maxUtterance = const Duration(seconds: 20),
-  }) : _preRollSamples = sampleRate * preRoll.inMicroseconds ~/ 1000000,
+    Duration? anticipateAfter = const Duration(milliseconds: 200),
+  }) : _anticipateSamples = anticipateAfter == null
+           ? null
+           : sampleRate * anticipateAfter.inMicroseconds ~/ 1000000,
+       _preRollSamples = sampleRate * preRoll.inMicroseconds ~/ 1000000,
        _maxUtteranceSamples =
            sampleRate * maxUtterance.inMicroseconds ~/ 1000000,
        _ring = Float32List(sampleRate * preRoll.inMicroseconds ~/ 1000000);
@@ -99,6 +114,17 @@ class UtteranceSegmenter {
   final int _preRollSamples;
   final int _maxUtteranceSamples;
 
+  // Quiet that makes the segmenter call [StreamingRecognizer.anticipateEnd],
+  // or null to never call it.
+  final int? _anticipateSamples;
+
+  /// A frame is quiet when its RMS is below this fraction of the loudest
+  /// frame of the utterance...
+  static const double _quietFraction = 0.12;
+
+  /// ...and below this absolute level, so a noisy room never counts as quiet.
+  static const double _quietCeiling = 0.02;
+
   // The last `_ringFilled` samples before the current frame sit at the end of
   // `_ring`.
   final Float32List _ring;
@@ -107,6 +133,13 @@ class UtteranceSegmenter {
   bool _inUtterance = false;
   int _utteranceSamples = 0;
   String _lastPartial = '';
+  // The last caption that was not empty, kept in case the final text comes
+  // back empty (a streaming model that resets its hypothesis in the silence
+  // after the speech).
+  String _lastCaption = '';
+  double _loudest = 0;
+  int _quietSamples = 0;
+  bool _anticipated = false;
 
   /// Whether an utterance is in progress.
   bool get inUtterance => _inUtterance;
@@ -125,9 +158,14 @@ class UtteranceSegmenter {
       events.add(const SpeechStarted());
       _inUtterance = true;
       _lastPartial = '';
+      _lastCaption = '';
+      _loudest = 0;
+      _quietSamples = 0;
+      _anticipated = false;
       final preRoll = _takePreRoll();
       _utteranceSamples = preRoll.length + frame.length;
       _asr.accept(concatFloat32([preRoll, frame]));
+      _trackQuiet(frame);
       _emitPartial(events);
       return events;
     }
@@ -140,6 +178,7 @@ class UtteranceSegmenter {
 
     _asr.accept(frame);
     _utteranceSamples += frame.length;
+    _trackQuiet(frame);
     _emitPartial(events);
     if (_utteranceSamples >= _maxUtteranceSamples) {
       _endUtterance(events);
@@ -168,22 +207,62 @@ class UtteranceSegmenter {
     _inUtterance = false;
     _utteranceSamples = 0;
     _lastPartial = '';
+    _lastCaption = '';
+    _loudest = 0;
+    _quietSamples = 0;
+    _anticipated = false;
+  }
+
+  /// Watches how long the utterance has been quiet: after the configured
+  /// quiet the recognizer is told to prepare its final text, which hides its
+  /// decoding time in the pause the detector waits out anyway.
+  void _trackQuiet(Float32List frame) {
+    final limit = _anticipateSamples;
+    if (limit == null || frame.isEmpty) return;
+    var sum = 0.0;
+    for (final s in frame) {
+      sum += s * s;
+    }
+    final level = math.sqrt(sum / frame.length);
+    if (level > _loudest) _loudest = level;
+    final quiet = level < _quietFraction * _loudest && level < _quietCeiling;
+    if (!quiet) {
+      _quietSamples = 0;
+      if (_anticipated) {
+        _anticipated = false;
+        _asr.speechResumed();
+      }
+      return;
+    }
+    _quietSamples += frame.length;
+    if (!_anticipated && _quietSamples >= limit) {
+      _anticipated = true;
+      _asr.anticipateEnd();
+    }
   }
 
   void _emitPartial(List<SegmenterEvent> events) {
     final text = _asr.text.trim();
     if (text == _lastPartial) return;
     _lastPartial = text;
-    if (text.isNotEmpty) events.add(PartialText(text));
+    if (text.isNotEmpty) {
+      _lastCaption = text;
+      events.add(PartialText(text));
+    }
   }
 
   void _endUtterance(List<SegmenterEvent> events) {
-    final text = _asr.finish().trim();
+    var text = _asr.finish().trim();
+    if (text.isEmpty) text = _lastCaption;
     events.add(UtteranceEnded(text));
     _inUtterance = false;
     _utteranceSamples = 0;
     _lastPartial = '';
+    _lastCaption = '';
     _ringFilled = 0;
+    _loudest = 0;
+    _quietSamples = 0;
+    _anticipated = false;
   }
 
   void _remember(Float32List frame) {

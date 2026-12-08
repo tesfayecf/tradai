@@ -28,7 +28,16 @@ class FakeRecognizer implements StreamingRecognizer {
   final List<String> words = [];
   int finishes = 0;
   int resets = 0;
+  int anticipations = 0;
+  int resumes = 0;
   String? forcedText;
+  String? forcedFinal;
+
+  @override
+  void anticipateEnd() => anticipations++;
+
+  @override
+  void speechResumed() => resumes++;
 
   @override
   void accept(Float32List samples) {
@@ -42,10 +51,11 @@ class FakeRecognizer implements StreamingRecognizer {
   @override
   String finish() {
     finishes++;
-    final result = text;
+    final result = forcedFinal ?? text;
     words.clear();
     received.clear();
     forcedText = null;
+    forcedFinal = null;
     return result;
   }
 
@@ -117,6 +127,20 @@ void main() {
     expect(asr.received, hasLength(8)); // 4 pre-roll + 4 frame
   });
 
+  test('an empty final text falls back to the last caption', () {
+    final s = segmenter();
+    s.feed(speech());
+    s.feed(speech()); // captions: w1, then w1 w2
+    asr.forcedFinal = '';
+    final events = s.feed(silence());
+    expect(events.whereType<UtteranceEnded>().single.text, 'w1 w2');
+    // The next utterance does not inherit it.
+    s.feed(speech());
+    asr.forcedFinal = '';
+    final next = s.feed(silence());
+    expect(next.whereType<UtteranceEnded>().single.text, 'w1');
+  });
+
   test('partial text is emitted only when it changes', () {
     final s = segmenter();
     final events = <SegmenterEvent>[];
@@ -156,9 +180,8 @@ void main() {
 
   test('an utterance without recognized words ends with empty text', () {
     final s = segmenter();
-    s.feed(Float32List.fromList([1, 0, 0, 0])); // speech but all-zero rest...
-    asr.words.clear();
-    asr.forcedText = '';
+    asr.forcedText = ''; // nothing is ever recognized, so no caption either
+    s.feed(Float32List.fromList([1, 0, 0, 0]));
     final events = s.feed(silence());
     expect((events.single as UtteranceEnded).text, isEmpty);
   });
@@ -209,6 +232,104 @@ void main() {
     // No pre-roll survives the reset.
     s.feed(speech());
     expect(asr.received, hasLength(4));
+  });
+  group('anticipating the end', () {
+    // 1 kHz: 4-sample frames of 4 ms; anticipate after 12 ms of quiet.
+    UtteranceSegmenter anticipating() => UtteranceSegmenter(
+      vad,
+      asr,
+      sampleRate: 1000,
+      preRoll: const Duration(milliseconds: 8),
+      maxUtterance: const Duration(seconds: 10),
+      anticipateAfter: const Duration(milliseconds: 12),
+    );
+
+    // A frame the fake detector counts as speech (first sample positive) but
+    // whose level is far below the loud ones.
+    Float32List soft() => Float32List.fromList([0.01, 0, 0, 0]);
+
+    test('tells the recognizer after enough quiet, once', () {
+      final s = anticipating();
+      s.feed(speech(0.5));
+      s.feed(speech(0.5));
+      s.feed(soft());
+      s.feed(soft());
+      expect(asr.anticipations, 0);
+      s.feed(soft());
+      expect(asr.anticipations, 1);
+      s.feed(soft());
+      s.feed(soft());
+      expect(asr.anticipations, 1);
+      expect(asr.resumes, 0);
+    });
+
+    test('speech after the anticipation makes it stale', () {
+      final s = anticipating();
+      s.feed(speech(0.5));
+      for (var i = 0; i < 3; i++) {
+        s.feed(soft());
+      }
+      expect(asr.anticipations, 1);
+      s.feed(speech(0.5));
+      expect(asr.resumes, 1);
+      // A new quiet run anticipates again.
+      for (var i = 0; i < 3; i++) {
+        s.feed(soft());
+      }
+      expect(asr.anticipations, 2);
+    });
+
+    test('quiet is relative to the loudest frame', () {
+      final s = anticipating();
+      s.feed(speech(0.5));
+      // 0.2 is not below 12 % of 0.5.
+      for (var i = 0; i < 6; i++) {
+        s.feed(speech(0.2));
+      }
+      expect(asr.anticipations, 0);
+    });
+
+    test('a loud room is never quiet', () {
+      final s = anticipating();
+      s.feed(speech(0.9));
+      // Below 12 % of the loudest, but not below the absolute level.
+      for (var i = 0; i < 6; i++) {
+        s.feed(speech(0.05));
+      }
+      expect(asr.anticipations, 0);
+    });
+
+    test('is off with a null duration', () {
+      final s = UtteranceSegmenter(
+        vad,
+        asr,
+        sampleRate: 1000,
+        preRoll: const Duration(milliseconds: 8),
+        anticipateAfter: null,
+      );
+      s.feed(speech(0.5));
+      for (var i = 0; i < 6; i++) {
+        s.feed(soft());
+      }
+      expect(asr.anticipations, 0);
+    });
+
+    test('a new utterance starts without the old state', () {
+      final s = anticipating();
+      s.feed(speech(0.5));
+      for (var i = 0; i < 3; i++) {
+        s.feed(soft());
+      }
+      s.feed(silence()); // the utterance ends
+      expect(asr.finishes, 1);
+      s.feed(speech(0.5));
+      for (var i = 0; i < 2; i++) {
+        s.feed(soft());
+      }
+      expect(asr.anticipations, 1);
+      s.feed(soft());
+      expect(asr.anticipations, 2);
+    });
   });
 }
 

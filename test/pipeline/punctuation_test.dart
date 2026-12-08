@@ -175,6 +175,12 @@ class _FakeRecognizer implements ListenRecognizer {
   void reset() {}
 
   @override
+  void anticipateEnd() {}
+
+  @override
+  void speechResumed() {}
+
+  @override
   void free() => freed = true;
 }
 

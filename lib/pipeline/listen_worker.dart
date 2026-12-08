@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
@@ -20,6 +21,7 @@ class ListenConfig {
     required this.budgetBytes,
     this.useNemotron = false,
     this.minSilenceSeconds = 0.8,
+    this.anticipateSeconds = 0.2,
     this.sherpaLibPath,
     this.ortLibPath,
   });
@@ -36,6 +38,17 @@ class ListenConfig {
 
   /// The silence, in seconds, that ends an utterance.
   final double minSilenceSeconds;
+
+  /// The silence a streaming recognizer is fed after the detector ends an
+  /// utterance, so it emits its last words. The detector's own trailing
+  /// silence already went in, and 1.6 s in all were enough to lose no word in
+  /// 60 FLEURS utterances in Spanish and Slovak, 1.3 s were not (decision 0019).
+  double get streamingPaddingSeconds => math.max(0.8, 1.6 - minSilenceSeconds);
+
+  /// The quiet, in seconds, after which the recognizer prepares the final text
+  /// in advance, so an offline recognizer's decode runs inside the pause the
+  /// detector waits out; 0 turns it off (decision 0019).
+  final double anticipateSeconds;
 
   /// Folder holding the sherpa-onnx C library, passed to
   /// `sherpa_onnx.initBindings`; null on Android and iOS, where the library
@@ -399,6 +412,7 @@ class _ListenIsolate {
           model,
           _packDir(model.packId),
           language: language,
+          paddingSeconds: _config.streamingPaddingSeconds,
         );
         if (punctuation == null) return recognizer;
         try {
@@ -420,6 +434,11 @@ class _ListenIsolate {
       vad,
       asr,
       preRoll: const Duration(milliseconds: 600),
+      anticipateAfter: _config.anticipateSeconds <= 0
+          ? null
+          : Duration(
+              microseconds: (_config.anticipateSeconds * 1000000).round(),
+            ),
     )..reset();
     _segmenter = segmenter;
     _language = language;
