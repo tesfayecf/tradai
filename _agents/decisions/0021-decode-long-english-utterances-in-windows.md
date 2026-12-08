@@ -11,7 +11,7 @@ offline recognizer decodes the whole buffer again every time:
 
 1. **The decode grows with the utterance.** On a device several times slower than the development
    machine a long utterance no longer fits in the pause. In the simulation that multiplies every
-   processing time by 8 (`tool/bench/final_latency.dart`, last argument; it assumes the work scales
+   processing time by 8 (`tool/bench/final_latency.dart`, the slowdown argument; it assumes the work scales
    linearly and is not a phone measurement) English waited 332 ms for its final text, against 216 ms
    with the streaming recognizer it replaced.
 2. **Captions cost compute that the streaming recognizers do not spend.** Per second of speech English

@@ -88,6 +88,11 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
   windows left English word errors unchanged (9.50 % on 300 FLEURS utterances, whole or windowed) and
   raised Catalan's from 4.55 % to 5.43 and 5.51 % with the settings tried, even with few seams. Check
   every model separately ([decision 0021](../decisions/0021-decode-long-english-utterances-in-windows.md)).
+- **Padding a benchmark with digital silence flatters anything that waits for quiet (2026-12-08).** The
+  anticipation of the end looked reliable (7 of 8 utterances) with exact zeros after the speech and did
+  not work at all in a room with noise at 0.02 RMS. Put the audio in a room (`final_latency.dart` takes
+  `peak:noise`) before judging a rule that depends on loudness
+  ([decision 0019](../decisions/0019-final-text-without-waiting.md)).
 - **A cancelled subscription can hang a widget test (2026-12-08).** Cancelling a subscription to a
   broadcast stream returns a future of the root zone, which the fake clock of `testWidgets` never
   completes, so `await subscription.cancel()` (as in `ConversationController.endLinked`) waits

@@ -35,7 +35,8 @@ the microphone while it speaks, except on a linked phone with headphones. Detail
 ## Language packs
 
 Models are not in the app; they are downloaded once per language from the packs screen (about
-250–400 MB per language pair; Catalan needs the 142 MB Catalan recognizer). On a phone without internet, prepare them on a computer, copy the
+440 MB for English and Spanish, up to 700 MB for the largest pair; the Nemotron recognizer that phones
+with 6 GB of RAM or more can use is another 475 MB). On a phone without internet, prepare them on a computer, copy the
 folder to the phone (USB file transfer, for example into `Download/`) and import it in the app with
 Language packs → Import from a folder:
 

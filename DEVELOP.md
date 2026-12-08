@@ -135,9 +135,10 @@ texts to a TSV that can be scored for word errors:
 ```bash
 dart run tool/bench/final_latency.dart ~/tradai-packs ca fleurs-ca/test 60 - 0.2 out-ca.tsv   # padding, anticipation
 dart run tool/bench/final_latency.dart ~/tradai-packs en fleurs-en/test 30 0.8 0.2 - 8        # a device 8 times slower
+dart run tool/bench/final_latency.dart ~/tradai-packs en fleurs-en/test 30 0.8 0.2 - 1 0.15:0.02   # in a room: speech peak, noise
 ```
 
-The last argument multiplies every processing time (an offline decoder really takes that long), to
+The slowdown (8 above) multiplies every processing time (an offline decoder really takes that long), to
 stand in for a slower device. It assumes the work scales linearly: it is a sensitivity analysis, not
 a measurement on a phone. To compare two versions like for like, check the older commit out in a
 `git worktree` and run the same tool from there with the same arguments.

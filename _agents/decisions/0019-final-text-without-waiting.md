@@ -81,6 +81,22 @@ waits for the whole window to decode (80 to 90 ms on the development machine). A
 the streaming recognizers on short turns is slightly higher than before (Spanish 237 → 253 ms, Slovak
 168 → 205 ms) while their mean and p90 are lower; the cause was not investigated.
 
+**In a room, not in digital silence.** Every run above pads each clip with exact zeros, so every pause is
+perfectly quiet, which is the best case for the quiet rule. `final_latency.dart` can also put the speech
+in a room: each clip is scaled to a peak of 0.15 (RMS of its loudest 100 ms), white noise is added and the
+pause is the clip's own quietest half second, repeated. The current code on 30 English sentences, wait for
+the final text after the detector ends the utterance, mean (p90):
+
+| Room noise (RMS) | ×1 | ×8 |
+| --- | --- | --- |
+| 0.005 (a quiet room) | 7 ms (55) | 167 ms (548) |
+| 0.02 (a noisy one) | 74 ms (93) | 655 ms (868) |
+
+At 0.02 the noise sits at the quiet ceiling (a frame is quiet below 0.02), so the pause is almost never
+quiet by the rule and the median wait is the whole decode (78 ms at ×1; 676 ms at ×8). The code before
+decision 0017 was not measured in a room (216 ms at ×8 in digital silence). The room is a white-noise
+model of a noisy room, not a recording of one.
+
 Compute (everything the listen isolate does, per second of speech), the first caption after speech
 starts and the median gap between caption changes, before → now:
 
@@ -167,5 +183,10 @@ none, which is the 1.6 s tail the comment in `recognizer.dart` had found necessa
   lies on that scale is not known ([open questions](../memory/open-questions.md)).
 - English costs about twice the compute of the streaming recognizer on short turns while someone
   speaks; Catalan costs the same on short turns and less on long ones.
+- **Anticipation depends on the room.** It needs a pause below 0.02 RMS; in a room whose noise is at
+  that level it does not happen, and an English final text waits for its whole decode (74 ms on the
+  development machine, 655 ms at 8 times slower, against 7 and 167 ms in a quiet room). A signal from the
+  voice detector instead of the loudness would not depend on the room
+  ([open questions](../memory/open-questions.md)).
 - A pause inside a sentence longer than 0.2 s wastes one decode (and keeps the isolate busy for its
   duration). The result is used as the caption.

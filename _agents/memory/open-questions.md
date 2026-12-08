@@ -41,13 +41,23 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   [0021](../decisions/0021-decode-long-english-utterances-in-windows.md)). On the development machine
   the final text is ready as the detector ends the utterance, because it is decoded during the pause.
   **Nothing is measured on an ARM phone.** A simulation that slows every processing time
-  (`tool/bench/final_latency.dart`, last argument; it assumes the work scales linearly) says: Catalan
+  (`tool/bench/final_latency.dart`, the slowdown argument; it assumes the work scales linearly) says: Catalan
   waits less than before at 4 and 8 times slower; English waits less than before up to 8 times slower
   on sentences and up to 16 times slower on short turns, and 11 % more on sentences at 16 times (501
   against 452 ms), with a p90 above the old one from 8 times. Measure the real factor (seconds of
   Parakeet decoding per second of audio: 0.011 on the development machine) and the wait. If English
   is slower on a phone than the old Kroko was: lower the windows' floor (0.5 now) or the caption share,
   more decoder threads (4 are 10 % faster than 2 on x86) or Kroko English for the standard tier.
+- **Anticipating the end in a noisy room (2026-12-08).** The segmenter calls a pause quiet when a frame's
+  RMS is below 12 % of the utterance's loudest frame and below 0.02 ([decision 0019](../decisions/0019-final-text-without-waiting.md)).
+  In a room with white noise at 0.02 RMS no pause qualifies and the English final text waits its whole
+  decode: 74 ms at ×1 and 655 ms at ×8, against 7 and 167 ms in a quiet room
+  (`final_latency.dart`, last argument `0.15:0.02`). Real rooms, other noises and the code before this
+  work in a room were not measured. A prototype that is not in the code anticipated in the noisy room
+  with a second Silero detector, with a minimum silence of 0.2 s, as the early-pause signal (about 0.002
+  of real time on x86); it needs the segmenter's and the detector's tests, a model test, and the room runs
+  again before and after. Until then a noisy room on a slow phone is the case where English can wait
+  longer than it did with the Kroko recognizer it replaced.
 - **Flaky round-trip tests (2026-12-07).** With the Omnilingual recognizer the model tests "round
   trip ca/sk" failed now and then on one expected word, a different one per run ("ďakuerm" for
   "ďakujem", "kdeje" for "kde je", "sius plau" for "si us plau"). Unverified cause: the Piper
