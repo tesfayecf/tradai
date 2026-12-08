@@ -63,6 +63,26 @@ class FakeAudio implements AudioPort {
 
   @override
   Future<void> setKeepScreenOn(bool on) async => keepScreenOn.add(on);
+
+  /// The audio output; [setRoute] changes it.
+  AudioRoute route = const AudioRoute(headphones: false);
+  final List<bool> fullDuplex = [];
+  late final StreamController<AudioRoute> _routes =
+      StreamController<AudioRoute>.broadcast();
+
+  @override
+  Stream<AudioRoute> get routes async* {
+    yield route;
+    yield* _routes.stream;
+  }
+
+  void setRoute(AudioRoute value) {
+    route = value;
+    _routes.add(value);
+  }
+
+  @override
+  Future<void> setFullDuplex(bool on) async => fullDuplex.add(on);
 }
 
 class FakeListen implements ListenEngine {

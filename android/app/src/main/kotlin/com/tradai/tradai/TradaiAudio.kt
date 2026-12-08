@@ -24,7 +24,9 @@ import kotlin.math.min
  *
  * Capture produces 100 ms frames of 16 kHz mono float PCM for the Dart side. Playback renders one
  * clip of float PCM at a time. The two are half-duplex: capture frames are dropped while a clip
- * plays and for [POST_PLAYBACK_MUTE_MS] afterwards, so the app never hears its own voice.
+ * plays and for [POST_PLAYBACK_MUTE_MS] afterwards, so the app never hears its own voice. With
+ * headphones in a linked conversation the microphone cannot hear the translation, so
+ * [fullDuplex] keeps the frames coming while a clip plays.
  *
  * All public functions must be called from the main thread, and [Playback] callbacks run on it.
  */
@@ -54,6 +56,10 @@ object TradaiAudio {
     /** [SystemClock.elapsedRealtime] before which capture frames are still dropped. */
     @Volatile
     private var mutedUntil = 0L
+
+    /** Keep capturing while a clip plays: only set while the translation goes to headphones. */
+    @Volatile
+    var fullDuplex = false
 
     /**
      * Starts capturing from the microphone; does nothing when already capturing.
@@ -90,6 +96,14 @@ object TradaiAudio {
         playback?.cancel()
     }
 
+    /**
+     * Playback is about to move to the loudspeaker (headphones gone). A clip meant for headphones
+     * stops at once instead of being played aloud.
+     */
+    fun onBecomingNoisy() {
+        if (fullDuplex) stopPlayback()
+    }
+
     /** Stops capture and playback; call when the host activity is destroyed. */
     fun release() {
         sink = null
@@ -104,7 +118,8 @@ object TradaiAudio {
         mutedUntil = SystemClock.elapsedRealtime() + POST_PLAYBACK_MUTE_MS
     }
 
-    private fun isMuted(): Boolean = playing || SystemClock.elapsedRealtime() < mutedUntil
+    private fun isMuted(): Boolean =
+        !fullDuplex && (playing || SystemClock.elapsedRealtime() < mutedUntil)
 
     /** One microphone session: the recorder, its effects, and the thread reading frames from it. */
     private class Capture {

@@ -2,7 +2,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tradai/conversation/ports.dart';
 import 'package:tradai/core/platform/native_bridge.dart';
+import 'package:tradai/link/discovery.dart';
+import 'package:tradai/link/handshake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -12,7 +15,15 @@ void main() {
   const method = MethodChannel('tradai/native');
   const mic = EventChannel('tradai/mic');
   const importEvents = EventChannel('tradai/import');
-  final bridge = NativeBridge(method: method, mic: mic, import: importEvents);
+  const linkEvents = EventChannel('tradai/link');
+  const routeEvents = EventChannel('tradai/route');
+  final bridge = NativeBridge(
+    method: method,
+    mic: mic,
+    import: importEvents,
+    link: linkEvents,
+    route: routeEvents,
+  );
 
   final calls = <MethodCall>[];
 
@@ -29,7 +40,23 @@ void main() {
     messenger.setMockMethodCallHandler(method, null);
     messenger.setMockStreamHandler(mic, null);
     messenger.setMockStreamHandler(importEvents, null);
+    messenger.setMockStreamHandler(linkEvents, null);
+    messenger.setMockStreamHandler(routeEvents, null);
   });
+
+  void mockEvents(EventChannel channel, List<Object?> events) {
+    messenger.setMockStreamHandler(
+      channel,
+      MockStreamHandler.inline(
+        onListen: (arguments, sink) {
+          for (final event in events) {
+            sink.success(event);
+          }
+          sink.endOfStream();
+        },
+      ),
+    );
+  }
 
   group('methods', () {
     test('ensureMicPermission returns the platform answer', () async {
@@ -56,6 +83,22 @@ void main() {
       expect(info.cacheDir, '/data/user/0/com.tradai.tradai/cache');
       expect(info.sdkInt, 34);
       expect(info.abi, 'arm64-v8a');
+      expect(info.deviceName, 'Phone', reason: 'older platform code');
+    });
+
+    test('deviceInfo reads the phone model, trimmed', () async {
+      mockMethods(
+        (_) async => {
+          'totalRamBytes': 4 * 1024 * 1024 * 1024,
+          'packsDir': '/p',
+          'supportDir': '/s',
+          'cacheDir': '/c',
+          'sdkInt': 36,
+          'abi': 'arm64-v8a',
+          'deviceName': ' Galaxy A15 ',
+        },
+      );
+      expect((await bridge.deviceInfo()).deviceName, 'Galaxy A15');
     });
 
     test(
@@ -105,6 +148,101 @@ void main() {
       final bytes = (calls.single.arguments as Map)['samples'] as Uint8List;
       expect(bytes.lengthInBytes, 12);
       expect(Float32List.view(Uint8List.fromList(bytes).buffer), [1, 2, 3]);
+    });
+  });
+
+  group('audio routes', () {
+    test('setFullDuplex sends the flag', () async {
+      mockMethods((_) async => null);
+      await bridge.setFullDuplex(true);
+      expect(calls.single.method, 'setFullDuplex');
+      expect(calls.single.arguments, {'on': true});
+    });
+
+    test('routes parses the platform events', () async {
+      mockEvents(routeEvents, [
+        {'headphones': true, 'name': 'Pixel Buds Pro'},
+        {'headphones': false},
+        'garbage',
+      ]);
+      final routes = await bridge.routes.toList();
+      expect(routes.map((r) => (r.headphones, r.name)), [
+        (true, 'Pixel Buds Pro'),
+        (false, ''),
+        (false, ''),
+      ]);
+      expect(routes.first, isA<AudioRoute>());
+    });
+  });
+
+  group('local network', () {
+    test('advertise names the service after the phone id', () async {
+      mockMethods((_) async => null);
+      const identity = LinkIdentity(
+        id: 'a1b2c3d4e5f60718',
+        name: 'Pixel 8',
+        language: 'ca',
+      );
+      await bridge.advertise(
+        const LinkAdvert(port: defaultLinkPort, identity: identity),
+      );
+      expect(calls.single.method, 'linkAdvertise');
+      expect(calls.single.arguments, {
+        'name': 'Tradai a1b2c3d4e5f60718',
+        'port': defaultLinkPort,
+        'attributes': {
+          'id': 'a1b2c3d4e5f60718',
+          'name': 'Pixel 8',
+          'lang': 'ca',
+          'v': '$linkProtocolVersion',
+        },
+      });
+    });
+
+    test('stopAdvertising, gateway and setActive call the platform', () async {
+      mockMethods(
+        (call) async => call.method == 'linkGateway' ? '192.168.43.1' : null,
+      );
+      await bridge.stopAdvertising();
+      expect(await bridge.gateway(), '192.168.43.1');
+      await bridge.setActive(true);
+      expect(calls.map((c) => c.method), [
+        'linkStopAdvertising',
+        'linkGateway',
+        'linkSetActive',
+      ]);
+      expect(calls.last.arguments, {'on': true});
+    });
+
+    test('browse parses found and lost, and skips what it cannot', () async {
+      mockEvents(linkEvents, [
+        {
+          'event': 'found',
+          'key': 'Tradai a1',
+          'host': '192.168.1.20',
+          'port': 47862,
+          'attributes': {'id': 'a1', 'name': 'Pixel 8', 'lang': 'ca', 'v': '1'},
+        },
+        {'event': 'found', 'key': 'Tradai b2', 'port': 47862},
+        {'event': 'lost', 'key': 'Tradai a1'},
+        {
+          'event': 'weird',
+          'key': 'x',
+          'host': 'h',
+          'port': 1,
+          'attributes': {},
+        },
+        42,
+      ]);
+      final events = await bridge.browse().toList();
+      expect(events, hasLength(2));
+      final found = (events.first as ServiceFound).service;
+      expect(
+        (found.key, found.host, found.port),
+        ('Tradai a1', '192.168.1.20', 47862),
+      );
+      expect(found.attributes['lang'], 'ca');
+      expect((events.last as ServiceLost).key, 'Tradai a1');
     });
   });
 

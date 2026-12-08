@@ -4,6 +4,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Linking two phones on the local network: the Wi-Fi gateway and a low-latency Wi-Fi lock.
+         Discovery (NsdManager) and the TCP connection need only INTERNET while targetSdk is 36;
+         targeting 37 needs the runtime permission ACCESS_LOCAL_NETWORK (decision 0020). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
 
     <application
         android:label="Tradai"
