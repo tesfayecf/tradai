@@ -117,6 +117,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0016 Catalan recognizer](_agents/decisions/0016-a-faster-recognizer-for-catalan.md) | Changing the Catalan recognizer or the offline recognizer path |
 | [0017 quality pass](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md) | Changing the English recognizer, beam search, the voices or the memory budgets |
 | [0018 Catalan punctuation](_agents/decisions/0018-punctuation-for-catalan.md) | Changing the punctuation model or what text the turns show |
+| [0019 final text without waiting](_agents/decisions/0019-final-text-without-waiting.md) | Changing the segmenter, the padding, the caption interval or anything that adds to the wait for the final text |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

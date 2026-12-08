@@ -71,7 +71,8 @@ drops by 40 %. For the Slovak voice noise scales 0.3/0.8 gave a little better UT
 ## Consequences
 
 - English captions appear in steps (the offline path) and English needs 131 MB of listen memory;
-  the pair-aware plan keeps both recognizers of a pair loaded.
+  the pair-aware plan keeps both recognizers of a pair loaded. The longer wait for the final text
+  that Parakeet and the beam first caused is removed by [decision 0019](0019-final-text-without-waiting.md).
 - Everything above is measured on x86. **ARM speed of Parakeet and of the fp32 voices is not
   measured** ([open questions](../memory/open-questions.md)).
 - Slovak speech quality stays the weakest of the four languages: no better Slovak Piper voice

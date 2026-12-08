@@ -34,9 +34,14 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   Catalan uses an **offline** NeMo Conformer-Transducer (`OfflineRecognizer`, model type
   `nemo_transducer`, [decision 0016](_agents/decisions/0016-a-faster-recognizer-for-catalan.md)): `OfflineBufferedRecognizer` implements the same `StreamingRecognizer`
   interface by buffering the utterance's audio, re-decoding the whole buffer for a live caption at
-  most once per 1.2 s of new audio and decoding it once more at the end. The segmenter ends
+  most once per 0.4 to 1.2 s of new audio (twice the last decode's duration) and decoding it once more at the end (or earlier, see below). The segmenter ends
   utterances at 20 s
   ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)).
+  When the utterance has been quiet for 0.2 s (the detector still waits out its 0.8 s pause), the
+  segmenter tells the recognizer to prepare its final text: the offline recognizers decode the
+  buffer then, so the final text is ready when the detector ends the utterance; a streaming
+  recognizer needs only 0.8 s of padding after the detector's own silence
+  ([decision 0019](_agents/decisions/0019-final-text-without-waiting.md)).
   The Catalan recognizer writes lower-case text without punctuation, so `PunctuatingRecognizer`
   runs a small int8 punctuation, truecasing and sentence-boundary model (`Punctuator`, our
   ONNX Runtime binding and SentencePiece) on the final text, which the turn then shows and
@@ -149,4 +154,5 @@ See [`_agents/decisions/`](_agents/decisions/README.md): 0002 Flutter, 0003 mini
 and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tests, 0010 offline recognizer and our own Opus-MT exports,
 0011 hands-free turn-taking, 0012 public repository, 0013 Chinese and Russian no longer offered,
 0014 a streaming recognizer for Slovak, 0015 faster translation, 0016 a faster recognizer for Catalan,
-0017 a quality pass (beam search, Parakeet, voices, memory plan), 0018 punctuation for Catalan.
+0017 a quality pass (beam search, Parakeet, voices, memory plan), 0018 punctuation for Catalan,
+0019 the final text without waiting.

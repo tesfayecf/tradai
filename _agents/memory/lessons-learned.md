@@ -58,3 +58,15 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
   on lower-case, unpunctuated text of the same content (Tatoeba, ca→en 67.2 → 61.7); check what a
   recognizer writes before judging a translation pair
   ([decision 0018](../decisions/0018-punctuation-for-catalan.md)).
+- **The decode of an offline recognizer depends on the trailing silence (2026-12-08).** NeMo features
+  are normalized over the whole buffer, so decoding an utterance with 0.2 s of trailing quiet gives a
+  slightly different text than with 0.8 s (a few words in 1,400, in both directions). Compare
+  recognizer settings on words, not on identical text ([decision 0019](../decisions/0019-final-text-without-waiting.md)).
+- **A streaming recognizer needs about 1.6 s of silence after the speech (2026-12-08):** the detector's
+  own 0.8 s plus 0.8 s of padding lost no word in 60 Spanish and 60 Slovak utterances; 0.5 s of padding
+  did. With the 0.5 s pause setting the padding is longer (`ListenConfig.streamingPaddingSeconds`).
+- **A streaming model can return an empty final text after a good caption (2026-12-08).** The Nemotron
+  Spanish round-trip test failed about once in ten runs: the second utterance had the caption "está la
+  estación de" and an empty final text after the padding was fed (the synthesized sentence differs each
+  run). The segmenter now falls back to the last non-empty caption when the final text is empty
+  (`UtteranceSegmenter`); 15 runs in a row passed afterwards (it failed about once in ten before), which is evidence, not proof.

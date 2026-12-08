@@ -25,14 +25,14 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **Moonshine second pass for English (2026-12-06).** Could improve the final English transcript
   after each utterance.
 
-- **Catalan caption latency (2026-12-06).** The offline recognizer re-decodes the whole
-  utterance for each caption (every 1.2 s of new audio, up to 20 s) and once more at the end
-  ([decision 0010](../decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)). With the
-  Conformer of [decision 0016](../decisions/0016-a-faster-recognizer-for-catalan.md) this costs 0.24 s
-  per second of audio and the final text arrives 0.44 s after the end of speech on the development
-  machine; on a budget ARM phone it is not measured. If decodes take longer than 1.2 s the caption
-  lags and the final text arrives late. Possible fixes: widen the interval with the measured decode
-  time, or skip captions for Catalan.
+- **Offline caption and final-text latency on a phone (2026-12-06, updated 2026-12-08).** The
+  offline recognizers (Catalan, English) re-decode the buffer for each caption and once for the
+  final text. On the development machine the final text is ready as the detector ends the utterance,
+  because it is decoded during the pause ([decision 0019](../decisions/0019-final-text-without-waiting.md)),
+  and the caption interval adapts to the decode time (0.4 to 1.2 s). On a budget ARM phone this is not
+  measured: a decode longer than the 0.6 s left of the pause is only partly hidden, and long
+  utterances (up to 20 s) decode slower. Measure it with `tool/bench/final_latency.dart` logic on a
+  phone, or by timing the listen worker in the end-to-end test.
 - **Flaky round-trip tests (2026-12-07).** With the Omnilingual recognizer the model tests "round
   trip ca/sk" failed now and then on one expected word, a different one per run ("ďakuerm" for
   "ďakujem", "kdeje" for "kde je", "sius plau" for "si us plau"). Unverified cause: the Piper
