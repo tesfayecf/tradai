@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:tradai/catalog/catalog.dart';
 import 'package:tradai/catalog/pack_store.dart';
+import 'package:tradai/conversation/partner.dart';
 import 'package:tradai/conversation/ports.dart';
 import 'package:tradai/core/storage/settings_store.dart';
 import 'package:tradai/pipeline/listen_worker.dart';
@@ -83,6 +84,75 @@ class FakeAudio implements AudioPort {
 
   @override
   Future<void> setFullDuplex(bool on) async => fullDuplex.add(on);
+}
+
+/// The partner's phone, as a log of what was sent to it.
+class FakePartner implements PartnerLink {
+  FakePartner({this.partnerName = 'Galaxy A14', this.partnerLanguage = 'es'});
+
+  @override
+  String partnerName;
+
+  @override
+  String partnerLanguage;
+
+  final StreamController<PartnerEvent> controller =
+      StreamController<PartnerEvent>.broadcast();
+
+  /// What this phone sent, one line per message.
+  final List<String> sent = [];
+
+  void emit(PartnerEvent event) => controller.add(event);
+
+  @override
+  Stream<PartnerEvent> get events => controller.stream;
+
+  @override
+  void sendLanguage(String language) => sent.add('language $language');
+
+  /// How many times this phone said its person talks, the reports every
+  /// second included.
+  int talkingReports = 0;
+
+  @override
+  void sendSpeech({required bool talking, double? level}) {
+    if (talking) talkingReports++;
+    // A person who still talks is reported every second: logged once.
+    if (talking && sent.isNotEmpty && sent.last == 'speech true') return;
+    sent.add('speech $talking');
+  }
+
+  @override
+  void sendAloud({required bool playing}) => sent.add('aloud $playing');
+
+  @override
+  void sendPartial(int utterance, String text, {double? level}) =>
+      sent.add('partial $utterance $text');
+
+  @override
+  void sendFinal(
+    int utterance,
+    String text, {
+    required String language,
+    required double level,
+    required Duration duration,
+  }) => sent.add('final $utterance $text ($language)');
+
+  @override
+  void sendHeard(
+    int utterance, {
+    String translation = '',
+    bool done = false,
+    bool failed = false,
+    bool dropped = false,
+  }) => sent.add(
+    [
+      'heard $utterance $translation',
+      if (done) 'done',
+      if (failed) 'failed',
+      if (dropped) 'dropped',
+    ].join(' ').trim(),
+  );
 }
 
 class FakeListen implements ListenEngine {

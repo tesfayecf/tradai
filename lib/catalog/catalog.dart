@@ -535,6 +535,24 @@ class Catalog {
     ];
   }
 
+  /// Every pack one phone of a linked conversation needs, when its person
+  /// speaks [own] and the other phone's person [partner]: this phone only
+  /// recognizes its own person, and translates and speaks what the partner
+  /// says ([partner] → [own]). The partner's phone does the other direction.
+  static List<ModelPack> linkedPacks(
+    String own,
+    String partner, {
+    required bool useNemotron,
+  }) {
+    final ids = <String>{
+      vadPackId,
+      recognizerFor(own, useNemotron: useNemotron).packId,
+      for (final m in translationRoute(partner, own)) m.packId,
+      voiceFor(own).packId,
+    };
+    return [for (final id in ids) pack(id)];
+  }
+
   /// Every pack a conversation between [a] and [b] needs, in download order.
   static List<ModelPack> requiredPacks(
     String a,
