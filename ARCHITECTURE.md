@@ -68,13 +68,23 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
 - **Speech synthesis:** sherpa-onnx `OfflineTts` with Piper VITS voices (fp32 files for English,
   Spanish and Catalan, [decision 0017](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)); text is converted to phonemes
   with `piper_phonemize` (espeak-ng)
-  ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)). Kokoro is not offered
+  ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)). Each language has a
+  female and a male voice, chosen in the settings (`AppSettings.voice`, `Catalog.voiceFor`; Spanish's
+  male voice is a speaker of the `sharvard` pack, Slovak has a female voice only;
+  [decision 0023](_agents/decisions/0023-a-female-and-a-male-voice-for-each-language.md)). Kokoro is not offered
   yet ([open questions](_agents/memory/open-questions.md)).
 
 ## Conversation rules
 
 - **Split screen, one button per speaker.** The top half faces the other person (rotated 180°). The
   language of each half is fixed; there is no automatic language detection.
+- **Mute per language.** Each half has a speaker button next to its language. Muting a language
+  silences the voice that person would hear: what the other person says is still recognized,
+  translated and shown, but not synthesized (`SpeakRequest.speak` is false, so its voice is not
+  even loaded), and what is queued or playing for that half stops at once. The state lives in
+  `ConversationController` for the session only. Linked, only this phone's half has the button.
+  Hands-free hand-over happens after speech, so while a language is muted the speaker keeps the
+  microphone.
 - **Half-duplex.** While the app speaks, the microphone frames are dropped natively and the
   recognizer is reset afterwards, so the app never translates its own voice. A linked phone with
   headphones is the exception ([below](#two-linked-phones)).

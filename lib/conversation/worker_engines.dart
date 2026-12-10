@@ -3,6 +3,7 @@ library;
 
 import 'dart:typed_data';
 
+import '../catalog/catalog.dart' show VoiceGender;
 import '../pipeline/listen_worker.dart';
 import '../pipeline/speak_worker.dart';
 import 'ports.dart';
@@ -62,7 +63,12 @@ class WorkerSpeakEngine implements SpeakEngine {
   void setBudget(int bytes) => _worker.setBudget(bytes);
 
   @override
-  Future<void> preload(String from, String to) => _worker.preload(from, to);
+  Future<void> preload(
+    String from,
+    String to, {
+    bool voice = true,
+    VoiceGender gender = VoiceGender.female,
+  }) => _worker.preload(from, to, voice: voice, gender: gender);
 
   @override
   Future<void> dispose() => _worker.dispose();

@@ -123,3 +123,10 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **Slovak voice (2026-12-08).** Every Slovak voice tried (Piper `sk_SK-lili`, a Coqui VITS voice)
   has a round-trip word-error rate above 20 % and UTMOS around 2; a better Slovak voice is the
   largest remaining quality gap.
+
+- **Room mode (2026-12-10).** Open points of [decision 0022](../decisions/0022-a-listening-mode-for-many-voices-and-languages.md):
+  the file names and sizes of a Whisper language-identification pack and a speaker-embedding model
+  (not read from a listing yet); which multi-speaker pack each language uses; how many source
+  languages each memory tier holds; whether speed alone tells two Catalan or Slovak speakers apart;
+  the cosine threshold and the shortest utterance that identifies a speaker reliably. Nothing is
+  measured on a phone.

@@ -130,6 +130,8 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0019 final text without waiting](_agents/decisions/0019-final-text-without-waiting.md) | Changing the segmenter, the padding, the caption interval or anything that adds to the wait for the final text |
 | [0020 two linked phones](_agents/decisions/0020-two-phones-linked-on-the-local-network.md) | Changing the link between two phones, its discovery, protocol or cryptography, full duplex or the cross-talk guard |
 | [0021 long English utterances in windows](_agents/decisions/0021-decode-long-english-utterances-in-windows.md) | Changing how an offline recognizer decodes a long utterance, its caption share, or enabling windows for another model |
+| [0022 many voices and languages](_agents/decisions/0022-a-listening-mode-for-many-voices-and-languages.md) | Building or changing the room mode, speaker or language identification, or voices per speaker |
+| [0023 female and male voices](_agents/decisions/0023-a-female-and-a-male-voice-for-each-language.md) | Changing a voice, the voice setting, or adding a speaker to a pack |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

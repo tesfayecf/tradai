@@ -196,6 +196,7 @@ class ConversationController extends ChangeNotifier {
   Side? _activeSide;
   Side? _lastSide;
   String _partial = '';
+  final Set<Side> _muted = {};
   bool _speaking = false;
   bool _pumping = false;
   bool _hearing = false;
@@ -254,6 +255,36 @@ class ConversationController extends ChangeNotifier {
   /// The words the partner's phone recognized so far, in their language.
   String get partnerPartial => partnerTalking ? _partnerPartial : '';
 
+  /// Whether the voice of [side]'s language is muted: what is said to
+  /// [side]'s person is still recognized and translated, and shown, but not
+  /// spoken.
+  bool isMuted(Side side) => _muted.contains(side);
+
+  /// Mutes or unmutes the voice of [side]'s language. Muting silences what
+  /// is playing or queued for that side at once.
+  void setMuted(Side side, bool muted) {
+    if (muted ? !_muted.add(side) : !_muted.remove(side)) return;
+    if (muted) {
+      final dropped = {
+        for (final clip in _clips)
+          if (_turnsById[clip.turnId]?.speaker.other == side) clip,
+      };
+      _clips.removeWhere(dropped.contains);
+      for (final id in {for (final clip in dropped) clip.turnId}) {
+        _clipsLeft.remove(id);
+        final turn = _turnsById[id];
+        if (turn != null &&
+            turn.status == TurnStatus.speaking &&
+            _finished.contains(id)) {
+          turn.status = TurnStatus.done;
+        }
+      }
+      if (_playingSpeaker == side.other) unawaited(_audio.stopPlayback());
+      _settle();
+    }
+    _notify();
+  }
+
   /// Whether translated audio is playing (or about to continue).
   bool get speaking => _speaking;
 
@@ -276,7 +307,8 @@ class ConversationController extends ChangeNotifier {
   ConversationProblem? get problem => _problem;
 
   /// Whether [turn]'s spoken translation can be played again.
-  bool canReplay(Turn turn) => _played[turn.id]?.isNotEmpty ?? false;
+  bool canReplay(Turn turn) =>
+      !isMuted(turn.speaker.other) && (_played[turn.id]?.isNotEmpty ?? false);
 
   /// The latest turns, latest last; at most [maxTurns].
   List<Turn> get turns => UnmodifiableListView(_turns);
@@ -317,12 +349,14 @@ class ConversationController extends ChangeNotifier {
         own,
         partnerLanguageKnown ? language(Side.top) : own,
         useNemotron: _settings.value.useNemotron,
+        gender: _settings.value.voice,
       );
     }
     return Catalog.requiredPacks(
       _settings.value.topLanguage,
       _settings.value.bottomLanguage,
       useNemotron: _settings.value.useNemotron,
+      gender: _settings.value.voice,
     );
   }
 
@@ -670,7 +704,12 @@ class ConversationController extends ChangeNotifier {
       // Linked, this phone only speaks what the partner says.
       final from = _partner != null ? Side.top : side;
       if (_partner != null && !partnerLanguageKnown) return;
-      await _speak?.preload(language(from), language(from.other));
+      await _speak?.preload(
+        language(from),
+        language(from.other),
+        voice: !isMuted(from.other),
+        gender: _settings.value.voice,
+      );
     } on Object catch (e) {
       _setError('$e');
     }
@@ -1192,6 +1231,8 @@ class ConversationController extends ChangeNotifier {
           from: turn.from,
           to: turn.to,
           speed: _settings.value.speechSpeed,
+          speak: !isMuted(turn.speaker.other),
+          gender: _settings.value.voice,
         ),
       );
     } on Object catch (e) {
@@ -1238,6 +1279,8 @@ class ConversationController extends ChangeNotifier {
         _notify();
       case SpeakAudio(:final samples, :final sampleRate):
         if (turn == null) return;
+        // Muted since the request was made: only the text is wanted.
+        if (isMuted(turn.speaker.other)) return;
         turn.status = TurnStatus.speaking;
         _clipsLeft[id] = (_clipsLeft[id] ?? 0) + 1;
         final clip = _Clip(id, samples, sampleRate);

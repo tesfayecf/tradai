@@ -209,6 +209,18 @@ class AsrModel {
   List<String> get files => [encoder, decoder, joiner, tokens];
 }
 
+/// Whether a voice sounds female or male.
+///
+/// Piper's model cards do not say; the assignment of every voice was checked
+/// by measuring the median pitch of its speech (see decision 0023).
+enum VoiceGender {
+  /// A female voice.
+  female,
+
+  /// A male voice.
+  male,
+}
+
 /// A Piper VITS voice inside its pack.
 class VoiceModel {
   const VoiceModel({
@@ -265,7 +277,10 @@ class Language {
     required this.englishName,
     required this.nativeName,
     required this.asrPackId,
-    required this.voicePackId,
+    required this.femaleVoicePackId,
+    this.maleVoicePackId,
+    this.femaleSpeaker = 0,
+    this.maleSpeaker = 0,
     this.punctuationPackId,
   });
 
@@ -281,8 +296,32 @@ class Language {
   /// Recognizer pack used on the standard tier.
   final String asrPackId;
 
-  /// Voice pack.
-  final String voicePackId;
+  /// Pack of the female voice.
+  final String femaleVoicePackId;
+
+  /// Pack of the male voice; null when the language has none (Slovak).
+  final String? maleVoicePackId;
+
+  /// Speaker of the female voice inside its pack (0 unless the pack holds
+  /// several speakers).
+  final int femaleSpeaker;
+
+  /// Speaker of the male voice inside its pack.
+  final int maleSpeaker;
+
+  /// Whether the language has a voice of [gender].
+  bool hasVoice(VoiceGender gender) =>
+      gender == VoiceGender.female || maleVoicePackId != null;
+
+  /// The voice pack for [gender]; the female one when there is no male one.
+  String voicePackIdFor(VoiceGender gender) => gender == VoiceGender.male
+      ? (maleVoicePackId ?? femaleVoicePackId)
+      : femaleVoicePackId;
+
+  /// The speaker inside [voicePackIdFor] for [gender].
+  int speakerFor(VoiceGender gender) => gender == VoiceGender.male
+      ? (maleVoicePackId != null ? maleSpeaker : femaleSpeaker)
+      : femaleSpeaker;
 
   /// Pack of the punctuation model run on the recognized text, for a language
   /// whose recognizer writes lower-case text without punctuation; null for
@@ -360,35 +399,40 @@ class Catalog {
       englishName: 'English',
       nativeName: 'English',
       asrPackId: englishAsrPackId,
-      voicePackId: 'voice-en-2',
+      femaleVoicePackId: 'voice-en-2',
+      maleVoicePackId: 'voice-en-male',
     ),
     Language(
       code: 'es',
       englishName: 'Spanish',
       nativeName: 'Español',
       asrPackId: 'asr-es',
-      voicePackId: 'voice-es-2',
+      femaleVoicePackId: 'voice-es-2',
+      maleVoicePackId: 'voice-es-sharvard',
     ),
     Language(
       code: 'fr',
       englishName: 'French',
       nativeName: 'Français',
       asrPackId: 'asr-fr',
-      voicePackId: 'voice-fr',
+      femaleVoicePackId: 'voice-fr',
+      maleVoicePackId: 'voice-fr-male',
     ),
     Language(
       code: 'de',
       englishName: 'German',
       nativeName: 'Deutsch',
       asrPackId: 'asr-de',
-      voicePackId: 'voice-de',
+      femaleVoicePackId: 'voice-de-female',
+      maleVoicePackId: 'voice-de',
     ),
     Language(
       code: 'ca',
       englishName: 'Catalan',
       nativeName: 'Català',
       asrPackId: catalanAsrPackId,
-      voicePackId: 'voice-ca-2',
+      femaleVoicePackId: 'voice-ca-2',
+      maleVoicePackId: 'voice-ca-male',
       punctuationPackId: punctuationPackId,
     ),
     Language(
@@ -396,7 +440,7 @@ class Catalog {
       englishName: 'Slovak',
       nativeName: 'Slovenčina',
       asrPackId: 'asr-sk',
-      voicePackId: 'voice-sk',
+      femaleVoicePackId: 'voice-sk',
     ),
   ];
 
@@ -482,6 +526,14 @@ class Catalog {
       language: 'en',
       espeakVoice: 'en-us',
     ),
+    'voice-es-sharvard': VoiceModel(
+      packId: 'voice-es-sharvard',
+      model: 'es_ES-sharvard-medium.onnx',
+      modelConfig: 'es_ES-sharvard-medium.onnx.json',
+      tokens: 'tokens.txt',
+      language: 'es',
+      espeakVoice: 'es',
+    ),
     'voice-es-2': VoiceModel(
       packId: 'voice-es-2',
       model: 'es_MX-claude-high.onnx',
@@ -510,6 +562,38 @@ class Catalog {
       packId: 'voice-ca-2',
       model: 'ca_ES-upc_ona-medium.onnx',
       modelConfig: 'ca_ES-upc_ona-medium.onnx.json',
+      tokens: 'tokens.txt',
+      language: 'ca',
+      espeakVoice: 'ca',
+    ),
+    'voice-en-male': VoiceModel(
+      packId: 'voice-en-male',
+      model: 'en_US-joe-medium.onnx',
+      modelConfig: 'en_US-joe-medium.onnx.json',
+      tokens: 'tokens.txt',
+      language: 'en',
+      espeakVoice: 'en-us',
+    ),
+    'voice-fr-male': VoiceModel(
+      packId: 'voice-fr-male',
+      model: 'fr_FR-gilles-low.onnx',
+      modelConfig: 'fr_FR-gilles-low.onnx.json',
+      tokens: 'tokens.txt',
+      language: 'fr',
+      espeakVoice: 'fr',
+    ),
+    'voice-de-female': VoiceModel(
+      packId: 'voice-de-female',
+      model: 'de_DE-kerstin-low.onnx',
+      modelConfig: 'de_DE-kerstin-low.onnx.json',
+      tokens: 'tokens.txt',
+      language: 'de',
+      espeakVoice: 'de',
+    ),
+    'voice-ca-male': VoiceModel(
+      packId: 'voice-ca-male',
+      model: 'ca_ES-upc_pau-x_low.onnx',
+      modelConfig: 'ca_ES-upc_pau-x_low.onnx.json',
       tokens: 'tokens.txt',
       language: 'ca',
       espeakVoice: 'ca',
@@ -564,9 +648,16 @@ class Catalog {
         : recognizers[Catalog.language(language).asrPackId]!;
   }
 
-  /// The voice for [language].
-  static VoiceModel voiceFor(String language) =>
-      voices[Catalog.language(language).voicePackId]!;
+  /// The voice for [language] and [gender]; a language without a voice of
+  /// that gender (Slovak, male) speaks with its other one.
+  static VoiceModel voiceFor(
+    String language, [
+    VoiceGender gender = VoiceGender.female,
+  ]) => voices[Catalog.language(language).voicePackIdFor(gender)]!;
+
+  /// The speaker inside [voiceFor]'s pack that has [gender].
+  static int speakerFor(String language, VoiceGender gender) =>
+      Catalog.language(language).speakerFor(gender);
 
   /// Whether a direct translation model exists for [from] → [to].
   static bool hasDirectTranslation(String from, String to) =>
@@ -618,12 +709,13 @@ class Catalog {
     String own,
     String partner, {
     required bool useNemotron,
+    VoiceGender gender = VoiceGender.female,
   }) {
     final ids = <String>{
       vadPackId,
       recognizerFor(own, useNemotron: useNemotron).packId,
       for (final m in translationRoute(partner, own)) m.packId,
-      voiceFor(own).packId,
+      voiceFor(own, gender).packId,
       ?language(own).punctuationPackId,
     };
     return [for (final id in ids) pack(id)];
@@ -634,6 +726,7 @@ class Catalog {
     String a,
     String b, {
     required bool useNemotron,
+    VoiceGender gender = VoiceGender.female,
   }) {
     final ids = <String>{
       vadPackId,
@@ -641,8 +734,8 @@ class Catalog {
       recognizerFor(b, useNemotron: useNemotron).packId,
       for (final m in translationRoute(a, b)) m.packId,
       for (final m in translationRoute(b, a)) m.packId,
-      voiceFor(a).packId,
-      voiceFor(b).packId,
+      voiceFor(a, gender).packId,
+      voiceFor(b, gender).packId,
       ?language(a).punctuationPackId,
       ?language(b).punctuationPackId,
     };
@@ -874,35 +967,45 @@ final List<ModelPack> _packs = [
   ),
   _voicePack(
     'voice-en-2',
-    'Voice English (Amy)',
+    'Voice English (Amy, female)',
     'vits-piper-en_US-amy-medium',
     67223746,
     63201425,
   ),
   _voicePack(
     'voice-es-2',
-    'Voice Spanish (Claude)',
+    'Voice Spanish (Claude, female)',
     'vits-piper-es_MX-claude-high',
     67207890,
     62949322,
   ),
   _voicePack(
+    'voice-es-sharvard',
+    'Voice Spanish (Sharvard, male)',
+    'vits-piper-es_ES-sharvard-medium-int8',
+    23477120,
+    21992219,
+    licence:
+        'Piper voice sharvard; dataset CC BY 3.0 (see the MODEL_CARD in the '
+        'pack).',
+  ),
+  _voicePack(
     'voice-fr',
-    'Voice French (Siwis)',
+    'Voice French (Siwis, female)',
     'vits-piper-fr_FR-siwis-medium-int8',
     20914888,
     18579718,
   ),
   _voicePack(
     'voice-de',
-    'Voice German (Thorsten)',
+    'Voice German (Thorsten, male)',
     'vits-piper-de_DE-thorsten-medium-int8',
     20949833,
     18579705,
   ),
   _voicePack(
     'voice-ca-2',
-    'Voice Catalan (Ona)',
+    'Voice Catalan (Ona, female)',
     'vits-piper-ca_ES-upc_ona-medium',
     67223188,
     63149192,
@@ -911,8 +1014,44 @@ final List<ModelPack> _packs = [
         'in the pack).',
   ),
   _voicePack(
+    'voice-en-male',
+    'Voice English (Joe, male)',
+    'vits-piper-en_US-joe-medium-int8',
+    21230019,
+    18579718,
+    licence: 'Piper voice joe; dataset CC0 (see the MODEL_CARD in the pack).',
+  ),
+  _voicePack(
+    'voice-fr-male',
+    'Voice French (Gilles, male)',
+    'vits-piper-fr_FR-gilles-low-int8',
+    21248965,
+    18555536,
+    licence:
+        'Piper voice gilles; dataset CC0 (see the MODEL_CARD in the pack).',
+  ),
+  _voicePack(
+    'voice-de-female',
+    'Voice German (Kerstin, female)',
+    'vits-piper-de_DE-kerstin-low-int8',
+    21174728,
+    18555529,
+    licence:
+        'Piper voice kerstin; dataset CC0 (see the MODEL_CARD in the pack).',
+  ),
+  _voicePack(
+    'voice-ca-male',
+    'Voice Catalan (Pau, male)',
+    'vits-piper-ca_ES-upc_pau-x_low-int8',
+    13336411,
+    7858425,
+    licence:
+        'Piper voice upc_pau; dataset CC BY-SA 3.0 ES (see the MODEL_CARD '
+        'in the pack).',
+  ),
+  _voicePack(
     'voice-sk',
-    'Voice Slovak (Lili)',
+    'Voice Slovak (Lili, female)',
     'vits-piper-sk_SK-lili-medium-int8',
     21281868,
     18681745,

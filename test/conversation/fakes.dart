@@ -218,8 +218,16 @@ class FakeSpeak implements SpeakEngine {
   void setBudget(int bytes) => budgets.add(bytes);
 
   @override
-  Future<void> preload(String from, String to) async =>
-      preloads.add('$from>$to');
+  Future<void> preload(
+    String from,
+    String to, {
+    bool voice = true,
+    VoiceGender gender = VoiceGender.female,
+  }) async => preloads.add(
+    voice
+        ? (gender == VoiceGender.female ? '$from>$to' : '$from>$to (male)')
+        : '$from>$to (no voice)',
+  );
 
   @override
   Future<void> dispose() async => disposed = true;
@@ -259,11 +267,17 @@ Future<PackStore> installedPackStore(
   List<String> languages = const ['es', 'en'],
   bool useNemotron = false,
 }) async {
-  final packs = Catalog.requiredPacks(
-    languages[0],
-    languages[1],
-    useNemotron: useNemotron,
-  );
+  // Both genders, so a test can choose either voice.
+  final packs = {
+    for (final gender in VoiceGender.values)
+      for (final pack in Catalog.requiredPacks(
+        languages[0],
+        languages[1],
+        useNemotron: useNemotron,
+        gender: gender,
+      ))
+        pack.id: pack,
+  }.values;
   for (final pack in packs) {
     final dir = Directory('$packsDir/${pack.id}')..createSync(recursive: true);
     for (final source in pack.sources) {

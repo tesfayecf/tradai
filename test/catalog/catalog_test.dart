@@ -30,11 +30,11 @@ void main() {
           contains(language.asrPackId),
           reason: language.code,
         );
-        expect(Catalog.packs, contains(language.voicePackId));
+        expect(Catalog.packs, contains(language.femaleVoicePackId));
         expect(Catalog.recognizers, contains(language.asrPackId));
-        expect(Catalog.voices, contains(language.voicePackId));
+        expect(Catalog.voices, contains(language.femaleVoicePackId));
         expect(Catalog.pack(language.asrPackId).kind, PackKind.asr);
-        expect(Catalog.pack(language.voicePackId).kind, PackKind.voice);
+        expect(Catalog.pack(language.femaleVoicePackId).kind, PackKind.voice);
         if (language.code == pivotLanguage) continue;
         expect(
           Catalog.hasDirectTranslation(language.code, pivotLanguage),
@@ -53,6 +53,70 @@ void main() {
       }
     });
 
+    test('every language but Slovak has a female and a male voice', () {
+      for (final language in Catalog.languages) {
+        expect(language.hasVoice(VoiceGender.female), isTrue);
+        expect(
+          language.hasVoice(VoiceGender.male),
+          language.code != 'sk',
+          reason: language.code,
+        );
+        for (final gender in VoiceGender.values) {
+          final voice = Catalog.voiceFor(language.code, gender);
+          expect(voice.language, language.code);
+          expect(Catalog.packs, contains(voice.packId));
+          expect(Catalog.pack(voice.packId).kind, PackKind.voice);
+        }
+        if (language.code != 'sk') {
+          // Two different voices, or two speakers of one voice.
+          final female = language.voicePackIdFor(VoiceGender.female);
+          final male = language.voicePackIdFor(VoiceGender.male);
+          expect(
+            female != male ||
+                language.speakerFor(VoiceGender.female) !=
+                    language.speakerFor(VoiceGender.male),
+            isTrue,
+            reason: language.code,
+          );
+        }
+      }
+    });
+
+    test(
+      'Spanish: Claude for the female voice, Sharvard speaker 0 for male',
+      () {
+        final es = Catalog.language('es');
+        expect(es.voicePackIdFor(VoiceGender.female), 'voice-es-2');
+        expect(es.voicePackIdFor(VoiceGender.male), 'voice-es-sharvard');
+        // The Sharvard model's speaker_id_map is {M: 0, F: 1}.
+        expect(es.speakerFor(VoiceGender.male), 0);
+        expect(es.speakerFor(VoiceGender.female), 0);
+      },
+    );
+
+    test('Slovak speaks with its only voice whatever is chosen', () {
+      expect(Catalog.voiceFor('sk', VoiceGender.male).packId, 'voice-sk');
+      expect(Catalog.speakerFor('sk', VoiceGender.male), 0);
+    });
+
+    test('requiredPacks follow the chosen voice', () {
+      List<String> ids(VoiceGender gender) => [
+        for (final p in Catalog.requiredPacks(
+          'en',
+          'de',
+          useNemotron: false,
+          gender: gender,
+        ))
+          p.id,
+      ];
+      expect(
+        ids(VoiceGender.female),
+        containsAll(['voice-en-2', 'voice-de-female']),
+      );
+      expect(ids(VoiceGender.male), containsAll(['voice-en-male', 'voice-de']));
+      expect(ids(VoiceGender.male), isNot(contains('voice-en-2')));
+    });
+
     test('Catalan and Slovak have their own recognizers', () {
       for (final (code, native, asr) in [
         ('ca', 'Català', catalanAsrPackId),
@@ -61,7 +125,7 @@ void main() {
         final language = Catalog.language(code);
         expect(language.nativeName, native);
         expect(language.asrPackId, asr);
-        expect(language.voicePackId, startsWith('voice-$code'));
+        expect(language.femaleVoicePackId, startsWith('voice-$code'));
         expect(Catalog.voiceFor(code).language, code);
         expect(Catalog.voiceFor(code).espeakVoice, code);
       }
