@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tradai/catalog/catalog.dart' show VoiceGender;
 import 'package:material_ui/material_ui.dart';
 import 'package:tradai/app/services.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
@@ -231,5 +232,20 @@ void main() {
     await tester.pump();
     expect(settings.value.pause, PauseLength.long);
     expect(find.text('1.3 s'), findsOneWidget);
+  });
+
+  testWidgets('settings screen chooses a female or a male voice', (
+    tester,
+  ) async {
+    await setUpServices(tester, DeviceTier.standard);
+    await pumpScreen(tester, const SettingsScreen());
+    final settings = AppScope.of(tester.element(find.byType(SettingsScreen)))
+        .settings;
+    expect(settings.value.voice, VoiceGender.female);
+
+    await tester.ensureVisible(find.text('Male'));
+    await tester.tap(find.text('Male'));
+    await tester.pump();
+    expect(settings.value.voice, VoiceGender.male);
   });
 }

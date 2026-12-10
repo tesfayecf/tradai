@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tradai/catalog/catalog.dart' show VoiceGender;
 import 'package:tradai/catalog/pack_store.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
 import 'package:tradai/core/storage/settings_store.dart';
@@ -792,6 +793,35 @@ void main() {
       expect(controller.activeSide, Side.bottom);
     });
   });
+  group('voice', () {
+    test('requests and preloads use the chosen voice', () async {
+      await settings.update(settings.value.copyWith(voice: VoiceGender.male));
+      await startTop();
+      listen.controller.add(const ListenFinal('hola', 'es'));
+      await settle();
+
+      expect(speak.preloads, ['es>en (male)']);
+      expect(speak.requests.single.gender, VoiceGender.male);
+    });
+
+    test('the voice is female by default', () async {
+      await startTop();
+      listen.controller.add(const ListenFinal('hola', 'es'));
+      await settle();
+
+      expect(speak.requests.single.gender, VoiceGender.female);
+    });
+
+    test('requiredPacks follow the voice setting', () async {
+      expect(controller.requiredPacks().map((p) => p.id), contains('voice-en'));
+      await settings.update(settings.value.copyWith(voice: VoiceGender.male));
+      expect(
+        controller.requiredPacks().map((p) => p.id),
+        contains('voice-en-male'),
+      );
+    });
+  });
+
   group('muting a language', () {
     test('a muted language is translated but not spoken', () async {
       await startTop();
