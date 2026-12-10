@@ -56,6 +56,7 @@ class SpeakRequest {
     required this.from,
     required this.to,
     this.speed = 1.0,
+    this.speak = true,
   });
 
   /// Caller-chosen identifier, echoed in every event.
@@ -72,6 +73,11 @@ class SpeakRequest {
 
   /// Speech speed; 1.0 is normal.
   final double speed;
+
+  /// Whether to synthesize the translation. When false only the
+  /// [SpeakSentence] events and the [SpeakDone] are sent, and the voice of
+  /// [to] is not loaded.
+  final bool speak;
 }
 
 /// Something the [SpeakWorker] reports about a request.
@@ -243,16 +249,17 @@ class SpeakWorker {
   }
 
   /// Loads everything needed to speak [from] to [to] (the translation models
-  /// and the voice of [to]) so the first request starts quickly.
+  /// and the voice of [to], unless [voice] is false) so the first request
+  /// starts quickly.
   ///
   /// Completes with an error when a model cannot be loaded. The loading
   /// happens between requests, in queue order.
-  Future<void> preload(String from, String to) {
+  Future<void> preload(String from, String to, {bool voice = true}) {
     if (_disposed) return Future.error(StateError('Worker is disposed'));
     final id = _nextReplyId++;
     final completer = Completer<void>();
     _replies[id] = completer;
-    _commands.send(_Preload(id, from, to));
+    _commands.send(_Preload(id, from, to, voice));
     return completer.future;
   }
 
@@ -299,11 +306,12 @@ class _Cancel extends _Command {
 }
 
 class _Preload extends _Command {
-  const _Preload(this.id, this.from, this.to);
+  const _Preload(this.id, this.from, this.to, this.voice);
 
   final int id;
   final String from;
   final String to;
+  final bool voice;
 }
 
 class _Dispose extends _Command {
@@ -391,9 +399,9 @@ class _SpeakIsolate {
         switch (command) {
           case _Request(:final request):
             await _process(request);
-          case _Preload(:final id, :final from, :final to):
+          case _Preload(:final id, :final from, :final to, :final voice):
             try {
-              _preload(from, to);
+              _preload(from, to, voice: voice);
               _out.send(_Reply(id));
             } on Object catch (e) {
               _out.send(_Reply(id, '$e'));
@@ -448,11 +456,11 @@ class _SpeakIsolate {
     );
   }
 
-  void _preload(String from, String to) {
+  void _preload(String from, String to, {required bool voice}) {
     for (final model in Catalog.translationRoute(from, to)) {
       _translator(model.from, model.to);
     }
-    _voice(to);
+    if (voice) _voice(to);
   }
 
   Future<void> _process(SpeakRequest request) async {
@@ -477,6 +485,7 @@ class _SpeakIsolate {
             translation: translation,
           ),
         );
+        if (!request.speak) continue;
         final voice = _voice(request.to);
         final samples = voice.synthesize(translation, speed: request.speed);
         _out.send(

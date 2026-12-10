@@ -56,7 +56,8 @@ class WorkerSpeakEngine implements SpeakEngine {
   void cancel(int id) => _worker.cancel(id);
 
   @override
-  Future<void> preload(String from, String to) => _worker.preload(from, to);
+  Future<void> preload(String from, String to, {bool voice = true}) =>
+      _worker.preload(from, to, voice: voice);
 
   @override
   Future<void> dispose() => _worker.dispose();

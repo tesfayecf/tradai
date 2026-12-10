@@ -91,8 +91,9 @@ abstract interface class SpeakEngine {
   /// Cancels the request [id].
   void cancel(int id);
 
-  /// Loads what is needed to speak [from] to [to] ahead of the first request.
-  Future<void> preload(String from, String to);
+  /// Loads what is needed to speak [from] to [to] ahead of the first request;
+  /// without [voice] only the translation, for a muted language.
+  Future<void> preload(String from, String to, {bool voice = true});
 
   /// Frees the models.
   Future<void> dispose();

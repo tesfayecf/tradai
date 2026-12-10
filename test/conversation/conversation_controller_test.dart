@@ -792,4 +792,90 @@ void main() {
       expect(controller.activeSide, Side.bottom);
     });
   });
+  group('muting a language', () {
+    test('a muted language is translated but not spoken', () async {
+      await startTop();
+      controller.setMuted(Side.bottom, true);
+      listen.controller.add(const ListenFinal('hola', 'es'));
+      await settle();
+      expect(speak.requests.single.speak, isFalse);
+
+      speak
+        ..sentence(0, 0, 'hola', 'hello')
+        ..done(0);
+      await settle();
+
+      final turn = controller.turns.single;
+      expect(turn.translation, 'hello');
+      expect(turn.status, TurnStatus.done);
+      expect(audio.playedLengths, isEmpty);
+      expect(controller.speaking, isFalse);
+    });
+
+    test('audio that arrives after the mute is dropped', () async {
+      await startTop();
+      listen.controller.add(const ListenFinal('hola', 'es'));
+      await settle();
+      expect(speak.requests.single.speak, isTrue);
+
+      controller.setMuted(Side.bottom, true);
+      speak
+        ..sentence(0, 0, 'hola', 'hello')
+        ..audio(0, 0)
+        ..done(0);
+      await settle();
+
+      expect(audio.playedLengths, isEmpty);
+      expect(controller.turns.single.status, TurnStatus.done);
+      expect(controller.canReplay(controller.turns.single), isFalse);
+    });
+
+    test('muting silences what is playing and queued', () async {
+      await startTop();
+      listen.controller.add(const ListenFinal('hola', 'es'));
+      await settle();
+      speak
+        ..audio(0, 0)
+        ..audio(0, 1)
+        ..done(0);
+      await settle();
+      expect(controller.speaking, isTrue);
+
+      controller.setMuted(Side.bottom, true);
+      await settle();
+
+      expect(audio.stopPlaybackCalls, greaterThan(0));
+      expect(controller.speaking, isFalse);
+      expect(audio.playedLengths, hasLength(1));
+    });
+
+    test('muting one language leaves the other one speaking', () async {
+      await startTop();
+      controller.setMuted(Side.top, true);
+      listen.controller.add(const ListenFinal('hola', 'es'));
+      await settle();
+
+      expect(speak.requests.single.speak, isTrue);
+      expect(controller.isMuted(Side.top), isTrue);
+      expect(controller.isMuted(Side.bottom), isFalse);
+    });
+
+    test('unmuting speaks again', () async {
+      await startTop();
+      controller
+        ..setMuted(Side.bottom, true)
+        ..setMuted(Side.bottom, false);
+      listen.controller.add(const ListenFinal('hola', 'es'));
+      await settle();
+
+      expect(speak.requests.single.speak, isTrue);
+    });
+
+    test('a muted language does not load its voice ahead', () async {
+      controller.setMuted(Side.bottom, true);
+      await startTop();
+
+      expect(speak.preloads, ['es>en (no voice)']);
+    });
+  });
 }

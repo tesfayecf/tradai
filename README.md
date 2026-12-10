@@ -13,6 +13,9 @@ its captions appear in steps and are slower than for the other languages
 ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)); Slovak has
 a streaming recognizer of its own ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
 
+Each half has a speaker button next to its language: muted, that person still reads the
+translation of what the other says, but does not hear it.
+
 ## Two phones
 
 Each person can also use their own phone, with headphones. On both phones, tap the button with two

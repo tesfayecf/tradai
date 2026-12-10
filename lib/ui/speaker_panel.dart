@@ -153,6 +153,13 @@ class _SpeakerPanelState extends State<SpeakerPanel> {
                 code: code,
                 picking: _picking,
                 onTap: () => setState(() => _picking = !_picking),
+                // Linked, the top half is the other phone, which speaks for
+                // itself.
+                muted: controller.linked && _side == Side.top
+                    ? null
+                    : controller.isMuted(_side),
+                onMute: () =>
+                    controller.setMuted(_side, !controller.isMuted(_side)),
               ),
               // The choice takes the place of the conversation while open.
               Expanded(
@@ -186,11 +193,17 @@ class _Header extends StatelessWidget {
     required this.code,
     required this.picking,
     required this.onTap,
+    required this.muted,
+    required this.onMute,
   });
 
   final String code;
   final bool picking;
   final VoidCallback onTap;
+
+  /// Whether the voice of this language is muted; null: no mute button.
+  final bool? muted;
+  final VoidCallback onMute;
 
   @override
   Widget build(BuildContext context) {
@@ -199,30 +212,47 @@ class _Header extends StatelessWidget {
     final language = Catalog.language(code);
     // Inline choices instead of a popup menu: popups are not rotated with
     // the half and would be upside down for the other person.
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Material(
-        color: scheme.surfaceContainerHighest,
-        shape: const StadiumBorder(),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 14, 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(language.nativeName, style: theme.textTheme.titleMedium),
-                const SizedBox(width: 4),
-                Icon(
-                  picking ? Icons.expand_less : Icons.expand_more,
-                  size: 20,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ],
-            ),
+    final muted = this.muted;
+    final pill = Material(
+      color: scheme.surfaceContainerHighest,
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 14, 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(language.nativeName, style: theme.textTheme.titleMedium),
+              const SizedBox(width: 4),
+              Icon(
+                picking ? Icons.expand_less : Icons.expand_more,
+                size: 20,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
           ),
         ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          pill,
+          if (muted != null)
+            IconButton(
+              icon: Icon(muted ? Icons.volume_off : Icons.volume_up_outlined),
+              color: muted ? scheme.error : scheme.onSurfaceVariant,
+              tooltip: muted
+                  ? 'Unmute ${language.nativeName}'
+                  : 'Mute ${language.nativeName}',
+              isSelected: muted,
+              onPressed: onMute,
+            ),
+        ],
       ),
     );
   }
