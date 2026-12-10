@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tradai/catalog/catalog.dart' show VoiceGender;
 import 'package:tradai/core/storage/settings_store.dart';
 
 void main() {
@@ -34,6 +35,16 @@ void main() {
           jsonDecode(jsonEncode(s.toJson())) as Map<String, Object?>,
         ),
         s,
+      );
+    });
+
+    test('the voice is female by default and survives a round trip', () {
+      expect(const AppSettings().voice, VoiceGender.female);
+      const s = AppSettings(voice: VoiceGender.male);
+      expect(AppSettings.fromJson(s.toJson()).voice, VoiceGender.male);
+      expect(
+        AppSettings.fromJson({'voice': 'robot'}).voice,
+        VoiceGender.female,
       );
     });
 

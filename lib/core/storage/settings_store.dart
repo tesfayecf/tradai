@@ -18,6 +18,7 @@ class AppSettings {
     this.speechSpeed = 1.0,
     this.handsFree = true,
     this.pause = PauseLength.normal,
+    this.voice = VoiceGender.female,
   });
 
   /// Reads settings from decoded JSON. Missing or unknown keys, values of the
@@ -47,6 +48,10 @@ class AppSettings {
         (p) => p.name == json['pause'],
         orElse: () => defaults.pause,
       ),
+      voice: VoiceGender.values.firstWhere(
+        (v) => v.name == json['voice'],
+        orElse: () => defaults.voice,
+      ),
     );
   }
 
@@ -75,6 +80,10 @@ class AppSettings {
   /// How long a silence ends what someone says.
   final PauseLength pause;
 
+  /// The gender of the voice that speaks the translations; a language
+  /// without a voice of that gender uses its other one.
+  final VoiceGender voice;
+
   /// A copy with the given fields replaced.
   AppSettings copyWith({
     String? topLanguage,
@@ -83,6 +92,7 @@ class AppSettings {
     double? speechSpeed,
     bool? handsFree,
     PauseLength? pause,
+    VoiceGender? voice,
   }) => AppSettings(
     topLanguage: topLanguage ?? this.topLanguage,
     bottomLanguage: bottomLanguage ?? this.bottomLanguage,
@@ -90,6 +100,7 @@ class AppSettings {
     speechSpeed: speechSpeed ?? this.speechSpeed,
     handsFree: handsFree ?? this.handsFree,
     pause: pause ?? this.pause,
+    voice: voice ?? this.voice,
   );
 
   /// JSON representation.
@@ -100,6 +111,7 @@ class AppSettings {
     'speechSpeed': speechSpeed,
     'handsFree': handsFree,
     'pause': pause.name,
+    'voice': voice.name,
   };
 
   @override
@@ -110,7 +122,8 @@ class AppSettings {
       other.useNemotron == useNemotron &&
       other.speechSpeed == speechSpeed &&
       other.handsFree == handsFree &&
-      other.pause == pause;
+      other.pause == pause &&
+      other.voice == voice;
 
   @override
   int get hashCode => Object.hash(
@@ -120,6 +133,7 @@ class AppSettings {
     speechSpeed,
     handsFree,
     pause,
+    voice,
   );
 
   @override

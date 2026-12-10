@@ -104,6 +104,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               ListTile(
+                title: const Text('Voice'),
+                subtitle: Text(
+                  'Slovak has a female voice only, and speaks with it '
+                  'whatever you choose.',
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<VoiceGender>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: VoiceGender.female,
+                        label: Text('Female'),
+                      ),
+                      ButtonSegment(
+                        value: VoiceGender.male,
+                        label: Text('Male'),
+                      ),
+                    ],
+                    selected: {settings.voice},
+                    onSelectionChanged: (selected) =>
+                        store.update(settings.copyWith(voice: selected.single)),
+                  ),
+                ),
+              ),
+              ListTile(
                 title: const Text('Speech speed'),
                 trailing: Text(
                   '${speed.toStringAsFixed(1)}×',
