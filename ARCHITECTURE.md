@@ -53,6 +53,13 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
 
 - **Split screen, one button per speaker.** The top half faces the other person (rotated 180°). The
   language of each half is fixed; there is no automatic language detection.
+- **Mute per language.** Each half has a speaker button next to its language. Muting a language
+  silences the voice that person would hear: what the other person says is still recognized,
+  translated and shown, but not synthesized (`SpeakRequest.speak` is false, so its voice is not
+  even loaded), and what is queued or playing for that half stops at once. The state lives in
+  `ConversationController` for the session only. Linked, only this phone's half has the button.
+  Hands-free hand-over happens after speech, so while a language is muted the speaker keeps the
+  microphone.
 - **Half-duplex.** While the app speaks, the microphone frames are dropped natively and the
   recognizer is reset afterwards, so the app never translates its own voice. A linked phone with
   headphones is the exception ([below](#two-linked-phones)).

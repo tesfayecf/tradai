@@ -211,8 +211,8 @@ class FakeSpeak implements SpeakEngine {
   void cancel(int id) => cancelled.add(id);
 
   @override
-  Future<void> preload(String from, String to) async =>
-      preloads.add('$from>$to');
+  Future<void> preload(String from, String to, {bool voice = true}) async =>
+      preloads.add(voice ? '$from>$to' : '$from>$to (no voice)');
 
   @override
   Future<void> dispose() async => disposed = true;

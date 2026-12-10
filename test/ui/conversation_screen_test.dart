@@ -171,6 +171,24 @@ void main() {
     expect(find.text('Deutsch'), findsNothing);
   });
 
+  testWidgets('each half has a mute button for its language', (tester) async {
+    await setUpServices(tester, installed: true);
+    await pumpScreen(tester);
+
+    expect(find.byIcon(Icons.volume_up_outlined), findsNWidgets(2));
+    await tester.tap(find.byTooltip('Mute English'));
+    await tester.pump();
+
+    expect(services.controller.isMuted(Side.bottom), isTrue);
+    expect(services.controller.isMuted(Side.top), isFalse);
+    expect(find.byIcon(Icons.volume_off), findsOneWidget);
+    expect(find.byTooltip('Unmute English'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Unmute English'));
+    await tester.pump();
+    expect(services.controller.isMuted(Side.bottom), isFalse);
+  });
+
   testWidgets('shows turns and the live caption of the listening side', (
     tester,
   ) async {
