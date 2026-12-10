@@ -46,7 +46,10 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   use the Xenova exports ([decision 0015](_agents/decisions/0015-faster-translation.md)).
 - **Speech synthesis:** sherpa-onnx `OfflineTts` with Piper VITS voices; text is converted to phonemes
   with `piper_phonemize` (espeak-ng)
-  ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)). Kokoro is not offered
+  ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)). Each language has a
+  female and a male voice, chosen in the settings (`AppSettings.voice`, `Catalog.voiceFor`; Spanish
+  holds both as two speakers of one pack, Slovak has a female voice only;
+  [decision 0023](_agents/decisions/0023-a-female-and-a-male-voice-for-each-language.md)). Kokoro is not offered
   yet ([open questions](_agents/memory/open-questions.md)).
 
 ## Conversation rules
