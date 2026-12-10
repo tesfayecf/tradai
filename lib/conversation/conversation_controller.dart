@@ -339,12 +339,14 @@ class ConversationController extends ChangeNotifier {
         own,
         partnerLanguageKnown ? language(Side.top) : own,
         useNemotron: _settings.value.useNemotron,
+        gender: _settings.value.voice,
       );
     }
     return Catalog.requiredPacks(
       _settings.value.topLanguage,
       _settings.value.bottomLanguage,
       useNemotron: _settings.value.useNemotron,
+      gender: _settings.value.voice,
     );
   }
 
@@ -681,6 +683,7 @@ class ConversationController extends ChangeNotifier {
         language(from),
         language(from.other),
         voice: !isMuted(from.other),
+        gender: _settings.value.voice,
       );
     } on Object catch (e) {
       _setError('$e');
@@ -1204,6 +1207,7 @@ class ConversationController extends ChangeNotifier {
           to: turn.to,
           speed: _settings.value.speechSpeed,
           speak: !isMuted(turn.speaker.other),
+          gender: _settings.value.voice,
         ),
       );
     } on Object catch (e) {

@@ -34,10 +34,13 @@ void main() {
     );
     final out = Directory('tool/e2e/speech')..createSync(recursive: true);
     for (final MapEntry(key: code, value: text) in sentences.entries) {
-      final voice = Catalog.voices['voice-$code']!;
-      final tts = Synthesizer(voice, '$packs/voice-$code');
+      final voice = Catalog.voiceFor(code);
+      final tts = Synthesizer(voice, '$packs/${voice.packId}');
       final samples = resampleLinear(
-        tts.synthesize(text),
+        tts.synthesize(
+          text,
+          speaker: Catalog.speakerFor(code, VoiceGender.female),
+        ),
         tts.sampleRate,
         16000,
       );

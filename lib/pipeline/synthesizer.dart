@@ -57,10 +57,11 @@ class Synthesizer {
   /// Sample rate of the audio this voice produces.
   int get sampleRate => _tts.sampleRate;
 
-  /// Synthesizes [text] at the given [speed] (1.0 is normal).
+  /// Synthesizes [text] at the given [speed] (1.0 is normal), with the
+  /// [speaker] of a multi-speaker voice.
   ///
   /// Returns an empty array when the text has nothing to say.
-  Float32List synthesize(String text, {double speed = 1.0}) {
+  Float32List synthesize(String text, {double speed = 1.0, int speaker = 0}) {
     if (!_phonemizerReady) {
       throw StateError('Call Synthesizer.initializePhonemizer first');
     }
@@ -74,7 +75,7 @@ class Synthesizer {
     final audio = _tts.generateWithConfig(
       text: '',
       config: sherpa.OfflineTtsGenerationConfig(
-        sid: 0,
+        sid: speaker,
         speed: speed,
         phonemeCodepoints: sentences,
       ),

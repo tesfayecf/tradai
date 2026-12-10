@@ -11,6 +11,7 @@
 // A path to a library file is accepted where a folder is expected.
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -65,7 +66,10 @@ void _requirePacks(List<String> ids) {
   final tts = Synthesizer(voice, _packDir(voice.packId));
   try {
     final watch = Stopwatch()..start();
-    final samples = tts.synthesize(text);
+    final samples = tts.synthesize(
+      text,
+      speaker: Catalog.speakerFor(language, VoiceGender.female),
+    );
     watch.stop();
     final seconds = samples.length / tts.sampleRate;
     expect(samples, isNotEmpty);
@@ -128,6 +132,42 @@ void _reportAsr(String label, _Run run, Float32List audio) {
     '(${(run.elapsed.inMilliseconds / seconds).toStringAsFixed(0)} ms per '
     'second), final: "${run.finals.join(' | ')}"',
   );
+}
+
+/// The median pitch, in hertz, of the voiced parts of [samples], by
+/// autocorrelation over 40 ms windows; null when there is too little voice.
+double? _medianPitch(Float32List samples, int sampleRate) {
+  final window = (sampleRate * 0.04).round();
+  final hop = (sampleRate * 0.02).round();
+  final minLag = sampleRate ~/ 400;
+  final maxLag = sampleRate ~/ 60;
+  final pitches = <double>[];
+  for (var i = 0; i + window + maxLag < samples.length; i += hop) {
+    var energy = 0.0;
+    for (var k = 0; k < window; k++) {
+      energy += samples[i + k] * samples[i + k];
+    }
+    if (energy / window < 1e-4) continue;
+    var best = 0.0;
+    var bestLag = 0;
+    for (var lag = minLag; lag <= maxLag; lag++) {
+      var cross = 0.0;
+      var shifted = 0.0;
+      for (var k = 0; k < window; k++) {
+        cross += samples[i + k] * samples[i + k + lag];
+        shifted += samples[i + k + lag] * samples[i + k + lag];
+      }
+      final r = cross / math.sqrt(energy * shifted + 1e-12);
+      if (r > best) {
+        best = r;
+        bestLag = lag;
+      }
+    }
+    if (best > 0.75) pitches.add(sampleRate / bestLag);
+  }
+  if (pitches.length < 10) return null;
+  pitches.sort();
+  return pitches[pitches.length ~/ 2];
 }
 
 void main() {
@@ -587,4 +627,51 @@ void main() {
     skip: skip,
     timeout: const Timeout(Duration(minutes: 3)),
   );
+
+  group('voices', () {
+    const sentences = {
+      'en': 'Good morning, how are you today? I would like a coffee please.',
+      'es': 'Buenos días, ¿cómo estás hoy? Quisiera un café, por favor.',
+      'fr': "Bonjour, comment allez-vous aujourd'hui ? Je voudrais un café.",
+      'de':
+          'Guten Morgen, wie geht es Ihnen heute? Ich hätte gern einen Kaffee.',
+      'ca': 'Bon dia, com estàs avui? Voldria un cafè, si us plau.',
+    };
+    // The model cards do not say which voice is male: this keeps the
+    // catalog's labels honest by measuring them (decision 0023).
+    for (final MapEntry(key: language, value: text) in sentences.entries) {
+      test(
+        'the female voice of $language is higher than the male one',
+        () {
+          final pitch = <VoiceGender, double>{};
+          for (final gender in VoiceGender.values) {
+            final voice = Catalog.voiceFor(language, gender);
+            _requirePacks([voice.packId]);
+            final tts = Synthesizer(voice, _packDir(voice.packId));
+            try {
+              final samples = tts.synthesize(
+                text,
+                speaker: Catalog.speakerFor(language, gender),
+              );
+              final median = _medianPitch(samples, tts.sampleRate);
+              expect(median, isNotNull, reason: '$language $gender');
+              pitch[gender] = median!;
+            } finally {
+              tts.free();
+            }
+          }
+          _report(
+            'pitch $language: female ${pitch[VoiceGender.female]!.round()} Hz, '
+            'male ${pitch[VoiceGender.male]!.round()} Hz',
+          );
+          expect(
+            pitch[VoiceGender.female]!,
+            greaterThan(pitch[VoiceGender.male]! + 30),
+          );
+        },
+        skip: skip,
+        timeout: const Timeout(Duration(minutes: 3)),
+      );
+    }
+  });
 }
