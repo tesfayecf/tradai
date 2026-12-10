@@ -28,3 +28,4 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0015](0015-faster-translation.md) | Faster translation: a key/value cache, tiny models and direct pairs | Accepted | 2026-12-07 |
 | [0016](0016-a-faster-recognizer-for-catalan.md) | A faster recognizer for Catalan | Accepted | 2026-12-07 |
 | [0020](0020-two-phones-linked-on-the-local-network.md) | Two phones linked on the local network | Accepted | 2026-12-08 |
+| [0022](0022-a-listening-mode-for-many-voices-and-languages.md) | A listening mode for many voices and languages | Proposed | 2026-12-10 |

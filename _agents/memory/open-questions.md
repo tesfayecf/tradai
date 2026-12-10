@@ -92,3 +92,10 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **Localized accessibility labels (2026-12-06).** The microphone button's labels ("Start
   listening", "Stop listening", "Finish speaking", "Stop speaking") are English in both halves;
   the end-to-end test finds the button by them.
+
+- **Room mode (2026-12-10).** Open points of [decision 0022](../decisions/0022-a-listening-mode-for-many-voices-and-languages.md):
+  the file names and sizes of a Whisper language-identification pack and a speaker-embedding model
+  (not read from a listing yet); which multi-speaker pack each language uses; how many source
+  languages each memory tier holds; whether speed alone tells two Catalan or Slovak speakers apart;
+  the cosine threshold and the shortest utterance that identifies a speaker reliably. Nothing is
+  measured on a phone.
