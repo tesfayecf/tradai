@@ -6,6 +6,7 @@ library;
 
 import 'dart:typed_data';
 
+import '../catalog/catalog.dart' show VoiceGender;
 import '../pipeline/listen_worker.dart';
 import '../pipeline/speak_worker.dart';
 
@@ -93,7 +94,12 @@ abstract interface class SpeakEngine {
 
   /// Loads what is needed to speak [from] to [to] ahead of the first request;
   /// without [voice] only the translation, for a muted language.
-  Future<void> preload(String from, String to, {bool voice = true});
+  Future<void> preload(
+    String from,
+    String to, {
+    bool voice = true,
+    VoiceGender gender = VoiceGender.female,
+  });
 
   /// Frees the models.
   Future<void> dispose();

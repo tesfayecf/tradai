@@ -29,11 +29,11 @@ void main() {
           contains(language.asrPackId),
           reason: language.code,
         );
-        expect(Catalog.packs, contains(language.voicePackId));
+        expect(Catalog.packs, contains(language.femaleVoicePackId));
         expect(Catalog.recognizers, contains(language.asrPackId));
-        expect(Catalog.voices, contains(language.voicePackId));
+        expect(Catalog.voices, contains(language.femaleVoicePackId));
         expect(Catalog.pack(language.asrPackId).kind, PackKind.asr);
-        expect(Catalog.pack(language.voicePackId).kind, PackKind.voice);
+        expect(Catalog.pack(language.femaleVoicePackId).kind, PackKind.voice);
         if (language.code == pivotLanguage) continue;
         expect(
           Catalog.hasDirectTranslation(language.code, pivotLanguage),
@@ -52,6 +52,67 @@ void main() {
       }
     });
 
+    test('every language but Slovak has a female and a male voice', () {
+      for (final language in Catalog.languages) {
+        expect(language.hasVoice(VoiceGender.female), isTrue);
+        expect(
+          language.hasVoice(VoiceGender.male),
+          language.code != 'sk',
+          reason: language.code,
+        );
+        for (final gender in VoiceGender.values) {
+          final voice = Catalog.voiceFor(language.code, gender);
+          expect(voice.language, language.code);
+          expect(Catalog.packs, contains(voice.packId));
+          expect(Catalog.pack(voice.packId).kind, PackKind.voice);
+        }
+        if (language.code != 'sk') {
+          // Two different voices, or two speakers of one voice.
+          final female = language.voicePackIdFor(VoiceGender.female);
+          final male = language.voicePackIdFor(VoiceGender.male);
+          expect(
+            female != male ||
+                language.speakerFor(VoiceGender.female) !=
+                    language.speakerFor(VoiceGender.male),
+            isTrue,
+            reason: language.code,
+          );
+        }
+      }
+    });
+
+    test('Spanish takes both voices from the two speakers of one pack', () {
+      final es = Catalog.language('es');
+      expect(es.voicePackIdFor(VoiceGender.female), 'voice-es-sharvard');
+      expect(es.voicePackIdFor(VoiceGender.male), 'voice-es-sharvard');
+      // The model's speaker_id_map is {M: 0, F: 1}.
+      expect(es.speakerFor(VoiceGender.male), 0);
+      expect(es.speakerFor(VoiceGender.female), 1);
+    });
+
+    test('Slovak speaks with its only voice whatever is chosen', () {
+      expect(Catalog.voiceFor('sk', VoiceGender.male).packId, 'voice-sk');
+      expect(Catalog.speakerFor('sk', VoiceGender.male), 0);
+    });
+
+    test('requiredPacks follow the chosen voice', () {
+      List<String> ids(VoiceGender gender) => [
+        for (final p in Catalog.requiredPacks(
+          'en',
+          'de',
+          useNemotron: false,
+          gender: gender,
+        ))
+          p.id,
+      ];
+      expect(
+        ids(VoiceGender.female),
+        containsAll(['voice-en', 'voice-de-female']),
+      );
+      expect(ids(VoiceGender.male), containsAll(['voice-en-male', 'voice-de']));
+      expect(ids(VoiceGender.male), isNot(contains('voice-en')));
+    });
+
     test('Catalan and Slovak have their own recognizers', () {
       for (final (code, native, asr) in [
         ('ca', 'Català', catalanAsrPackId),
@@ -60,7 +121,7 @@ void main() {
         final language = Catalog.language(code);
         expect(language.nativeName, native);
         expect(language.asrPackId, asr);
-        expect(language.voicePackId, 'voice-$code');
+        expect(language.femaleVoicePackId, 'voice-$code');
         expect(Catalog.voiceFor(code).language, code);
         expect(Catalog.voiceFor(code).espeakVoice, code);
       }
@@ -322,7 +383,7 @@ void main() {
           vadPackId,
           'asr-es',
           'asr-fr',
-          'voice-es',
+          'voice-es-sharvard',
           'voice-fr',
           'mt-es-en',
           'mt-en-fr',
@@ -345,7 +406,7 @@ void main() {
         unorderedEquals([
           vadPackId,
           'asr-es',
-          'voice-es',
+          'voice-es-sharvard',
           'mt-fr-en',
           'mt-en-es',
         ]),
@@ -353,7 +414,7 @@ void main() {
       // A direct model is used when there is one.
       expect(
         Catalog.linkedPacks('es', 'ca', useNemotron: false).map((p) => p.id),
-        unorderedEquals([vadPackId, 'asr-es', 'voice-es', 'mt-ca-es']),
+        unorderedEquals([vadPackId, 'asr-es', 'voice-es-sharvard', 'mt-ca-es']),
       );
     });
 
