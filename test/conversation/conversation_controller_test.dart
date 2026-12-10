@@ -836,7 +836,10 @@ void main() {
     });
 
     test('requiredPacks follow the voice setting', () async {
-      expect(controller.requiredPacks().map((p) => p.id), contains('voice-en-2'));
+      expect(
+        controller.requiredPacks().map((p) => p.id),
+        contains('voice-en-2'),
+      );
       await settings.update(settings.value.copyWith(voice: VoiceGender.male));
       expect(
         controller.requiredPacks().map((p) => p.id),
