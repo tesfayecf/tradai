@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 import '../catalog/catalog.dart';
+import '../core/ort/ort_api.dart';
 import 'model_cache.dart';
+import 'punctuation/punctuator.dart';
 import 'recognizer.dart';
 import 'utterance_segmenter.dart';
 
@@ -18,7 +21,9 @@ class ListenConfig {
     required this.budgetBytes,
     this.useNemotron = false,
     this.minSilenceSeconds = 0.8,
+    this.anticipateSeconds = 0.2,
     this.sherpaLibPath,
+    this.ortLibPath,
   });
 
   /// Folder holding the installed packs, one subfolder per pack id.
@@ -34,10 +39,32 @@ class ListenConfig {
   /// The silence, in seconds, that ends an utterance.
   final double minSilenceSeconds;
 
+  /// The silence a streaming recognizer is fed after the detector ends an
+  /// utterance, so it emits its last words. The detector's own trailing
+  /// silence already went in, and 1.6 s in all were enough to lose no word in
+  /// 60 FLEURS utterances in Spanish and Slovak, 1.3 s were not (decision 0019).
+  double get streamingPaddingSeconds => math.max(0.8, 1.6 - minSilenceSeconds);
+
+  /// The decode of an offline recognizer that fits in the pause: what the
+  /// detector still waits for after the recognizer is told to prepare the end,
+  /// and at least 0.3 s. A recognizer that decodes long utterances in windows
+  /// shortens them on a device that decodes slower than this (decision 0021).
+  double get decodeBudgetSeconds =>
+      math.max(0.3, minSilenceSeconds - anticipateSeconds);
+
+  /// The quiet, in seconds, after which the recognizer prepares the final text
+  /// in advance, so an offline recognizer's decode runs inside the pause the
+  /// detector waits out; 0 turns it off (decision 0019).
+  final double anticipateSeconds;
+
   /// Folder holding the sherpa-onnx C library, passed to
   /// `sherpa_onnx.initBindings`; null on Android and iOS, where the library
   /// is part of the app.
   final String? sherpaLibPath;
+
+  /// Path of the ONNX Runtime library file, which runs the punctuation
+  /// model; null on Android and iOS.
+  final String? ortLibPath;
 }
 
 /// Something the [ListenWorker] reports.
@@ -178,6 +205,11 @@ class ListenWorker {
   Future<void> setLanguage(String language) =>
       _request((id) => _SetLanguage(id, language));
 
+  /// Changes the memory the recognizer cache may use, from the next load on.
+  void setBudget(int bytes) {
+    if (!_disposed) _commands.send(_SetBudget(bytes));
+  }
+
   /// Feeds one frame of 16 kHz mono audio. The array is copied, not shared.
   void feed(Float32List frame) {
     if (_disposed) return;
@@ -227,6 +259,12 @@ class _SetLanguage extends _Command {
 
   final int id;
   final String language;
+}
+
+class _SetBudget extends _Command {
+  const _SetBudget(this.bytes);
+
+  final int bytes;
 }
 
 class _Feed extends _Command {
@@ -288,6 +326,11 @@ class _ListenIsolate {
   String _packDir(String packId) =>
       '${_config.packsDir}${Platform.pathSeparator}$packId';
 
+  OrtRuntime? _ort;
+
+  OrtRuntime get _runtime =>
+      _ort ??= OrtRuntime.open(libraryPath: _config.ortLibPath);
+
   void handle(_Command command, void Function() closePort) {
     switch (command) {
       case _SetLanguage(:final id, :final language):
@@ -301,6 +344,8 @@ class _ListenIsolate {
           _fail('Cannot load the recognizer for $language: $e');
           _out.send(_Reply(id, '$e'));
         }
+      case _SetBudget(:final bytes):
+        _cache.budgetBytes = bytes;
       case _Feed(:final data):
         final segmenter = _segmenter;
         final language = _language;
@@ -330,6 +375,8 @@ class _ListenIsolate {
         _segmenter = null;
         try {
           _cache.clear();
+          _ort?.dispose();
+          _ort = null;
           _vad?.free();
         } on Object catch (e) {
           _out.send(_Reply(id, '$e'));
@@ -362,14 +409,30 @@ class _ListenIsolate {
     );
     // A model larger than the budget (Nemotron, 680 MB) evicts every
     // other recognizer and is then loaded on its own: see ModelCache.
+    final punctuation = Catalog.language(language).punctuationPackId;
     final asr = _cache.obtain<ListenRecognizer>(
       model.packId,
-      Catalog.pack(model.packId).memoryBytes,
-      () => ListenRecognizer.fromPack(
-        model,
-        _packDir(model.packId),
-        language: language,
-      ),
+      Catalog.pack(model.packId).memoryBytes +
+          (punctuation == null ? 0 : Catalog.pack(punctuation).memoryBytes),
+      () {
+        final recognizer = ListenRecognizer.fromPack(
+          model,
+          _packDir(model.packId),
+          language: language,
+          paddingSeconds: _config.streamingPaddingSeconds,
+          decodeBudgetSeconds: _config.decodeBudgetSeconds,
+        );
+        if (punctuation == null) return recognizer;
+        try {
+          return PunctuatingRecognizer(
+            recognizer,
+            Punctuator(_packDir(punctuation), _runtime),
+          );
+        } on Object {
+          recognizer.free();
+          rethrow;
+        }
+      },
       (r) => r.free(),
     );
     asr.setLanguage(language);
@@ -379,6 +442,11 @@ class _ListenIsolate {
       vad,
       asr,
       preRoll: const Duration(milliseconds: 600),
+      anticipateAfter: _config.anticipateSeconds <= 0
+          ? null
+          : Duration(
+              microseconds: (_config.anticipateSeconds * 1000000).round(),
+            ),
     )..reset();
     _segmenter = segmenter;
     _language = language;

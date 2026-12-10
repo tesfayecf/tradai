@@ -15,20 +15,35 @@ import '../catalog/catalog.dart';
 /// [initializePhonemizer] must have been initialized in the current isolate.
 class Synthesizer {
   /// Loads [voice] from the pack folder [packDir].
-  Synthesizer(VoiceModel voice, String packDir)
-    : _espeakVoice = _readEspeakVoice(voice, packDir),
-      _tts = sherpa.OfflineTts(
-        sherpa.OfflineTtsConfig(
-          model: sherpa.OfflineTtsModelConfig(
-            vits: sherpa.OfflineTtsVitsModelConfig(
-              model: '$packDir${Platform.pathSeparator}${voice.model}',
-              tokens: '$packDir${Platform.pathSeparator}${voice.tokens}',
-            ),
-            numThreads: 2,
-            debug: false,
-          ),
-        ),
-      );
+  ///
+  /// [noiseScale] and [noiseScaleW] set the randomness of the voice's
+  /// prosody and phoneme durations: Piper's defaults are 0.667 and 0.8.
+  Synthesizer(
+    VoiceModel voice,
+    String packDir, {
+    double noiseScale = defaultNoiseScale,
+    double noiseScaleW = defaultNoiseScaleW,
+  }) : _espeakVoice = _readEspeakVoice(voice, packDir),
+       _tts = sherpa.OfflineTts(
+         sherpa.OfflineTtsConfig(
+           model: sherpa.OfflineTtsModelConfig(
+             vits: sherpa.OfflineTtsVitsModelConfig(
+               model: '$packDir${Platform.pathSeparator}${voice.model}',
+               tokens: '$packDir${Platform.pathSeparator}${voice.tokens}',
+               noiseScale: noiseScale,
+               noiseScaleW: noiseScaleW,
+             ),
+             numThreads: 2,
+             debug: false,
+           ),
+         ),
+       );
+
+  /// The noise scale the voices use.
+  static const double defaultNoiseScale = 0.667;
+
+  /// The duration noise scale the voices use.
+  static const double defaultNoiseScaleW = 0.8;
 
   static bool _phonemizerReady = false;
 

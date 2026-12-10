@@ -18,9 +18,10 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   could only serve English.
 - **Interface language (2026-12-06).** Panel hints are in each panel's language; all other UI text
   is English only, the link screens included (2026-12-08).
-- **Beam search (2026-12-06).** Translation is greedy; a small beam over the cached decoder
-  ([decision 0015](../decisions/0015-faster-translation.md)) might translate better at a few times
-  the cost.
+- **Beam search in translation (2026-12-06, measured 2026-12-08).** Beams of 2 and 4 gave the same
+  chrF as greedy on FLEURS en→es at 4 to 8 times the time
+  ([decision 0017](../decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)); not
+  worth it unless a model is shown to gain from it.
 - **Moonshine second pass for English (2026-12-06).** Could improve the final English transcript
   after each utterance.
 - **Other links between phones (2026-12-08).** Bluetooth (RFCOMM or BLE), Wi-Fi Direct or Aware,
@@ -33,14 +34,30 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   `ACCESS_LOCAL_NETWORK` (nearby devices group) to find and reach the other phone; the app targets
   36 and does not ask for it.
 
-- **Catalan caption latency (2026-12-06).** The offline recognizer re-decodes the whole
-  utterance for each caption (every 1.2 s of new audio, up to 20 s) and once more at the end
-  ([decision 0010](../decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)). With the
-  Conformer of [decision 0016](../decisions/0016-a-faster-recognizer-for-catalan.md) this costs 0.24 s
-  per second of audio and the final text arrives 0.44 s after the end of speech on the development
-  machine; on a budget ARM phone it is not measured. If decodes take longer than 1.2 s the caption
-  lags and the final text arrives late. Possible fixes: widen the interval with the measured decode
-  time, or skip captions for Catalan.
+- **Offline recognizers on a phone (2026-12-06, updated 2026-12-08).** English (Parakeet) and Catalan
+  re-decode the buffer for captions (every 0.75 s) and decode once for the final text; English decodes
+  utterances over 8 s in windows that shrink on a slow device
+  ([decisions 0019](../decisions/0019-final-text-without-waiting.md) and
+  [0021](../decisions/0021-decode-long-english-utterances-in-windows.md)). On the development machine
+  the final text is ready as the detector ends the utterance, because it is decoded during the pause.
+  **Nothing is measured on an ARM phone.** A simulation that slows every processing time
+  (`tool/bench/final_latency.dart`, the slowdown argument; it assumes the work scales linearly) says: Catalan
+  waits less than before at 4 and 8 times slower; English waits less than before up to 8 times slower
+  on sentences and up to 16 times slower on short turns, and 11 % more on sentences at 16 times (501
+  against 452 ms), with a p90 above the old one from 8 times. Measure the real factor (seconds of
+  Parakeet decoding per second of audio: 0.011 on the development machine) and the wait. If English
+  is slower on a phone than the old Kroko was: lower the windows' floor (0.5 now) or the caption share,
+  more decoder threads (4 are 10 % faster than 2 on x86) or Kroko English for the standard tier.
+- **Anticipating the end in a noisy room (2026-12-08).** The segmenter calls a pause quiet when a frame's
+  RMS is below 12 % of the utterance's loudest frame and below 0.02 ([decision 0019](../decisions/0019-final-text-without-waiting.md)).
+  In a room with white noise at 0.02 RMS no pause qualifies and the English final text waits its whole
+  decode: 74 ms at ×1 and 655 ms at ×8, against 7 and 167 ms in a quiet room
+  (`final_latency.dart`, last argument `0.15:0.02`). Real rooms, other noises and the code before this
+  work in a room were not measured. A prototype that is not in the code anticipated in the noisy room
+  with a second Silero detector, with a minimum silence of 0.2 s, as the early-pause signal (about 0.002
+  of real time on x86); it needs the segmenter's and the detector's tests, a model test, and the room runs
+  again before and after. Until then a noisy room on a slow phone is the case where English can wait
+  longer than it did with the Kroko recognizer it replaced.
 - **Flaky round-trip tests (2026-12-07).** With the Omnilingual recognizer the model tests "round
   trip ca/sk" failed now and then on one expected word, a different one per run ("ďakuerm" for
   "ďakujem", "kdeje" for "kde je", "sius plau" for "si us plau"). Unverified cause: the Piper
@@ -92,6 +109,20 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **Localized accessibility labels (2026-12-06).** The microphone button's labels ("Start
   listening", "Stop listening", "Finish speaking", "Stop speaking") are English in both halves;
   the end-to-end test finds the button by them.
+
+- **ARM speed of the quality pass (2026-12-08).** Parakeet (English, offline, 131 MB), the fp32
+  Piper voices (English, Spanish, Catalan) and the 36 MB punctuation model were measured only on
+  x86 ([decisions 0017 and 0018](../decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)).
+  On a budget ARM phone Parakeet may need more than the 1.2 s caption interval for long utterances,
+  and fp32 voices may not be faster than int8 there. Measure on a phone; the fix would be int8
+  voices again (the old packs) or the caption interval of the Catalan note above.
+- **Punctuation for other languages (2026-12-08).** Only Catalan text gets the punctuation model.
+  Spanish, Slovak, French and German streaming recognizers were not measured with and without
+  restoration; the model's languages include Spanish, French, Italian, Portuguese, Romanian and
+  Catalan, not Slovak.
+- **Slovak voice (2026-12-08).** Every Slovak voice tried (Piper `sk_SK-lili`, a Coqui VITS voice)
+  has a round-trip word-error rate above 20 % and UTMOS around 2; a better Slovak voice is the
+  largest remaining quality gap.
 
 - **Room mode (2026-12-10).** Open points of [decision 0022](../decisions/0022-a-listening-mode-for-many-voices-and-languages.md):
   the file names and sizes of a Whisper language-identification pack and a speaker-embedding model

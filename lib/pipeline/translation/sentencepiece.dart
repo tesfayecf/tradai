@@ -13,13 +13,20 @@ class SentencePiece {
     this._maxPieceLength,
     this._unknownScore,
     this._charsMap,
+    this._ids,
   );
 
   /// Parses a serialized SentencePiece `ModelProto`.
   ///
+  /// With [keepIds] the position of every piece in the model is kept, so
+  /// [idOf] can map the pieces of [encode] to the ids the model was trained
+  /// with. (The Opus-MT models use their own `vocab.json` instead.)
+  ///
   /// Throws a [FormatException] if [bytes] is not a valid protobuf message.
-  factory SentencePiece.fromBytes(Uint8List bytes) {
+  factory SentencePiece.fromBytes(Uint8List bytes, {bool keepIds = false}) {
     final scores = <String, double>{};
+    final ids = keepIds ? <String, int>{} : null;
+    var pieceCount = 0;
     var maxLength = 1;
     var minScore = double.infinity;
     _CharsMap? charsMap;
@@ -29,6 +36,8 @@ class SentencePiece {
       switch ((field, wireType)) {
         case (1, _wireLengthDelimited):
           final piece = _readPiece(model.readBytes());
+          ids?[piece.text] = pieceCount;
+          pieceCount++;
           if (piece.type != _typeNormal && piece.type != _typeUserDefined) {
             break;
           }
@@ -51,7 +60,7 @@ class SentencePiece {
     final unknownScore = _toFloat32(
       (minScore.isFinite ? minScore : 0) - _unknownPenalty,
     );
-    return SentencePiece._(scores, maxLength, unknownScore, charsMap);
+    return SentencePiece._(scores, maxLength, unknownScore, charsMap, ids);
   }
 
   static const int _wireVarint = 0;
@@ -71,6 +80,7 @@ class SentencePiece {
   final int _maxPieceLength;
   final double _unknownScore;
   final _CharsMap? _charsMap;
+  final Map<String, int>? _ids;
 
   static final Float32List _float32 = Float32List(1);
 
@@ -114,6 +124,24 @@ class SentencePiece {
     }
     return null;
   }
+
+  /// The id of [piece] in the model: its position in the piece list, or
+  /// [unknownId] for a piece that is not in it (an unknown character).
+  ///
+  /// Throws a [StateError] unless the model was read with `keepIds`.
+  int idOf(String piece) => _idTable[piece] ?? unknownId;
+
+  /// The id of the unknown-character piece `<unk>` (0 in practice).
+  int get unknownId => _idTable['<unk>'] ?? 0;
+
+  /// The id of the beginning-of-sentence piece `<s>`.
+  int get beginId => _idTable['<s>'] ?? (throw StateError('no <s> piece'));
+
+  /// The id of the end-of-sentence piece `</s>`.
+  int get endId => _idTable['</s>'] ?? (throw StateError('no </s> piece'));
+
+  Map<String, int> get _idTable =>
+      _ids ?? (throw StateError('The model was read without keepIds'));
 
   /// Splits [text] into pieces, each starting a word with [spaceMarker].
   ///

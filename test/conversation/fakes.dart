@@ -176,6 +176,9 @@ class FakeListen implements ListenEngine {
   }
 
   @override
+  void setBudget(int bytes) => log.add('setBudget:$bytes');
+
+  @override
   void feed(Float32List frame) => fed.add(frame);
 
   @override
@@ -199,6 +202,7 @@ class FakeSpeak implements SpeakEngine {
   final List<SpeakRequest> requests = [];
   final List<int> cancelled = [];
   final List<String> preloads = [];
+  final List<int> budgets = [];
   bool disposed = false;
 
   @override
@@ -209,6 +213,9 @@ class FakeSpeak implements SpeakEngine {
 
   @override
   void cancel(int id) => cancelled.add(id);
+
+  @override
+  void setBudget(int bytes) => budgets.add(bytes);
 
   @override
   Future<void> preload(

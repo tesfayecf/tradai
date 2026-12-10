@@ -25,6 +25,9 @@ class WorkerListenEngine implements ListenEngine {
   Future<void> setLanguage(String language) => _worker.setLanguage(language);
 
   @override
+  void setBudget(int bytes) => _worker.setBudget(bytes);
+
+  @override
   void feed(Float32List frame) => _worker.feed(frame);
 
   @override
@@ -55,6 +58,9 @@ class WorkerSpeakEngine implements SpeakEngine {
 
   @override
   void cancel(int id) => _worker.cancel(id);
+
+  @override
+  void setBudget(int bytes) => _worker.setBudget(bytes);
 
   @override
   Future<void> preload(

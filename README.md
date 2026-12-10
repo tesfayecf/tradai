@@ -8,9 +8,10 @@ sentence early. Speech recognition, translation and speech synthesis
 all run on the phone; nothing is sent to a server.
 
 Languages: English, Spanish, Catalan and Slovak, plus French and German, in any pair
-(pairs without English are translated through English). Catalan uses an offline recognizer, so
-its captions appear in steps and are slower than for the other languages
-([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)); Slovak has
+(pairs without English are translated through English). English and Catalan use offline recognizers, which
+write the whole utterance again for each caption (about every 0.75 s), so earlier words can change as more is
+said ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md),
+[decision 0021](_agents/decisions/0021-decode-long-english-utterances-in-windows.md)); Slovak has
 a streaming recognizer of its own ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
 
 Settings let you choose a female or a male voice for the translations; Slovak has a female voice
@@ -32,7 +33,7 @@ other directly and encrypted; nothing goes through the internet
 ## How it works
 
 Voice detection (Silero VAD) → speech recognition (streaming Zipformer, or Nemotron 3.5 on phones
-with 6 GB of RAM or more; an offline Conformer for Catalan) → translation
+with 6 GB of RAM or more; offline Parakeet for English and an offline Conformer with punctuation for Catalan) → translation
 (Opus-MT) → speech synthesis (Piper voices). The app mutes
 the microphone while it speaks, except on a linked phone with headphones. Details:
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
@@ -40,7 +41,8 @@ the microphone while it speaks, except on a linked phone with headphones. Detail
 ## Language packs
 
 Models are not in the app; they are downloaded once per language from the packs screen (about
-250–400 MB per language pair; Catalan needs the 142 MB Catalan recognizer). On a phone without internet, prepare them on a computer, copy the
+440 MB for English and Spanish, up to 700 MB for the largest pair; the Nemotron recognizer that phones
+with 6 GB of RAM or more can use is another 475 MB). On a phone without internet, prepare them on a computer, copy the
 folder to the phone (USB file transfer, for example into `Download/`) and import it in the app with
 Language packs → Import from a folder:
 

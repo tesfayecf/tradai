@@ -48,6 +48,14 @@ typedef ListenEngineFactory = Future<ListenEngine> Function(
   ListenOptions options,
 );
 
+/// How much memory the listen and the speak engine may use for a
+/// conversation between languages [a] and [b].
+typedef MemoryPlan = ({int listen, int speak}) Function(
+  String a,
+  String b, {
+  required bool useNemotron,
+});
+
 /// What kind of [ConversationProblem] it is, so the screen can say it in
 /// each person's language and offer the fix.
 enum ProblemKind {
@@ -102,6 +110,7 @@ class ConversationController extends ChangeNotifier {
     required this._audio,
     required this._listenFactory,
     required this._speakFactory,
+    this._memoryPlan,
     this._clock = DateTime.now,
     this.partnerQuietAfter = const Duration(seconds: 4),
     this.partnerAloudFor = const Duration(seconds: 20),
@@ -141,6 +150,7 @@ class ConversationController extends ChangeNotifier {
   final AudioPort _audio;
   final ListenEngineFactory _listenFactory;
   final SpeakEngineFactory _speakFactory;
+  final MemoryPlan? _memoryPlan;
   final DateTime Function() _clock;
 
   late String _appliedTop;
@@ -664,7 +674,20 @@ class ConversationController extends ChangeNotifier {
     pauseSeconds: value.pause.seconds,
   );
 
+  /// The memory split for the current pair of languages (linked: this phone's
+  /// person and the partner), when the app has a plan for it.
+  ({int listen, int speak})? get _budgets {
+    final own = language(Side.bottom);
+    return _memoryPlan?.call(
+      _partner != null && !partnerLanguageKnown ? own : language(Side.top),
+      own,
+      useNemotron: _settings.value.useNemotron,
+    );
+  }
+
   Future<void> _prepare(ListenEngine listen, Side side, int session) async {
+    final budgets = _budgets;
+    if (budgets != null) listen.setBudget(budgets.listen);
     await listen.setLanguage(language(side));
     if (session != _session) return;
     _phase = ConversationPhase.listening;
@@ -676,6 +699,8 @@ class ConversationController extends ChangeNotifier {
 
   Future<void> _preloadSpeech(Side side) async {
     try {
+      final budgets = _budgets;
+      if (budgets != null) _speak?.setBudget(budgets.speak);
       // Linked, this phone only speaks what the partner says.
       final from = _partner != null ? Side.top : side;
       if (_partner != null && !partnerLanguageKnown) return;

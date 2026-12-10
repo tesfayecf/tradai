@@ -10,12 +10,13 @@ void main() {
   group('Catalog', () {
     test('pack ids are unique', () {
       // Catalog.packs is keyed by id, so a duplicate id would make it
-      // smaller than the sum of the typed model tables plus the VAD.
+      // smaller than the sum of the typed model tables plus the VAD and the
+      // punctuation model.
       final expected =
           Catalog.recognizers.length +
           Catalog.voices.length +
           Catalog.translations.length +
-          1;
+          2;
       expect(Catalog.packs, hasLength(expected));
       for (final entry in Catalog.packs.entries) {
         expect(entry.value.id, entry.key);
@@ -81,14 +82,17 @@ void main() {
       }
     });
 
-    test('Spanish takes both voices from the two speakers of one pack', () {
-      final es = Catalog.language('es');
-      expect(es.voicePackIdFor(VoiceGender.female), 'voice-es-sharvard');
-      expect(es.voicePackIdFor(VoiceGender.male), 'voice-es-sharvard');
-      // The model's speaker_id_map is {M: 0, F: 1}.
-      expect(es.speakerFor(VoiceGender.male), 0);
-      expect(es.speakerFor(VoiceGender.female), 1);
-    });
+    test(
+      'Spanish: Claude for the female voice, Sharvard speaker 0 for male',
+      () {
+        final es = Catalog.language('es');
+        expect(es.voicePackIdFor(VoiceGender.female), 'voice-es-2');
+        expect(es.voicePackIdFor(VoiceGender.male), 'voice-es-sharvard');
+        // The Sharvard model's speaker_id_map is {M: 0, F: 1}.
+        expect(es.speakerFor(VoiceGender.male), 0);
+        expect(es.speakerFor(VoiceGender.female), 0);
+      },
+    );
 
     test('Slovak speaks with its only voice whatever is chosen', () {
       expect(Catalog.voiceFor('sk', VoiceGender.male).packId, 'voice-sk');
@@ -107,10 +111,10 @@ void main() {
       ];
       expect(
         ids(VoiceGender.female),
-        containsAll(['voice-en', 'voice-de-female']),
+        containsAll(['voice-en-2', 'voice-de-female']),
       );
       expect(ids(VoiceGender.male), containsAll(['voice-en-male', 'voice-de']));
-      expect(ids(VoiceGender.male), isNot(contains('voice-en')));
+      expect(ids(VoiceGender.male), isNot(contains('voice-en-2')));
     });
 
     test('Catalan and Slovak have their own recognizers', () {
@@ -121,7 +125,7 @@ void main() {
         final language = Catalog.language(code);
         expect(language.nativeName, native);
         expect(language.asrPackId, asr);
-        expect(language.femaleVoicePackId, 'voice-$code');
+        expect(language.femaleVoicePackId, startsWith('voice-$code'));
         expect(Catalog.voiceFor(code).language, code);
         expect(Catalog.voiceFor(code).espeakVoice, code);
       }
@@ -158,6 +162,86 @@ void main() {
       }
     });
 
+    test('only Catalan gets punctuation, and its pack is a listen model', () {
+      for (final language in Catalog.languages) {
+        expect(
+          language.punctuationPackId,
+          language.code == 'ca' ? punctuationPackId : isNull,
+          reason: language.code,
+        );
+      }
+      final pack = Catalog.pack(punctuationPackId);
+      expect(pack.kind, PackKind.punctuation);
+      expect(pack.licence, contains('Apache-2.0'));
+      expect(
+        [for (final s in pack.sources) (s as FileSource).path],
+        ['model.onnx', 'sp.model'],
+      );
+      for (final source in pack.sources) {
+        expect(
+          source.url,
+          'https://github.com/tesfayecf/tradai/releases/download/punct-1/'
+          'punct-romance.${(source as FileSource).path}',
+        );
+      }
+      // Counted with the recognizers: the listen isolate loads it.
+      final ca = Catalog.memoryNeeds('ca', 'es', useNemotron: false);
+      final es = Catalog.memoryNeeds('es', 'en', useNemotron: false);
+      expect(
+        ca.listen - es.listen,
+        pack.memoryBytes +
+            Catalog.pack(catalanAsrPackId).memoryBytes -
+            Catalog.pack(englishAsrPackId).memoryBytes,
+      );
+      expect(
+        Catalog.requiredPacks('en', 'es', useNemotron: false).map((p) => p.id),
+        isNot(contains(punctuationPackId)),
+      );
+    });
+
+    test('English uses the offline Parakeet, Spanish and Slovak stream', () {
+      final english = Catalog.recognizers[englishAsrPackId]!;
+      expect(english.kind, AsrKind.offlineNemoTransducer);
+      expect(english.languages, {'en'});
+      expect(Catalog.language('en').asrPackId, englishAsrPackId);
+      expect(
+        Catalog.pack(englishAsrPackId).memoryBytes,
+        131113202 + 3955863 + 1411403,
+      );
+      expect(Catalog.pack(englishAsrPackId).licence, contains('CC BY 4.0'));
+      expect(
+        Catalog.recognizerFor('en', useNemotron: false).packId,
+        englishAsrPackId,
+      );
+      expect(
+        Catalog.recognizerFor('es', useNemotron: false).kind,
+        AsrKind.streamingTransducer,
+      );
+    });
+
+    test('only the offline recognizers have a caption share, and only '
+        'English decodes in windows', () {
+      for (final model in Catalog.recognizers.values) {
+        if (model.kind == AsrKind.offlineNemoTransducer) {
+          expect(model.captionShare, isNotNull, reason: model.packId);
+          expect(model.captionShare, inExclusiveRange(0, 1));
+        } else {
+          expect(model.captionShare, isNull, reason: model.packId);
+          expect(model.windowed, isFalse, reason: model.packId);
+        }
+      }
+      expect(Catalog.recognizers[englishAsrPackId]!.windowed, isTrue);
+      // Beam search is for the streaming models it was measured on, not Nemotron.
+      for (final model in Catalog.recognizers.values.where(
+        (m) => m.kind == AsrKind.streamingTransducer,
+      )) {
+        expect(model.beamSearch, model.packId != nemotronPackId);
+      }
+      expect(Catalog.recognizers[catalanAsrPackId]!.windowed, isFalse);
+      expect(Catalog.recognizers[englishAsrPackId]!.captionShare, 1 / 6);
+      expect(Catalog.recognizers[catalanAsrPackId]!.captionShare, 1 / 10);
+    });
+
     test('recognizerFor picks the Catalan model, with or without '
         'Nemotron', () {
       for (final nemotron in [false, true]) {
@@ -181,7 +265,7 @@ void main() {
       );
     });
 
-    test('Nemotron still serves the languages with a streaming recognizer', () {
+    test('Nemotron still serves the languages with their own recognizers', () {
       for (final code in ['en', 'es', 'fr', 'de']) {
         expect(
           Catalog.recognizerFor(code, useNemotron: true).packId,
@@ -189,7 +273,7 @@ void main() {
         );
         expect(
           Catalog.recognizerFor(code, useNemotron: false).packId,
-          'asr-$code',
+          Catalog.language(code).asrPackId,
         );
       }
       expect(
@@ -235,8 +319,9 @@ void main() {
         unorderedEquals([
           vadPackId,
           catalanAsrPackId,
+          punctuationPackId,
           'asr-sk',
-          'voice-ca',
+          'voice-ca-2',
           'voice-sk',
           'mt-ca-en',
           'mt-en-sk',
@@ -383,7 +468,7 @@ void main() {
           vadPackId,
           'asr-es',
           'asr-fr',
-          'voice-es-sharvard',
+          'voice-es-2',
           'voice-fr',
           'mt-es-en',
           'mt-en-fr',
@@ -406,7 +491,7 @@ void main() {
         unorderedEquals([
           vadPackId,
           'asr-es',
-          'voice-es-sharvard',
+          'voice-es-2',
           'mt-fr-en',
           'mt-en-es',
         ]),
@@ -414,7 +499,18 @@ void main() {
       // A direct model is used when there is one.
       expect(
         Catalog.linkedPacks('es', 'ca', useNemotron: false).map((p) => p.id),
-        unorderedEquals([vadPackId, 'asr-es', 'voice-es-sharvard', 'mt-ca-es']),
+        unorderedEquals([vadPackId, 'asr-es', 'voice-es-2', 'mt-ca-es']),
+      );
+      // A Catalan phone also needs the punctuation model for what it hears.
+      expect(
+        Catalog.linkedPacks('ca', 'es', useNemotron: false).map((p) => p.id),
+        unorderedEquals([
+          vadPackId,
+          catalanAsrPackId,
+          'voice-ca-2',
+          'mt-es-ca',
+          punctuationPackId,
+        ]),
       );
     });
 

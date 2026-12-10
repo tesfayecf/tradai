@@ -89,6 +89,29 @@ void main() {
       expect(speak.preloads, ['es>en']);
     });
 
+    test('applies the memory plan of the pair before loading', () async {
+      controller.dispose();
+      final plans = <String>[];
+      controller = ConversationController(
+        clock: () => now,
+        settings: settings,
+        packs: packs,
+        audio: audio,
+        memoryPlan: (a, b, {required useNemotron}) {
+          plans.add('$a-$b-$useNemotron');
+          return (listen: 300, speak: 200);
+        },
+        listenFactory: (options) async => listen,
+        speakFactory: () async => speak,
+      );
+      await startTop();
+
+      expect(plans, isNotEmpty);
+      expect(plans.first, 'es-en-false');
+      expect(listen.log, ['setBudget:300', 'setLanguage:es']);
+      expect(speak.budgets, [200]);
+    });
+
     test('phase is preparing while the recognizer loads', () async {
       listen.languageGate = Completer<void>();
       final started = controller.toggle(Side.bottom);
@@ -813,7 +836,10 @@ void main() {
     });
 
     test('requiredPacks follow the voice setting', () async {
-      expect(controller.requiredPacks().map((p) => p.id), contains('voice-en'));
+      expect(
+        controller.requiredPacks().map((p) => p.id),
+        contains('voice-en-2'),
+      );
       await settings.update(settings.value.copyWith(voice: VoiceGender.male));
       expect(
         controller.requiredPacks().map((p) => p.id),

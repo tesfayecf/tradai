@@ -12,7 +12,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT_FILES = ["AGENTS.md", "CLAUDE.md", "DEVELOP.md", "ARCHITECTURE.md", "_agents/README.md"];
 const ROOT_DOCS = ["README.md", ...ROOT_FILES];
 const DOC_DIRS = ["_agents", "docs"];
-const SKIP_DIRS = new Set([".dart_tool", "build", ".gradle", "Pods", ".idea", ".fvm", ".git", "node_modules", "dist", ".cache", ".tmp", ".build", "coverage", ".sdk", "models"]);
+// "worktrees": git worktrees that agents create under .claude/worktrees are whole copies of the repository.
+const SKIP_DIRS = new Set([".dart_tool", "build", ".gradle", "Pods", ".idea", ".fvm", ".git", "node_modules", "dist", ".cache", ".tmp", ".build", "coverage", ".sdk", "models", "worktrees"]);
 const TEXT_SUFFIXES = new Set([".md", ".dart", ".kt", ".kts", ".swift", ".gradle", ".xml", ".plist", ".properties", ".go", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".json", ".yaml",
   ".yml", ".toml", ".sh", ".css", ".html", ".conf", ".txt", ".example", ".mod", ""]);
 // The only places that may name requirements documents.

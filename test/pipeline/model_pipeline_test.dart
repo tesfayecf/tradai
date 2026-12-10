@@ -17,8 +17,10 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 import 'package:tradai/catalog/catalog.dart';
+import 'package:tradai/core/ort/ort_api.dart';
 import 'package:tradai/pipeline/audio_utils.dart';
 import 'package:tradai/pipeline/listen_worker.dart';
+import 'package:tradai/pipeline/punctuation/punctuator.dart';
 import 'package:tradai/pipeline/recognizer.dart';
 import 'package:tradai/pipeline/speak_worker.dart';
 import 'package:tradai/pipeline/synthesizer.dart';
@@ -134,6 +136,41 @@ void _reportAsr(String label, _Run run, Float32List audio) {
   );
 }
 
+/// An [OfflineDecoder] that notes the length of every decode.
+class _RecordingDecoder implements OfflineDecoder {
+  _RecordingDecoder(this._inner, this.lengths);
+
+  final OfflineDecoder _inner;
+  final List<int> lengths;
+
+  @override
+  OfflineDecoding decode(Float32List samples, int sampleRate) {
+    lengths.add(samples.length);
+    return _inner.decode(samples, sampleRate);
+  }
+
+  @override
+  void free() => _inner.free();
+}
+
+/// Word-level edit distance.
+int _wordDistance(List<String> a, List<String> b) {
+  var previous = List<int>.generate(b.length + 1, (j) => j);
+  for (var i = 1; i <= a.length; i++) {
+    final row = List<int>.filled(b.length + 1, 0)..[0] = i;
+    for (var j = 1; j <= b.length; j++) {
+      final cost = a[i - 1] == b[j - 1] ? 0 : 1;
+      row[j] = [
+        previous[j] + 1,
+        row[j - 1] + 1,
+        previous[j - 1] + cost,
+      ].reduce((x, y) => x < y ? x : y);
+    }
+    previous = row;
+  }
+  return previous[b.length];
+}
+
 /// The median pitch, in hertz, of the voiced parts of [samples], by
 /// autocorrelation over 40 ms windows; null when there is too little voice.
 double? _medianPitch(Float32List samples, int sampleRate) {
@@ -206,7 +243,13 @@ void main() {
       language: language,
     );
     try {
-      final segmenter = UtteranceSegmenter(vad, asr);
+      // The app's pre-roll: the detector reports speech 0.3 to 0.4 s late and
+      // the default 0.4 s sometimes clipped the first word.
+      final segmenter = UtteranceSegmenter(
+        vad,
+        asr,
+        preRoll: const Duration(milliseconds: 600),
+      );
       final run = _recognize(segmenter, spoken.audio);
       _reportAsr('${asrModel.packId} $language', run, spoken.audio);
       expect(run.finals, hasLength(1), reason: '${run.events}');
@@ -221,7 +264,11 @@ void main() {
       final again = _recognize(segmenter, spoken.audio);
       expect(again.finals, hasLength(1), reason: '${again.events}');
       for (final word in expected) {
-        expect(again.finals.single.toLowerCase(), contains(word));
+        expect(
+          again.finals.single.toLowerCase(),
+          contains(word),
+          reason: '${again.events}',
+        );
       }
     } finally {
       asr.free();
@@ -236,7 +283,7 @@ void main() {
         roundTrip(
           language: 'en',
           text: 'Good morning, where is the train station?',
-          asrModel: Catalog.recognizers['asr-en']!,
+          asrModel: Catalog.recognizers[englishAsrPackId]!,
           expected: ['morning', 'station'],
         );
       },
@@ -286,6 +333,68 @@ void main() {
       timeout: const Timeout(Duration(minutes: 5)),
     );
   });
+
+  test(
+    'English: a long utterance decoded in windows reads the same as whole',
+    () {
+      final model = Catalog.recognizers[englishAsrPackId]!;
+      _requirePacks([englishAsrPackId, Catalog.voiceFor('en').packId]);
+      final spoken = _speak(
+        'en',
+        'Good morning. I would like to book a table for four people tomorrow '
+            'evening, preferably near the window, because my grandmother is '
+            'visiting from the north and she loves watching the traffic go by. If '
+            'there is nothing free before eight in the evening, we can come a '
+            'little later, but please tell me whether the kitchen is still open '
+            'at that time, and whether you serve anything without meat.',
+      );
+      expect(spoken.speechSeconds, greaterThan(20));
+
+      /// Feeds the audio as the segmenter would, asking for the caption after
+      /// every frame, and returns the final text and the length of the
+      /// longest decode, in seconds of audio.
+      (String, double) run({required bool windowed}) {
+        final lengths = <int>[];
+        final recognizer = OfflineBufferedRecognizer(
+          _RecordingDecoder(
+            SherpaOfflineDecoder(model, _packDir(model.packId)),
+            lengths,
+          ),
+          partialInterval: const Duration(milliseconds: 500),
+          windowed: windowed ? const WindowedDecoding() : null,
+        );
+        try {
+          for (final frame in _frames(spoken.audio)) {
+            recognizer.accept(frame);
+            recognizer.text;
+          }
+          final text = recognizer.finish();
+          return (text, lengths.reduce((a, b) => a > b ? a : b) / 16000);
+        } finally {
+          recognizer.free();
+        }
+      }
+
+      final whole = run(windowed: false);
+      final windows = run(windowed: true);
+      _report(
+        'English windows: longest decode ${windows.$2.toStringAsFixed(1)} s '
+        'against ${whole.$2.toStringAsFixed(1)} s whole\n'
+        '  whole:   "${whole.$1}"\n  windows: "${windows.$1}"',
+      );
+      List<String> words(String text) => text
+          .toLowerCase()
+          .replaceAll(RegExp(r"[^a-z' ]"), ' ')
+          .split(RegExp(r'\s+'))
+          .where((w) => w.isNotEmpty)
+          .toList();
+      expect(_wordDistance(words(windows.$1), words(whole.$1)), lessThan(3));
+      expect(words(windows.$1).length, greaterThan(50));
+      expect(windows.$2, lessThan(whole.$2 * 0.6));
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
 
   group('Catalan and Slovak: voices and recognizers', () {
     const sentences = {
@@ -340,10 +449,83 @@ void main() {
       );
     }
 
+    // Python reference: tool/punct/reference.py on the pack.
+    test(
+      'Punctuator restores Catalan text like the Python reference',
+      () {
+        _requirePacks([punctuationPackId]);
+        final ort = OrtRuntime.open(libraryPath: _env('TRADAI_ORT_LIB'));
+        final punctuator = Punctuator(_packDir(punctuationPackId), ort);
+        try {
+          for (final (text, expected) in [
+            (
+              "on és l'estació de tren voldria un cafè amb llet si us plau",
+              [
+                "On és l'estació de tren?",
+                'Voldria un cafè amb llet, si us plau.',
+              ],
+            ),
+            ('bon dia com estàs avui', ['Bon dia.', 'Com estàs avui?']),
+            (
+              'el romanticisme va tenir un component important de determinisme '
+                  'cultural dibuixat per escriptors com goethe fichte i schlegel',
+              [
+                'El romanticisme va tenir un component important de '
+                    'determinisme cultural, dibuixat per escriptors com Goethe, '
+                    'Fichte i Schlegel.',
+              ],
+            ),
+            (
+              'què vols per sopar aquesta nit',
+              ['Què vols per sopar aquesta nit?'],
+            ),
+            (
+              'no ho sé potser anirem al cinema amb la maria i el joan demà',
+              [
+                'No ho sé.',
+                'Potser anirem al cinema amb la Maria i el Joan demà.',
+              ],
+            ),
+          ]) {
+            expect(punctuator.restore(text), expected, reason: text);
+          }
+          expect(punctuator.restore('   '), isEmpty);
+          // Text longer than the model's window is restored in parts.
+          final long = List.filled(120, 'bon dia com estàs avui').join(' ');
+          final sentences = punctuator.restore(long);
+          expect(sentences.length, greaterThan(100));
+          expect(
+            sentences.join(' ').toLowerCase().replaceAll(RegExp('[.?,]'), ''),
+            contains('bon dia'),
+          );
+          final watch = Stopwatch()..start();
+          for (var i = 0; i < 20; i++) {
+            punctuator.restore(
+              'on és l\'estació de tren voldria un cafè amb llet',
+            );
+          }
+          _report(
+            'Punctuator: ${watch.elapsedMilliseconds / 20} ms per sentence',
+          );
+        } finally {
+          punctuator.dispose();
+          ort.dispose();
+        }
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+
     test(
       'ListenWorker loads the Catalan recognizer and switches back',
       () async {
-        _requirePacks([vadPackId, catalanAsrPackId, 'asr-en', 'asr-sk']);
+        _requirePacks([
+          vadPackId,
+          catalanAsrPackId,
+          punctuationPackId,
+          englishAsrPackId,
+          'asr-sk',
+        ]);
         final spoken = _speak('ca', sentences['ca']!.$1);
         final worker = await ListenWorker.spawn(
           ListenConfig(
@@ -351,6 +533,7 @@ void main() {
             // The standard-tier listen budget (45 % of 520 MB).
             budgetBytes: 234 * 1000 * 1000,
             sherpaLibPath: _folderOf(_env('TRADAI_SHERPA_LIB')!),
+            ortLibPath: _env('TRADAI_ORT_LIB'),
           ),
         );
         final events = <ListenEvent>[];
@@ -377,6 +560,10 @@ void main() {
           expect(end.single.language, 'ca');
           _report('ListenWorker ca final: "${end.single.text}"');
           expect(end.single.text.toLowerCase(), contains('estació'));
+          // The recognizer writes lower case without punctuation; the
+          // punctuation model adds capitals and marks.
+          expect(end.single.text, startsWith('On'));
+          expect(end.single.text, contains('?'));
           expect(events.whereType<ListenPartial>(), isNotEmpty);
 
           // Another language evicts it and still works.
@@ -581,7 +768,11 @@ void main() {
   test(
     'ListenWorker recognizes synthesized English in an isolate',
     () async {
-      _requirePacks([vadPackId, 'asr-en', Catalog.voiceFor('en').packId]);
+      _requirePacks([
+        vadPackId,
+        englishAsrPackId,
+        Catalog.voiceFor('en').packId,
+      ]);
       final spoken = _speak('en', 'Good morning, where is the train station?');
       final worker = await ListenWorker.spawn(
         ListenConfig(

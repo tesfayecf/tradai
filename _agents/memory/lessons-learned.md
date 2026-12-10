@@ -48,6 +48,51 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
   kept its size but not its bytes, sherpa-onnx failed with "Protobuf parsing failed", and a new
   import skipped the file because the size matched. Installers now fsync before renaming and
   writing the marker, and the importer always copies.
+- **`pgrep -f` and `pkill -f` match the command line of the shell that runs them (2026-12-08).**
+  `until [ -z "$(pgrep -f 'flutter.*build')" ]` matched the shell running the loop itself and never
+  ended; wait on the build's process id or its output file instead. A `pkill -f share.sh` inside a
+  command that contained "share.sh" killed that very command (exit 144): write the pattern with a
+  bracket, `pkill -f "[s]hare.sh"`, or kill by process id.
+- **ONNX Runtime outputs that are not float cannot be read by our binding (2026-12-08).**
+  `lib/core/ort/ort_api.dart` reads float tensors only, so the punctuation model is exported with a
+  Cast to float on every output (`tool/punct/export.py`). The same applies to any model added later.
+- **Recognizer output style matters to translation (2026-12-08).** Opus-MT lost up to 6 chrF points
+  on lower-case, unpunctuated text of the same content (Tatoeba, ca→en 67.2 → 61.7); check what a
+  recognizer writes before judging a translation pair
+  ([decision 0018](../decisions/0018-punctuation-for-catalan.md)).
+- **The decode of an offline recognizer depends on the trailing silence (2026-12-08).** NeMo features
+  are normalized over the whole buffer, so decoding an utterance with 0.2 s of trailing quiet gives a
+  slightly different text than with 0.8 s (a few words in 1,400, in both directions). Compare
+  recognizer settings on words, not on identical text ([decision 0019](../decisions/0019-final-text-without-waiting.md)).
+- **A streaming recognizer needs about 1.6 s of silence after the speech (2026-12-08):** the detector's
+  own 0.8 s plus 0.8 s of padding lost no word in 60 Spanish and 60 Slovak utterances; 0.5 s of padding
+  did. With the 0.5 s pause setting the padding is longer (`ListenConfig.streamingPaddingSeconds`).
+- **A streaming model can return an empty final text after a good caption (2026-12-08).** The Nemotron
+  Spanish round-trip test failed about once in ten runs: the second utterance had the caption "está la
+  estación de" and an empty final text after the padding was fed (the synthesized sentence differs each
+  run). The segmenter now falls back to the last non-empty caption when the final text is empty
+  (`UtteranceSegmenter`). The test still failed in 2 of 20 runs with a final text cut short ("está la
+  esta" for "está la estación") and lost the first word in 4 of 20. Causes found by feeding the same
+  synthesized sentence 160 times through the pipeline with each method: the beam search (28 of 160 final
+  texts did not end with the last word, 7 with greedy search, whatever the padding: 0.8, 1.5 or 3.0 s) and a
+  test pre-roll of 0.4 s where the app uses 0.6 s (the first word was lost in at least 4 of 26 runs with
+  0.4 s and in none of 40 with 0.6 s).
+  Nemotron now decodes greedily ([decision 0017](../decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md),
+  which also improves its word errors) and the test uses the app's pre-roll; 40 runs in a row passed.
+  **Check a model's decoding method on the model itself**: the beam that helped Kroko hurt Nemotron.
+- **Test sets of read sentences are longer than conversation turns (2026-12-08).** FLEURS utterances
+  last 9.5 s (English), 11.5 s (Catalan), 11.6 s (Spanish, Slovak) at the median; the shortest 40 last
+  3.6 to 6.2 s. An offline recognizer re-decodes the buffer, so its compute and its wait grow with the
+  length: measure on both, and say which. `tool/bench/final_latency.dart` takes any folder of WAV files.
+- **Windows suit one offline recognizer and not the other (2026-12-08).** Decoding a long utterance in
+  windows left English word errors unchanged (9.50 % on 300 FLEURS utterances, whole or windowed) and
+  raised Catalan's from 4.55 % to 5.43 and 5.51 % with the settings tried, even with few seams. Check
+  every model separately ([decision 0021](../decisions/0021-decode-long-english-utterances-in-windows.md)).
+- **Padding a benchmark with digital silence flatters anything that waits for quiet (2026-12-08).** The
+  anticipation of the end looked reliable (7 of 8 utterances) with exact zeros after the speech and did
+  not work at all in a room with noise at 0.02 RMS. Put the audio in a room (`final_latency.dart` takes
+  `peak:noise`) before judging a rule that depends on loudness
+  ([decision 0019](../decisions/0019-final-text-without-waiting.md)).
 - **A cancelled subscription can hang a widget test (2026-12-08).** Cancelling a subscription to a
   broadcast stream returns a future of the root zone, which the fake clock of `testWidgets` never
   completes, so `await subscription.cancel()` (as in `ConversationController.endLinked`) waits
@@ -57,4 +102,3 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
 - **`ensureVisible` moves a list on the next frame (2026-12-08).** `scrollUntilVisible` does not
   drag when the target is already built in the list's cache extent, off screen, and the jump it
   ends with shows only after a frame: pump before tapping the target.
-

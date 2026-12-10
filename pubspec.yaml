@@ -1,7 +1,7 @@
 name: tradai
 description: "Offline two-person speech translator."
 publish_to: 'none'
-version: 0.1.6+7
+version: 0.1.7+8
 
 environment:
   sdk: ^3.14.2

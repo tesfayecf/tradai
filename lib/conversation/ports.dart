@@ -68,6 +68,9 @@ abstract interface class ListenEngine {
   /// Loads the recognizer for [language]; completes when ready to listen.
   Future<void> setLanguage(String language);
 
+  /// Sets the memory the loaded recognizers may take, from the next load on.
+  void setBudget(int bytes);
+
   /// Feeds one microphone frame.
   void feed(Float32List frame);
 
@@ -91,6 +94,10 @@ abstract interface class SpeakEngine {
 
   /// Cancels the request [id].
   void cancel(int id);
+
+  /// Sets the memory the loaded translators and voices may take, from the
+  /// next load on.
+  void setBudget(int bytes);
 
   /// Loads what is needed to speak [from] to [to] ahead of the first request;
   /// without [voice] only the translation, for a muted language.

@@ -1,6 +1,7 @@
 """Compares speech recognizers on a FLEURS test set, the way the app runs them.
 
-A streaming model gets the audio in 100 ms chunks and 1.5 s of silence padding at the end; an
+A streaming model gets the audio in 100 ms chunks and 1.5 s of silence padding at the end (greedy
+search, or a beam of 8 hypotheses for `streaming-beam`, which the app uses); an
 offline model (Omnilingual CTC, NeMo transducer) re-decodes the buffered audio every 1.2 s of new
 audio for the live caption and once more at the end, like OfflineBufferedRecognizer. All use 2
 threads. It prints the word error rate (lower case, punctuation removed), the compute per second of
@@ -8,9 +9,9 @@ audio and the wait for the final text after the end of speech. See DEVELOP.md, "
 
     python -I tool/bench/asr_bench.py FLEURS_DIR [LIMIT] KIND=PACK_DIR ...
 
-KIND is `streaming` (a streaming transducer; `streaming:sk=DIR` sets the `language` option of a
-multilingual model such as Nemotron), `omnilingual` or `nemo` (an offline NeMo transducer in the
-sherpa-onnx layout). FLEURS_DIR holds a FLEURS test.tsv and the .wav files of its audio archive (any
+KIND is `streaming` or `streaming-beam` (a streaming transducer; `streaming:sk=DIR` sets the
+`language` option of a multilingual model such as Nemotron), `omnilingual` or `nemo` (an offline
+NeMo transducer in the sherpa-onnx layout). FLEURS_DIR holds a FLEURS test.tsv and the .wav files of its audio archive (any
 subfolder); LIMIT, a number, uses only the first LIMIT utterances in file name order.
 """
 import csv
@@ -42,11 +43,12 @@ def edits(a, b):
     return d[len(b)]
 
 
-def streaming(model_dir, language=None):
+def streaming(model_dir, language=None, beam=False):
     r = sherpa_onnx.OnlineRecognizer.from_transducer(
         tokens=f"{model_dir}/tokens.txt", encoder=f"{model_dir}/encoder.int8.onnx",
         decoder=f"{model_dir}/decoder.int8.onnx", joiner=f"{model_dir}/joiner.int8.onnx",
-        num_threads=2, decoding_method="greedy_search", enable_endpoint_detection=False)
+        num_threads=2, decoding_method="modified_beam_search" if beam else "greedy_search",
+        max_active_paths=8, enable_endpoint_detection=False)
 
     def run(audio, sr):
         s = r.create_stream()
@@ -113,8 +115,9 @@ def nemo(model_dir):
 def system(spec):
     kind, model_dir = spec.split("=", 1)
     kind, _, language = kind.partition(":")
-    factory = {"streaming": lambda d: streaming(d, language or None), "omnilingual": omnilingual,
-               "nemo": nemo}[kind]
+    factory = {"streaming": lambda d: streaming(d, language or None),
+               "streaming-beam": lambda d: streaming(d, language or None, beam=True),
+               "omnilingual": omnilingual, "nemo": nemo}[kind]
     return f"{kind} {Path(model_dir).name}", factory(model_dir)
 
 

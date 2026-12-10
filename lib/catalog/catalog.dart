@@ -18,6 +18,10 @@ enum PackKind {
 
   /// Speech synthesis voice.
   voice,
+
+  /// Punctuation and capitals for the text of a recognizer that writes
+  /// neither.
+  punctuation,
 }
 
 /// Where the bytes of a pack come from.
@@ -133,7 +137,10 @@ class AsrModel {
     required this.tokens,
     required this.languages,
     this.languageOptions = const {},
-  }) : kind = AsrKind.streamingTransducer;
+    this.beamSearch = true,
+  }) : kind = AsrKind.streamingTransducer,
+       captionShare = null,
+       windowed = false;
 
   /// An offline NeMo transducer, which takes no language option.
   const AsrModel.nemoTransducer({
@@ -143,8 +150,11 @@ class AsrModel {
     required this.joiner,
     required this.tokens,
     required this.languages,
+    this.captionShare = 1 / 6,
+    this.windowed = false,
   }) : kind = AsrKind.offlineNemoTransducer,
-       languageOptions = const {};
+       languageOptions = const {},
+       beamSearch = false;
 
   /// Pack holding the model.
   final String packId;
@@ -170,6 +180,25 @@ class AsrModel {
   /// For multilingual streaming models: value of the per-stream `language`
   /// option for each language code. Empty for the other models.
   final Map<String, String> languageOptions;
+
+  /// For a streaming model: whether it decodes with a beam of 8 hypotheses
+  /// instead of greedy search (decision 0017). Nemotron does not: the beam made
+  /// its final texts lose their last words about four times as often (28 of 160
+  /// synthesized sentences against 7).
+  final bool beamSearch;
+
+  /// For an offline model: the most time its live captions may take, as a
+  /// fraction of the audio heard so far in the utterance. Each caption decodes
+  /// the buffer again, so this trades how often captions come (and how soon
+  /// the first does) against the work done while someone speaks. Null for a
+  /// streaming model.
+  final double? captionShare;
+
+  /// Whether an offline model decodes long utterances in windows, committing
+  /// the text that has had enough audio after it, so that the work after the
+  /// speech ends stays bounded (decision 0021). Only for a model whose word
+  /// errors were measured not to rise with it.
+  final bool windowed;
 
   /// Whether one streaming model serves several languages and so needs the
   /// `language` option. The offline NeMo transducer takes none.
@@ -252,6 +281,7 @@ class Language {
     this.maleVoicePackId,
     this.femaleSpeaker = 0,
     this.maleSpeaker = 0,
+    this.punctuationPackId,
   });
 
   /// ISO 639-1 code.
@@ -292,6 +322,11 @@ class Language {
   int speakerFor(VoiceGender gender) => gender == VoiceGender.male
       ? (maleVoicePackId != null ? maleSpeaker : femaleSpeaker)
       : femaleSpeaker;
+
+  /// Pack of the punctuation model run on the recognized text, for a language
+  /// whose recognizer writes lower-case text without punctuation; null for
+  /// the others.
+  final String? punctuationPackId;
 }
 
 const _sherpaAsr =
@@ -311,6 +346,12 @@ const _slovakAsr =
 /// models").
 const _ownModels =
     'https://github.com/tesfayecf/tradai/releases/download/models-2';
+
+/// GitHub release holding our export of the punctuation model, one asset per
+/// file named `punct-romance.<file>` (see DEVELOP.md, "Exporting the
+/// punctuation model").
+const _ownPunctuation =
+    'https://github.com/tesfayecf/tradai/releases/download/punct-1';
 
 /// GitHub release holding our own speech recognizer export, one asset per file
 /// named `asr-<language>.<file>` (see DEVELOP.md, "Exporting the Catalan
@@ -338,6 +379,12 @@ const nemotronPackId = 'asr-nemotron-3.5-streaming';
 /// Pack id of the offline Catalan recognizer.
 const catalanAsrPackId = 'asr-ca';
 
+/// Pack id of the Romance punctuation model.
+const punctuationPackId = 'punct-romance';
+
+/// Pack id of the offline English recognizer.
+const englishAsrPackId = 'asr-en-2';
+
 /// Pack id of the translation direction [from] → [to].
 String translationPackId(String from, String to) => 'mt-$from-$to';
 
@@ -351,8 +398,8 @@ class Catalog {
       code: 'en',
       englishName: 'English',
       nativeName: 'English',
-      asrPackId: 'asr-en',
-      femaleVoicePackId: 'voice-en',
+      asrPackId: englishAsrPackId,
+      femaleVoicePackId: 'voice-en-2',
       maleVoicePackId: 'voice-en-male',
     ),
     Language(
@@ -360,9 +407,8 @@ class Catalog {
       englishName: 'Spanish',
       nativeName: 'Español',
       asrPackId: 'asr-es',
-      femaleVoicePackId: 'voice-es-sharvard',
+      femaleVoicePackId: 'voice-es-2',
       maleVoicePackId: 'voice-es-sharvard',
-      femaleSpeaker: 1,
     ),
     Language(
       code: 'fr',
@@ -385,8 +431,9 @@ class Catalog {
       englishName: 'Catalan',
       nativeName: 'Català',
       asrPackId: catalanAsrPackId,
-      femaleVoicePackId: 'voice-ca',
+      femaleVoicePackId: 'voice-ca-2',
       maleVoicePackId: 'voice-ca-male',
+      punctuationPackId: punctuationPackId,
     ),
     Language(
       code: 'sk',
@@ -405,13 +452,14 @@ class Catalog {
 
   /// Recognizers by pack id.
   static const Map<String, AsrModel> recognizers = {
-    'asr-en': AsrModel(
-      packId: 'asr-en',
-      encoder: 'encoder.onnx',
-      decoder: 'decoder.onnx',
-      joiner: 'joiner.onnx',
+    englishAsrPackId: AsrModel.nemoTransducer(
+      packId: englishAsrPackId,
+      encoder: 'encoder.int8.onnx',
+      decoder: 'decoder.int8.onnx',
+      joiner: 'joiner.int8.onnx',
       tokens: 'tokens.txt',
       languages: {'en'},
+      windowed: true,
     ),
     'asr-es': AsrModel(
       packId: 'asr-es',
@@ -455,6 +503,7 @@ class Catalog {
       // Slovak's own recognizer (decision 0014), so it is not offered for it.
       languages: {'en', 'es', 'fr', 'de'},
       languageOptions: {'en': 'en', 'es': 'es', 'fr': 'fr', 'de': 'de'},
+      beamSearch: false,
     ),
     catalanAsrPackId: AsrModel.nemoTransducer(
       packId: catalanAsrPackId,
@@ -463,13 +512,14 @@ class Catalog {
       joiner: 'joiner.int8.onnx',
       tokens: 'tokens.txt',
       languages: {'ca'},
+      captionShare: 1 / 10,
     ),
   };
 
   /// Voices by pack id.
   static const Map<String, VoiceModel> voices = {
-    'voice-en': VoiceModel(
-      packId: 'voice-en',
+    'voice-en-2': VoiceModel(
+      packId: 'voice-en-2',
       model: 'en_US-amy-medium.onnx',
       modelConfig: 'en_US-amy-medium.onnx.json',
       tokens: 'tokens.txt',
@@ -483,6 +533,14 @@ class Catalog {
       tokens: 'tokens.txt',
       language: 'es',
       espeakVoice: 'es',
+    ),
+    'voice-es-2': VoiceModel(
+      packId: 'voice-es-2',
+      model: 'es_MX-claude-high.onnx',
+      modelConfig: 'es_MX-claude-high.onnx.json',
+      tokens: 'tokens.txt',
+      language: 'es',
+      espeakVoice: 'es-419',
     ),
     'voice-fr': VoiceModel(
       packId: 'voice-fr',
@@ -500,8 +558,8 @@ class Catalog {
       language: 'de',
       espeakVoice: 'de',
     ),
-    'voice-ca': VoiceModel(
-      packId: 'voice-ca',
+    'voice-ca-2': VoiceModel(
+      packId: 'voice-ca-2',
       model: 'ca_ES-upc_ona-medium.onnx',
       modelConfig: 'ca_ES-upc_ona-medium.onnx.json',
       tokens: 'tokens.txt',
@@ -619,6 +677,30 @@ class Catalog {
     ];
   }
 
+  /// The memory the models of a conversation between [a] and [b] take once
+  /// loaded: the recognizers (`listen`, held by the listen isolate) and the
+  /// translators and voices (`speak`, held by the speak isolate). The voice
+  /// activity detector is small and stays outside both.
+  static ({int listen, int speak}) memoryNeeds(
+    String a,
+    String b, {
+    required bool useNemotron,
+  }) {
+    var listen = 0;
+    var speak = 0;
+    for (final pack in requiredPacks(a, b, useNemotron: useNemotron)) {
+      switch (pack.kind) {
+        case PackKind.asr || PackKind.punctuation:
+          listen += pack.memoryBytes;
+        case PackKind.translation || PackKind.voice:
+          speak += pack.memoryBytes;
+        case PackKind.vad:
+          break;
+      }
+    }
+    return (listen: listen, speak: speak);
+  }
+
   /// Every pack one phone of a linked conversation needs, when its person
   /// speaks [own] and the other phone's person [partner]: this phone only
   /// recognizes its own person, and translates and speaks what the partner
@@ -634,6 +716,7 @@ class Catalog {
       recognizerFor(own, useNemotron: useNemotron).packId,
       for (final m in translationRoute(partner, own)) m.packId,
       voiceFor(own, gender).packId,
+      ?language(own).punctuationPackId,
     };
     return [for (final id in ids) pack(id)];
   }
@@ -653,6 +736,8 @@ class Catalog {
       for (final m in translationRoute(b, a)) m.packId,
       voiceFor(a, gender).packId,
       voiceFor(b, gender).packId,
+      ?language(a).punctuationPackId,
+      ?language(b).punctuationPackId,
     };
     return [for (final id in ids) pack(id)];
   }
@@ -782,12 +867,13 @@ final List<ModelPack> _packs = [
     licence: 'Silero VAD (MIT).',
   ),
   _asrPack(
-    'asr-en',
+    englishAsrPackId,
     'Speech recognition English',
-    'sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06',
-    57267600,
-    70092599 + 617488 + 336817,
-    'Kroko streaming Zipformer (see README in the pack).',
+    'sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8',
+    108035095,
+    131113202 + 3955863 + 1411403,
+    'NVIDIA Parakeet-TDT 110M (CC BY 4.0), int8 conversion by the sherpa-onnx '
+        'project.',
   ),
   _asrPack(
     'asr-es',
@@ -859,20 +945,49 @@ final List<ModelPack> _packs = [
         'Center (CC BY 4.0), fine-tuned from NVIDIA stt_es_conformer_transducer_large '
         '(CC BY 4.0); int8 export by this project.',
   ),
+  ModelPack(
+    id: punctuationPackId,
+    kind: PackKind.punctuation,
+    title: 'Punctuation Catalan',
+    sources: [
+      for (final (file, bytes) in const [
+        ('model.onnx', 36357575),
+        ('sp.model', 593127),
+      ])
+        FileSource(
+          url: '$_ownPunctuation/punct-romance.$file',
+          bytes: bytes,
+          path: file,
+        ),
+    ],
+    memoryBytes: 36357575 + 593127,
+    licence:
+        'punctuation_fullstop_truecase_romance by 1-800-BAD-CODE '
+        '(Apache-2.0); int8 export by this project.',
+  ),
   _voicePack(
-    'voice-en',
+    'voice-en-2',
     'Voice English (Amy, female)',
-    'vits-piper-en_US-amy-medium-int8',
-    21028122,
-    18681741,
+    'vits-piper-en_US-amy-medium',
+    67223746,
+    63201425,
+  ),
+  _voicePack(
+    'voice-es-2',
+    'Voice Spanish (Claude, female)',
+    'vits-piper-es_MX-claude-high',
+    67207890,
+    62949322,
   ),
   _voicePack(
     'voice-es-sharvard',
-    'Voice Spanish (Sharvard, female and male)',
+    'Voice Spanish (Sharvard, male)',
     'vits-piper-es_ES-sharvard-medium-int8',
     23477120,
     21992219,
-    licence: 'Piper voice sharvard; dataset CC BY 3.0 (see the MODEL_CARD in the pack).',
+    licence:
+        'Piper voice sharvard; dataset CC BY 3.0 (see the MODEL_CARD in the '
+        'pack).',
   ),
   _voicePack(
     'voice-fr',
@@ -889,11 +1004,11 @@ final List<ModelPack> _packs = [
     18579705,
   ),
   _voicePack(
-    'voice-ca',
+    'voice-ca-2',
     'Voice Catalan (Ona, female)',
-    'vits-piper-ca_ES-upc_ona-medium-int8',
-    21037706,
-    18579711,
+    'vits-piper-ca_ES-upc_ona-medium',
+    67223188,
+    63149192,
     licence:
         'Piper voice upc_ona; dataset CC BY-SA 3.0 ES (see the MODEL_CARD '
         'in the pack).',

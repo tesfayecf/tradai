@@ -94,7 +94,7 @@ void main() {
         expect(speak.preloads, ['es>en']);
         expect(
           controller.requiredPacks().map((p) => p.id),
-          unorderedEquals([vadPackId, 'asr-en', 'voice-en', 'mt-es-en']),
+          unorderedEquals([vadPackId, 'asr-en-2', 'voice-en-2', 'mt-es-en']),
         );
       },
     );

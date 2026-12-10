@@ -62,9 +62,9 @@ ONNX Runtime and piper-phonemize from the pub cache. Install the packs once, the
 the helper, which sets the `TRADAI_*` environment variables the tests read:
 
 ```bash
-dart run tool/fetch_packs.dart ~/tradai-packs vad-silero-v5 asr-en asr-es voice-en voice-es voice-fr \
+dart run tool/fetch_packs.dart ~/tradai-packs vad-silero-v5 asr-en-2 asr-es voice-en-2 voice-es-2 voice-fr \
   mt-en-es mt-es-en mt-en-fr mt-fr-en mt-en-de mt-de-en \
-  asr-ca asr-sk voice-ca voice-sk mt-en-ca mt-ca-en mt-es-ca mt-ca-es mt-en-sk mt-sk-en mt-sk-es
+  asr-ca asr-sk punct-romance voice-ca-2 voice-sk mt-en-ca mt-ca-en mt-es-ca mt-ca-es mt-en-sk mt-sk-en mt-sk-es
 dart run tool/fetch_packs.dart ~/tradai-packs asr-nemotron-3.5-streaming   # optional, 475 MB
 tool/model_tests.sh ~/tradai-packs                                         # all tests
 tool/model_tests.sh ~/tradai-packs test/translation                        # one folder
@@ -106,6 +106,63 @@ mkdir -p fleurs-sk
 curl -sL -o fleurs-sk/test.tsv https://huggingface.co/datasets/google/fleurs/resolve/main/data/sk_sk/test.tsv
 curl -sL https://huggingface.co/datasets/google/fleurs/resolve/main/data/sk_sk/audio/test.tar.gz | tar -xz -C fleurs-sk
 .sdk/bench-venv/bin/python -I tool/bench/asr_bench.py fleurs-sk streaming=$HOME/tradai-packs/asr-sk omnilingual=$HOME/tradai-packs/asr-omnilingual
+```
+
+`windowed_wer.py` prototypes the windowed decoding of long English utterances
+([decision 0021](_agents/decisions/0021-decode-long-english-utterances-in-windows.md)) over the same
+decoder, to try its three settings (trigger, margin, context, in seconds) on FLEURS before they go into
+the app; it prints the word errors with and without windows. It needs a model's FLEURS test set as above:
+
+```bash
+.sdk/bench-venv/bin/python -I tool/bench/windowed_wer.py fleurs-en 100 ~/tradai-packs/asr-en-2 8 4 3
+```
+
+`tts_synth.dart` renders a file of sentences (one per line) to WAV files through the app's own
+phonemizer and `Synthesizer`, and prints the real-time factor; `tts_score.py` recognizes the files with
+a recognizer pack and prints the round-trip word errors; `tts_mos.py` predicts naturalness (UTMOS;
+needs torch, in its own environment). They compared the voices of
+[decision 0017](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md):
+
+```bash
+dart run tool/bench/tts_synth.dart ~/tradai-packs/voice-ca-2 ca sentences.txt out/ca   # see the file's header for the arguments
+.sdk/bench-venv/bin/python -I tool/bench/tts_score.py sentences.txt out/ca ~/tradai-packs/asr-ca   # an offline NeMo pack; add `streaming` for asr-sk
+```
+
+`final_latency.dart` measures the wait for the final text with the app's own detector, segmenter and
+recognizers (see the header of the file; native libraries as in `tool/model_tests.sh`) and writes the
+texts to a TSV that can be scored for word errors:
+
+```bash
+dart run tool/bench/final_latency.dart ~/tradai-packs ca fleurs-ca/test 60 - 0.2 out-ca.tsv   # padding, anticipation
+dart run tool/bench/final_latency.dart ~/tradai-packs en fleurs-en/test 30 0.8 0.2 - 8        # a device 8 times slower
+dart run tool/bench/final_latency.dart ~/tradai-packs en fleurs-en/test 30 0.8 0.2 - 1 0.15:0.02   # in a room: speech peak, noise
+```
+
+The slowdown (8 above) multiplies every processing time (an offline decoder really takes that long), to
+stand in for a slower device. It assumes the work scales linearly: it is a sensitivity analysis, not
+a measurement on a phone. To compare two versions like for like, check the older commit out in a
+`git worktree` and run the same tool from there with the same arguments.
+
+`speak_latency.dart` measures the other half of a turn: the time from a request to the first spoken
+audio (translation and synthesis of the first sentence) on a worker that already loaded the pair, and
+the cold load of the pair. It needs the native libraries as `tool/model_tests.sh` does:
+
+```bash
+dart run tool/bench/speak_latency.dart ~/tradai-packs en es sentences.txt 20   # one sentence per line
+```
+
+### Exporting the punctuation model
+
+The Catalan punctuation model ([decision 0018](_agents/decisions/0018-punctuation-for-catalan.md)) is
+`model.onnx` and `sp.model` of Hugging Face's `1-800-BAD-CODE/punctuation_fullstop_truecase_romance`
+(revision `1e8d395731a9e19471cee4b636f034e0cff7b405`). `tool/punct/export.py` casts its outputs to
+float and quantizes it (the pinned versions in `tool/punct/requirements.txt`, in a Python 3.12 environment); the two files
+are uploaded to the release `punct-1` as `punct-romance.model.onnx` and `punct-romance.sp.model`,
+and `tool/punct/reference.py` prints the sentences the app's `Punctuator` must reproduce:
+
+```bash
+python -I tool/punct/export.py original/ out/punct-romance
+python -I tool/punct/reference.py out/punct-romance "on és l'estació de tren" "bon dia com estàs avui"
 ```
 
 ### Exporting translation models
