@@ -122,6 +122,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0015 faster translation](_agents/decisions/0015-faster-translation.md) | Changing translation models, pairs, the decoder or the Opus-MT exports |
 | [0016 Catalan recognizer](_agents/decisions/0016-a-faster-recognizer-for-catalan.md) | Changing the Catalan recognizer or the offline recognizer path |
 | [0020 two linked phones](_agents/decisions/0020-two-phones-linked-on-the-local-network.md) | Changing the link between two phones, its discovery, protocol or cryptography, full duplex or the cross-talk guard |
+| [0022 many voices and languages](_agents/decisions/0022-a-listening-mode-for-many-voices-and-languages.md) | Building or changing the room mode, speaker or language identification, or voices per speaker |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 
