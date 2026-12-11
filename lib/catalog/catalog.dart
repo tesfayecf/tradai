@@ -74,6 +74,7 @@ class ModelPack {
     required this.sources,
     required this.memoryBytes,
     required this.licence,
+    required this.source,
     this.highTierOnly = false,
   });
 
@@ -95,6 +96,10 @@ class ModelPack {
 
   /// Licence and attribution shown in the licences screen.
   final String licence;
+
+  /// The page the model and its licence come from (its model card or
+  /// repository), shown with [licence] in the licences screen (decision 0027).
+  final String source;
 
   /// Offered only on devices of the high tier.
   final bool highTierOnly;
@@ -363,6 +368,36 @@ const _ownAsr = 'https://github.com/tesfayecf/tradai/releases/download/asr-1';
 /// `voice-<voice>.<file>` (see DEVELOP.md, "Exporting the voices").
 const _ownVoices =
     'https://github.com/tesfayecf/tradai/releases/download/voices-1';
+
+/// Where the Opus-MT models come from: the Helsinki-NLP model cards.
+const _helsinki = 'https://huggingface.co/Helsinki-NLP';
+
+/// Where the Piper voices come from, one folder per voice; the retrained ones
+/// at the commit `tool/piper/export_voice.py` reads.
+const _piperVoices = 'https://huggingface.co/rhasspy/piper-voices/tree';
+const _piperVoicesRevision = 'a71e68ee0ba811eb9dccd018bcc7c824aaf3ac3e';
+
+/// The folder of a Piper voice in `rhasspy/piper-voices`, from its file stem
+/// such as `ca_ES-upc_ona-x_low`.
+String _piperVoicePage(String stem, {String revision = 'main'}) {
+  final [locale, name, quality] = stem.split('-');
+  return '$_piperVoices/$revision/${locale.split('_').first}/$locale/$name/'
+      '$quality';
+}
+
+/// The licences the model packs name, each with the address of its text, for
+/// the licences screen (decision 0027). A pack's licence string names them
+/// as written here.
+const licenceLinks = {
+  'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/',
+  'CC BY 3.0': 'https://creativecommons.org/licenses/by/3.0/',
+  'CC BY-SA 4.0': 'https://creativecommons.org/licenses/by-sa/4.0/',
+  'CC BY-SA 3.0 ES': 'https://creativecommons.org/licenses/by-sa/3.0/es/',
+  'CC0': 'https://creativecommons.org/publicdomain/zero/1.0/',
+  'Apache-2.0': 'https://www.apache.org/licenses/LICENSE-2.0',
+  'MIT': 'https://opensource.org/license/mit',
+  'OpenMDW-1.1': 'https://openmdw.ai/license/1-1/',
+};
 
 /// Revisions of the Xenova Opus-MT exports, so the files cannot change under
 /// the app.
@@ -751,7 +786,7 @@ const _opusMtLicence =
 /// Apache-2.0 (checked 2026-12-12, decision 0026); the other directions say
 /// Apache-2.0.
 const _opusMtEnDeLicence =
-    'Opus-MT en-de by Helsinki-NLP (CC-BY-4.0), ONNX export by Xenova.';
+    'Opus-MT en-de by Helsinki-NLP (CC BY 4.0), ONNX export by Xenova.';
 const _ownOpusMtLicence =
     'Opus-MT by Helsinki-NLP (Apache-2.0), ONNX export by this project.';
 const _piperLicence = 'Piper voice; see the MODEL_CARD in the pack.';
@@ -764,6 +799,14 @@ const _hifiBase =
     'recordings)';
 const _rdhBase = 'fine-tuned from Piper\'s rdh voice (CC0 recordings)';
 
+/// The Kroko recognizers (Spanish, French, German): offered for non-commercial
+/// use only, with no licence published (decision 0027).
+const _krokoLicence =
+    'Kroko streaming Zipformer by Banafo, packed by the sherpa-onnx project. '
+    'Offered by its authors for non-commercial use only; no licence has been '
+    'published for it.';
+const _krokoSource = 'https://huggingface.co/Banafo/Kroko-ASR';
+
 ModelPack _asrPack(
   String id,
   String title,
@@ -771,6 +814,7 @@ ModelPack _asrPack(
   int bytes,
   int memoryBytes,
   String licence, {
+  required String source,
   bool highTierOnly = false,
 }) => ModelPack(
   id: id,
@@ -786,6 +830,7 @@ ModelPack _asrPack(
   ],
   memoryBytes: memoryBytes,
   licence: licence,
+  source: source,
   highTierOnly: highTierOnly,
 );
 
@@ -808,7 +853,9 @@ ModelPack _ownVoicePack(
       FileSource(url: '$_ownVoices/voice-$key.$file', bytes: bytes, path: file),
   ],
   memoryBytes: files['$stem.onnx']!,
-  licence: licence,
+  licence:
+      '$licence Packed for sherpa-onnx by this project; weights unchanged.',
+  source: _piperVoicePage(stem, revision: _piperVoicesRevision),
 );
 
 ModelPack _voicePack(
@@ -831,7 +878,10 @@ ModelPack _voicePack(
     ),
   ],
   memoryBytes: memoryBytes,
-  licence: licence,
+  licence: '$licence Packed (int8) by the sherpa-onnx project.',
+  source: _piperVoicePage(
+    archive.replaceFirst('vits-piper-', '').replaceFirst(RegExp(r'-int8$'), ''),
+  ),
 );
 
 /// Sizes of one Opus-MT direction: config, vocab, source spm, target spm,
@@ -845,18 +895,35 @@ ModelPack _mtPack(String from, String to, List<int> sizes) {
     sizes,
     url: (file) => file.endsWith('.onnx') ? '$repo/onnx/$file' : '$repo/$file',
     licence: from == 'en' && to == 'de' ? _opusMtEnDeLicence : _opusMtLicence,
+    source: '$_helsinki/opus-mt-$from-$to',
   );
 }
 
 /// Like [_mtPack] for a direction exported by this project (no Xenova export
 /// exists): each file is a release asset named `opus-mt-<from>-<to>.<file>`.
-ModelPack _ownMtPack(String from, String to, List<int> sizes) => _mtPackFrom(
+/// [tiny] for an `opus-mt_tiny_*` model, whose name uses three-letter codes.
+ModelPack _ownMtPack(
+  String from,
+  String to,
+  List<int> sizes, {
+  bool tiny = false,
+}) => _mtPackFrom(
   from,
   to,
   sizes,
   url: (file) => '$_ownModels/opus-mt-$from-$to.$file',
   licence: _ownOpusMtLicence,
+  source: tiny
+      ? '$_helsinki/opus-mt_tiny_${_iso3[from]}-${_iso3[to]}'
+      : '$_helsinki/opus-mt-$from-$to',
 );
+
+/// [_ownMtPack] for a tiny Opus-MT model (`opus-mt_tiny_*`).
+ModelPack _tinyMtPack(String from, String to, List<int> sizes) =>
+    _ownMtPack(from, to, sizes, tiny: true);
+
+/// Three-letter codes of the languages with a tiny Opus-MT model.
+const _iso3 = {'en': 'eng', 'es': 'spa', 'ca': 'cat'};
 
 ModelPack _mtPackFrom(
   String from,
@@ -864,6 +931,7 @@ ModelPack _mtPackFrom(
   List<int> sizes, {
   required String Function(String file) url,
   required String licence,
+  required String source,
 }) {
   return ModelPack(
     id: translationPackId(from, to),
@@ -875,6 +943,7 @@ ModelPack _mtPackFrom(
     ],
     memoryBytes: sizes[4] + sizes[5],
     licence: licence,
+    source: source,
   );
 }
 
@@ -901,7 +970,10 @@ final List<ModelPack> _packs = [
       ),
     ],
     memoryBytes: 2313101,
-    licence: 'Silero VAD (MIT).',
+    licence:
+        'Silero VAD by the Silero Team (MIT), copyright (c) 2020-present '
+        'Silero Team.',
+    source: 'https://github.com/snakers4/silero-vad',
   ),
   _asrPack(
     englishAsrPackId,
@@ -911,6 +983,7 @@ final List<ModelPack> _packs = [
     131113202 + 3955863 + 1411403,
     'NVIDIA Parakeet-TDT 110M (CC BY 4.0), int8 conversion by the sherpa-onnx '
         'project.',
+    source: 'https://huggingface.co/nvidia/parakeet-tdt_ctc-110m',
   ),
   _asrPack(
     'asr-es',
@@ -918,7 +991,8 @@ final List<ModelPack> _packs = [
     'sherpa-onnx-streaming-zipformer-es-kroko-2025-08-06',
     124394665,
     154878102 + 617488 + 336817,
-    'Kroko streaming Zipformer (see README in the pack).',
+    _krokoLicence,
+    source: _krokoSource,
   ),
   _asrPack(
     'asr-fr',
@@ -926,7 +1000,8 @@ final List<ModelPack> _packs = [
     'sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06',
     57220361,
     70092599 + 617488 + 336817,
-    'Kroko streaming Zipformer (see README in the pack).',
+    _krokoLicence,
+    source: _krokoSource,
   ),
   _asrPack(
     'asr-de',
@@ -934,7 +1009,8 @@ final List<ModelPack> _packs = [
     'sherpa-onnx-streaming-zipformer-de-kroko-2025-08-06',
     57565698,
     70091557 + 617489 + 336817,
-    'Kroko streaming Zipformer (see README in the pack).',
+    _krokoLicence,
+    source: _krokoSource,
   ),
   ModelPack(
     id: 'asr-sk',
@@ -953,6 +1029,7 @@ final List<ModelPack> _packs = [
     licence:
         'zipformer2-66m-streaming-sk by neurlang (CC BY 4.0), fine-tuned '
         'from the k2-fsa icefall streaming Zipformer (Apache-2.0).',
+    source: 'https://huggingface.co/neurlang/zipformer2-66m-streaming-sk',
   ),
   _asrPack(
     nemotronPackId,
@@ -960,7 +1037,9 @@ final List<ModelPack> _packs = [
     'sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11',
     475271763,
     657601403 + 14978075 + 9504438,
-    'NVIDIA Nemotron 3.5 ASR (see README in the pack).',
+    'NVIDIA Nemotron 3.5 ASR Streaming 0.6B (OpenMDW-1.1), int8 export by '
+        'the sherpa-onnx project.',
+    source: 'https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b',
     highTierOnly: true,
   ),
   ModelPack(
@@ -981,6 +1060,7 @@ final List<ModelPack> _packs = [
         'stt_ca-es_conformer_transducer_large by the Barcelona Supercomputing '
         'Center (CC BY 4.0), fine-tuned from NVIDIA stt_es_conformer_transducer_large '
         '(CC BY 4.0); int8 export by this project.',
+    source: 'https://huggingface.co/projecte-aina/stt_ca-es_conformer_transducer_large',
   ),
   ModelPack(
     id: punctuationPackId,
@@ -1001,6 +1081,7 @@ final List<ModelPack> _packs = [
     licence:
         'punctuation_fullstop_truecase_romance by 1-800-BAD-CODE '
         '(Apache-2.0); int8 export by this project.',
+    source: 'https://huggingface.co/1-800-BAD-CODE/punctuation_fullstop_truecase_romance',
   ),
   _voicePack(
     'voice-en-3',
@@ -1126,12 +1207,12 @@ final List<ModelPack> _packs = [
   _mtPack('en', 'de', [1411, 1389436, 768489, 796845, 49366942, 56652404]),
   _mtPack('de', 'en', [1376, 1389436, 796845, 768489, 49366942, 56652404]),
   // The tiny Opus-MT models (opus-mt_tiny_*): English, Spanish and Catalan.
-  _ownMtPack('en', 'es', [957, 788996, 819637, 819637, 14894312, 19750311]),
-  _ownMtPack('es', 'en', [957, 788609, 819359, 819359, 14894312, 19750311]),
-  _ownMtPack('en', 'ca', [957, 784700, 816635, 816635, 14894311, 19750310]),
-  _ownMtPack('ca', 'en', [957, 784803, 816709, 816709, 14894311, 19750310]),
-  _ownMtPack('es', 'ca', [957, 811007, 831362, 831362, 14894311, 19750310]),
-  _ownMtPack('ca', 'es', [957, 811522, 831666, 831666, 14894312, 19750311]),
+  _tinyMtPack('en', 'es', [957, 788996, 819637, 819637, 14894312, 19750311]),
+  _tinyMtPack('es', 'en', [957, 788609, 819359, 819359, 14894312, 19750311]),
+  _tinyMtPack('en', 'ca', [957, 784700, 816635, 816635, 14894311, 19750310]),
+  _tinyMtPack('ca', 'en', [957, 784803, 816709, 816709, 14894311, 19750310]),
+  _tinyMtPack('es', 'ca', [957, 811007, 831362, 831362, 14894311, 19750310]),
+  _tinyMtPack('ca', 'es', [957, 811522, 831666, 831666, 14894312, 19750311]),
   // Slovak: no tiny models exist.
   _ownMtPack('en', 'sk', [1381, 1461131, 789505, 829895, 50337069, 88638054]),
   _ownMtPack('sk', 'en', [1381, 1461131, 829895, 789505, 50337070, 88638055]),

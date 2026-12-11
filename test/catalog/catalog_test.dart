@@ -573,6 +573,69 @@ void main() {
       }
     });
 
+    test('every pack links the page its model and licence come from '
+        '(decision 0027)', () {
+      for (final pack in Catalog.packs.values) {
+        final source = Uri.parse(pack.source);
+        expect(source.scheme, 'https', reason: pack.id);
+        expect(
+          source.host,
+          anyOf('huggingface.co', 'github.com'),
+          reason: pack.id,
+        );
+        // A download URL is not a page about the model.
+        expect(pack.source, isNot(contains('/resolve/')), reason: pack.id);
+        expect(pack.source, isNot(contains('/releases/')), reason: pack.id);
+      }
+      String source(String id) => Catalog.pack(id).source;
+      expect(
+        source('voice-ca-3'),
+        'https://huggingface.co/rhasspy/piper-voices/tree/main/ca/ca_ES/'
+        'upc_ona/x_low',
+      );
+      // Our own exports link the commit the exporter read.
+      expect(
+        source('voice-sk-2'),
+        'https://huggingface.co/rhasspy/piper-voices/tree/'
+        'a71e68ee0ba811eb9dccd018bcc7c824aaf3ac3e/sk/sk_SK/lili/medium',
+      );
+      expect(
+        source(translationPackId('ca', 'es')),
+        'https://huggingface.co/Helsinki-NLP/opus-mt_tiny_cat-spa',
+      );
+      expect(
+        source(translationPackId('sk', 'es')),
+        'https://huggingface.co/Helsinki-NLP/opus-mt-sk-es',
+      );
+      expect(
+        source(translationPackId('en', 'de')),
+        'https://huggingface.co/Helsinki-NLP/opus-mt-en-de',
+      );
+    });
+
+    test('every licence is named with a link to its text, or says why not '
+        '(decision 0027)', () {
+      for (final pack in Catalog.packs.values) {
+        final named = licenceLinks.keys.where(pack.licence.contains);
+        final publicDomain = pack.licence.contains('public domain');
+        final kroko = pack.source == 'https://huggingface.co/Banafo/Kroko-ASR';
+        if (kroko) {
+          // No licence was published for the Kroko models (decision 0027).
+          expect(pack.licence, contains('non-commercial use only'));
+          expect(named, isEmpty, reason: pack.id);
+        } else {
+          expect(named.isNotEmpty || publicDomain, isTrue, reason: pack.id);
+        }
+        // "See the README" pointed to a file that names no licence.
+        expect(pack.licence, isNot(contains('README')), reason: pack.id);
+      }
+      for (final link in licenceLinks.values) {
+        expect(Uri.parse(link).scheme, 'https');
+      }
+      expect(Catalog.pack(vadPackId).licence, contains('Silero Team'));
+      expect(Catalog.pack(nemotronPackId).licence, contains('OpenMDW-1.1'));
+    });
+
     test('file sources stay inside their pack and sizes are positive', () {
       for (final pack in Catalog.packs.values) {
         for (final source in pack.sources) {
@@ -648,6 +711,7 @@ void main() {
           title: 'Test',
           memoryBytes: 1,
           licence: 'none',
+          source: 'none',
           sources: [
             ArchiveSource(
               url: url('/archive'),
@@ -709,6 +773,7 @@ void main() {
         title: 'Single',
         memoryBytes: 1,
         licence: 'none',
+        source: 'none',
         sources: [FileSource(url: url('/hello'), bytes: bytes, path: path)],
       );
       final old = single('old.txt', 5);
@@ -790,6 +855,7 @@ void main() {
       title: id,
       memoryBytes: 1,
       licence: 'none',
+      source: 'none',
       sources: [
         FileSource(
           url: 'http://127.0.0.1:${server.port}/$path',
