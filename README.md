@@ -69,5 +69,8 @@ Developer setup, tests and conventions: [`DEVELOP.md`](DEVELOP.md). Agents start
 
 GPL-3.0-or-later ([`LICENSE`](LICENSE)), because the phonemizer it uses (piper-phonemize with
 espeak-ng) is GPL-3.0. The language models have their own licences, listed in the app under
-Settings → Licences; Opus-MT models are Apache-2.0 by the University of Helsinki (Helsinki-NLP), according to their
-Hugging Face model cards.
+Settings → Licences. Opus-MT models are Apache-2.0 by the University of Helsinki (Helsinki-NLP),
+except `en-de`, which is CC-BY-4.0, according to their Hugging Face model cards. The recognizers are
+CC BY 4.0 (Parakeet, the Catalan and Slovak models) or the licence of their pack (Nemotron). Every
+voice is one whose whole training chain allows commercial use, with attribution where the licence
+asks for it ([decision 0026](_agents/decisions/0026-voices-whose-whole-licence-chain-allows-commercial-use.md)).

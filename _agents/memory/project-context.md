@@ -27,7 +27,8 @@ hears the other in headphones in their own language
   ([decision 0016](../decisions/0016-a-faster-recognizer-for-catalan.md)), Slovak a
   streaming one ([decision 0014](../decisions/0014-a-streaming-recognizer-for-slovak.md)). English
   uses the offline Parakeet and Catalan text is punctuated by a small model
-  ([decisions 0017 and 0018](../decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)). Chinese and
+  ([decisions 0017 and 0018](../decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)). The voices are those whose whole licence chain allows commercial use
+  ([decision 0026](../decisions/0026-voices-whose-whole-licence-chain-allows-commercial-use.md)). Chinese and
   Russian were dropped ([decision 0013](../decisions/0013-chinese-and-russian-are-no-longer-offered.md)).
 - Tested on the development machine and on an Android emulator, not yet on a physical phone; see
   [open questions](open-questions.md). Linking two phones is tested on the development machine

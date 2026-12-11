@@ -62,9 +62,9 @@ ONNX Runtime and piper-phonemize from the pub cache. Install the packs once, the
 the helper, which sets the `TRADAI_*` environment variables the tests read:
 
 ```bash
-dart run tool/fetch_packs.dart models/tradai-packs vad-silero-v5 asr-en-2 asr-es voice-en-2 voice-es-2 voice-fr \
+dart run tool/fetch_packs.dart models/tradai-packs vad-silero-v5 asr-en-2 asr-es voice-en-3 voice-en-male-2 voice-es-3 voice-fr-2 voice-fr-male-2 voice-de-2 voice-de-female-2 voice-ca-male \
   mt-en-es mt-es-en mt-en-fr mt-fr-en mt-en-de mt-de-en \
-  asr-ca asr-sk punct-romance voice-ca-2 voice-sk mt-en-ca mt-ca-en mt-es-ca mt-ca-es mt-en-sk mt-sk-en mt-sk-es
+  asr-ca asr-sk punct-romance voice-ca-3 voice-sk-2 mt-en-ca mt-ca-en mt-es-ca mt-ca-es mt-en-sk mt-sk-en mt-sk-es
 dart run tool/fetch_packs.dart models/tradai-packs asr-nemotron-3.5-streaming   # optional, 475 MB
 tool/model_tests.sh models/tradai-packs                                         # all tests
 tool/model_tests.sh models/tradai-packs test/translation                        # one folder
@@ -130,7 +130,7 @@ needs torch, in its own environment). They compared the voices of
 [decision 0017](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md):
 
 ```bash
-dart run tool/bench/tts_synth.dart models/tradai-packs/voice-ca-2 ca sentences.txt out/ca   # see the file's header for the arguments
+dart run tool/bench/tts_synth.dart models/tradai-packs/voice-ca-3 ca sentences.txt out/ca   # see the file's header for the arguments
 .sdk/bench-venv/bin/python -I tool/bench/tts_score.py sentences.txt out/ca models/tradai-packs/asr-ca   # an offline NeMo pack; add `streaming` for asr-sk
 ```
 
@@ -220,6 +220,30 @@ mkdir -p stage && for d in out/mt-*; do
 done
 gh release create models-2 --repo tesfayecf/tradai --title "Translation models 2" --notes "Opus-MT ONNX exports" stage/*
 ```
+
+### Exporting the voices
+
+The sherpa-onnx `tts-models` release holds old Piper voices, many fine-tuned from the Lessac voice,
+which forbids commercial use. The voices Piper has retrained since keep their names, so the catalog
+packs them itself ([decision 0026](_agents/decisions/0026-voices-whose-whole-licence-chain-allows-commercial-use.md)).
+The export needs only `onnx` and `onnxruntime` (versions in `tool/opus_mt/requirements.txt`) and reads
+the voice from `rhasspy/piper-voices` at the commit pinned in the script. Before using a voice, open
+its `MODEL_CARD` and walk the `Training` line down to a voice "Trained from scratch": every dataset in
+the chain must allow commercial use.
+
+```bash
+py() { "$TRADAI_VENV/bin/python" -I "$@"; }
+for v in es/es_ES/sharvard/medium:es-sharvard fr/fr_FR/siwis/medium:fr-siwis fr/fr_FR/upmc/medium:fr-upmc \
+         de/de_DE/thorsten/medium:de-thorsten de/de_DE/kerstin/medium:de-kerstin sk/sk_SK/lili/medium:sk-lili; do
+  py tool/piper/export_voice.py ${v%%:*} out/${v##*:} --fp32      # prints the file sizes for the catalog
+done
+mkdir -p stage && for d in out/*; do for f in "$d"/*; do cp "$f" "stage/voice-$(basename $d).$(basename $f)"; done; done
+gh release create voices-1 --repo tesfayecf/tradai --title "Voices 1" --notes "Retrained Piper voices" stage/*
+```
+
+Check a new voice with `tool/bench/tts_synth.dart` and `tts_score.py` (round-trip word errors; the
+voices model test also measures pitch, which labels female and male). Spanish's Sharvard and French's UPMC
+hold two speakers: `speaker_id_map` in the `.onnx.json` says which is which.
 
 ### Exporting the Catalan recognizer
 
