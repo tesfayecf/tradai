@@ -5,11 +5,9 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 
 ## Deferred work
 
-- **Upload the release `voices-1` (2026-12-12).** The catalog points to
-  `releases/download/voices-1/`; the assets are staged in `models/voices-1/` (git-ignored) and
-  must be uploaded before a build can download the voices (DEVELOP.md, "Exporting the voices").
-  The old pack ids (`voice-en-2`, `voice-es-2`, `voice-fr`, `voice-de`, `voice-ca-2`, `voice-sk`
-  and the male ones) stay on phones that had them; nothing deletes them
+- **Old voice packs linger on phones (2026-12-12).** The old pack ids (`voice-en-2`, `voice-es-2`,
+  `voice-fr`, `voice-de`, `voice-ca-2`, `voice-sk` and the male ones) stay on phones that had them;
+  nothing deletes them
   ([decision 0026](../decisions/0026-voices-whose-whole-licence-chain-allows-commercial-use.md)).
 - **The new voices were not listened to (2026-12-12).** Only round-trip word errors and pitch were
   measured, on the development machine. Catalan's voice is x_low (16 kHz); the retrained medium
