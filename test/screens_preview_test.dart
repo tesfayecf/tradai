@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tradai/app/app.dart';
+import 'package:tradai/app/licences.dart';
 import 'package:tradai/app/services.dart';
 import 'package:tradai/catalog/pack_store.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
@@ -292,6 +293,26 @@ void main() {
     await setUp(tester);
     await show(tester, const SettingsScreen());
     await shot(tester, '09-settings');
+    await tester.scrollUntilVisible(find.text('Source code'), 200);
+    await shot(tester, '09b-settings-about');
+  }, skip: skip);
+
+  testWidgets('licences', (tester) async {
+    await setUp(tester);
+    registerModelLicences();
+    await show(
+      tester,
+      const LicensePage(
+        applicationName: 'Tradai',
+        applicationLegalese: appLegalese,
+      ),
+    );
+    // The page reads the licences in the real event loop.
+    await settle(tester);
+    await shot(tester, '17-licences');
+    await tester.tap(find.text(modelsPackageName));
+    await settle(tester);
+    await shot(tester, '18-licences-models');
   }, skip: skip);
 
   testWidgets('link: phones nearby', (tester) async {

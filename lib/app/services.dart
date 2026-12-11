@@ -15,6 +15,7 @@ import '../conversation/worker_engines.dart';
 import '../core/platform/native_bridge.dart';
 import '../core/storage/settings_store.dart';
 import '../link/link_service.dart';
+import 'licences.dart';
 import '../pipeline/listen_worker.dart';
 import '../pipeline/speak_worker.dart';
 
@@ -171,18 +172,12 @@ class AppServices {
 
 bool _licencesRegistered = false;
 
-/// Adds the licence of every model pack to the licences page, under the
-/// package name "Language models". Does nothing after the first call.
+/// Adds the model packs, the licences they name and ONNX Runtime to the
+/// licences page ([appLicenceEntries]). Does nothing after the first call.
 void registerModelLicences() {
   if (_licencesRegistered) return;
   _licencesRegistered = true;
-  LicenseRegistry.addLicense(() async* {
-    for (final pack in Catalog.packs.values) {
-      yield LicenseEntryWithLineBreaks([
-        'Language models',
-      ], '${pack.title}\n\n${pack.licence}');
-    }
-  });
+  LicenseRegistry.addLicense(() => Stream.fromIterable(appLicenceEntries()));
 }
 
 /// Gives widgets access to the [AppServices].
