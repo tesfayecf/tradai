@@ -71,6 +71,9 @@ GPL-3.0-or-later ([`LICENSE`](LICENSE)), because the phonemizer it uses (piper-p
 espeak-ng) is GPL-3.0. The language models have their own licences, listed in the app under
 Settings → Licences. Opus-MT models are Apache-2.0 by the University of Helsinki (Helsinki-NLP),
 except `en-de`, which is CC-BY-4.0, according to their Hugging Face model cards. The recognizers are
-CC BY 4.0 (Parakeet, the Catalan and Slovak models) or the licence of their pack (Nemotron). Every
+CC BY 4.0 (Parakeet, the Catalan and Slovak models) or OpenMDW-1.1 (Nemotron); the Spanish, French
+and German ones are Kroko models offered for non-commercial use only, with no licence published.
+Voice detection is MIT (Silero) and Catalan punctuation Apache-2.0
+([decision 0027](_agents/decisions/0027-licences-of-the-models-and-native-libraries.md)). Every
 voice is one whose whole training chain allows commercial use, with attribution where the licence
 asks for it ([decision 0026](_agents/decisions/0026-voices-whose-whole-licence-chain-allows-commercial-use.md)).

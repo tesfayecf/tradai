@@ -37,3 +37,4 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0024](0024-xnnpack-and-quantization-of-the-translation-models.md) | XNNPACK is not available, and the translation models stay as they are | Accepted | 2026-12-11 |
 | [0025](0025-slovak-and-catalan-without-training-what-worked.md) | Improving Slovak without training: text for the voice, yes; punctuation and denoising, no | Accepted | 2026-12-11 |
 | [0026](0026-voices-whose-whole-licence-chain-allows-commercial-use.md) | Voices whose whole licence chain allows commercial use | Accepted; the voices of 0023 superseded | 2026-12-12 |
+| [0027](0027-licences-of-the-models-and-native-libraries.md) | Licences of the models and native libraries, audited, and what the licences page shows | Accepted | 2026-12-12 |
