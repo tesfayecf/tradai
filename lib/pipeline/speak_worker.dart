@@ -10,6 +10,7 @@ import '../catalog/catalog.dart';
 import '../core/ort/ort_api.dart';
 import 'model_cache.dart';
 import 'sentence_splitter.dart';
+import 'speech_text.dart';
 import 'synthesizer.dart';
 import 'translation/marian_translator.dart';
 import 'translation/translator.dart';
@@ -523,7 +524,7 @@ class _SpeakIsolate {
         if (!request.speak) continue;
         final voice = _voice(request.to, request.gender);
         final samples = voice.synthesize(
-          translation,
+          normalizeForSpeech(translation, request.to),
           speed: request.speed,
           speaker: Catalog.speakerFor(request.to, request.gender),
         );
