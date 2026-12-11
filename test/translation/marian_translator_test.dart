@@ -160,6 +160,22 @@ void main() {
       );
     });
 
+    test('asking for XNNPACK keeps the translation when it is missing', () {
+      // The libraries sherpa-onnx ships have no XNNPACK: the CPU provider
+      // runs the model and the text is the same (decision 0024).
+      final withXnnpack = OrtRuntime.open(
+        libraryPath: libraryPath,
+        xnnpack: true,
+      );
+      addTearDown(withXnnpack.dispose);
+      final translator = MarianTranslator('$root/mt-en-es', withXnnpack);
+      addTearDown(translator.dispose);
+      expect(
+        translator.translate('Hello, how are you today?'),
+        'Hola, ¿cómo estás hoy?',
+      );
+    });
+
     test('returns an empty string for blank text', () {
       final translator = MarianTranslator('$root/mt-en-es', ort);
       addTearDown(translator.dispose);

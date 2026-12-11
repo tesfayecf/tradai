@@ -110,6 +110,9 @@ const int _indexReleaseSession = 95;
 const int _indexReleaseValue = 96;
 const int _indexReleaseTensorTypeAndShapeInfo = 99;
 const int _indexReleaseSessionOptions = 100;
+// Found with offsetof(OrtApi, SessionOptionsAppendExecutionProvider) in the
+// header of ONNX Runtime 1.16 (API version 16), as for the others.
+const int _indexAppendExecutionProvider = 216;
 
 typedef _Handle = Pointer<Void>;
 typedef _HandleOut = Pointer<Pointer<Void>>;
@@ -160,6 +163,21 @@ typedef _Run = _Handle Function(
 
 typedef _CreateOptionsNative = _Handle Function(_HandleOut);
 typedef _CreateOptions = _Handle Function(_HandleOut);
+
+typedef _AppendProviderNative = _Handle Function(
+  _Handle,
+  Pointer<Utf8>,
+  _Names,
+  _Names,
+  Size,
+);
+typedef _AppendProvider = _Handle Function(
+  _Handle,
+  Pointer<Utf8>,
+  _Names,
+  _Names,
+  int,
+);
 
 typedef _SetIntNative = _Handle Function(_Handle, Int32);
 typedef _SetInt = _Handle Function(_Handle, int);
@@ -234,6 +252,10 @@ class _OrtApi {
         table,
         _indexSetInterOpNumThreads,
       ).asFunction<_SetInt>(),
+      appendExecutionProvider = _at<_AppendProviderNative>(
+        table,
+        _indexAppendExecutionProvider,
+      ).asFunction<_AppendProvider>(),
       createTensorWithData = _at<_CreateTensorNative>(
         table,
         _indexCreateTensorWithData,
@@ -298,6 +320,7 @@ class _OrtApi {
   final _SetInt setOptimizationLevel;
   final _SetInt setIntraOpNumThreads;
   final _SetInt setInterOpNumThreads;
+  final _AppendProvider appendExecutionProvider;
   final _CreateTensor createTensorWithData;
   final _GetHandle getTensorMutableData;
   final _GetDimensionsCount getDimensionsCount;
@@ -325,14 +348,24 @@ class _OrtApi {
 /// Create one per isolate. Dispose the sessions created from it before
 /// disposing the runtime.
 class OrtRuntime {
-  OrtRuntime._(this._api, this.version, this._env, this._memoryInfo);
+  OrtRuntime._(
+    this._api,
+    this.version,
+    this._env,
+    this._memoryInfo,
+    this.xnnpack,
+  );
 
   /// Loads the ONNX Runtime shared library and creates an environment.
   ///
   /// Without [libraryPath] the library that the app ships is used:
   /// `libonnxruntime.so` on Android and the process itself on iOS. Other
   /// platforms need an explicit path.
-  factory OrtRuntime.open({String? libraryPath}) {
+  ///
+  /// With [xnnpack] every session tries the XNNPACK execution provider
+  /// (ARM NEON and x86 kernels for float operators) and quietly keeps to
+  /// the CPU provider when the library has none.
+  factory OrtRuntime.open({String? libraryPath, bool xnnpack = false}) {
     final library = _loadLibrary(libraryPath);
     final getApiBase = library
         .lookupFunction<_Handle Function(), _Handle Function()>(
@@ -369,7 +402,13 @@ class OrtRuntime {
         api.releaseEnv(env);
         rethrow;
       }
-      return OrtRuntime._(api, getVersion().toDartString(), env, out.value);
+      return OrtRuntime._(
+        api,
+        getVersion().toDartString(),
+        env,
+        out.value,
+        xnnpack,
+      );
     } finally {
       calloc.free(logId);
       calloc.free(out);
@@ -390,6 +429,9 @@ class OrtRuntime {
   final _Handle _memoryInfo;
   bool _disposed = false;
 
+  /// Whether sessions try the XNNPACK execution provider.
+  final bool xnnpack;
+
   /// The version string of the loaded library, for example `1.28.2`.
   final String version;
 
@@ -407,6 +449,7 @@ class OrtRuntime {
         api.check(api.setOptimizationLevel(options.value, _optimizeAll));
         api.check(api.setIntraOpNumThreads(options.value, intraOpThreads));
         api.check(api.setInterOpNumThreads(options.value, 1));
+        if (xnnpack) _appendXnnpack(options.value, intraOpThreads);
         api.check(api.createSession(_env, path, options.value, session));
       } finally {
         api.releaseSessionOptions(options.value);
@@ -416,6 +459,28 @@ class OrtRuntime {
       calloc.free(path);
       calloc.free(session);
       calloc.free(options);
+    }
+  }
+
+  /// Adds XNNPACK to [options]; a library without it leaves them as they
+  /// were.
+  void _appendXnnpack(_Handle options, int threads) {
+    final api = _api;
+    final name = 'XNNPACK'.toNativeUtf8();
+    final key = 'intra_op_num_threads'.toNativeUtf8();
+    final value = '$threads'.toNativeUtf8();
+    final keys = calloc<Pointer<Utf8>>()..value = key;
+    final values = calloc<Pointer<Utf8>>()..value = value;
+    try {
+      api.check(api.appendExecutionProvider(options, name, keys, values, 1));
+    } on OrtException {
+      // Not built into this library: the CPU provider runs the model.
+    } finally {
+      calloc.free(values);
+      calloc.free(keys);
+      calloc.free(value);
+      calloc.free(key);
+      calloc.free(name);
     }
   }
 
