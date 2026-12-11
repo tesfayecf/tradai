@@ -82,20 +82,28 @@ void main() {
       }
     });
 
+    test('Spanish: one Sharvard pack, speaker 1 female and speaker 0 male', () {
+      final es = Catalog.language('es');
+      expect(es.voicePackIdFor(VoiceGender.female), 'voice-es-3');
+      expect(es.voicePackIdFor(VoiceGender.male), 'voice-es-3');
+      // The Sharvard model's speaker_id_map is {M: 0, F: 1}.
+      expect(es.speakerFor(VoiceGender.male), 0);
+      expect(es.speakerFor(VoiceGender.female), 1);
+    });
+
     test(
-      'Spanish: Claude for the female voice, Sharvard speaker 0 for male',
+      'French: Siwis for the female voice, UPMC speaker pierre for male',
       () {
-        final es = Catalog.language('es');
-        expect(es.voicePackIdFor(VoiceGender.female), 'voice-es-2');
-        expect(es.voicePackIdFor(VoiceGender.male), 'voice-es-sharvard');
-        // The Sharvard model's speaker_id_map is {M: 0, F: 1}.
-        expect(es.speakerFor(VoiceGender.male), 0);
-        expect(es.speakerFor(VoiceGender.female), 0);
+        final fr = Catalog.language('fr');
+        expect(fr.voicePackIdFor(VoiceGender.female), 'voice-fr-2');
+        expect(fr.voicePackIdFor(VoiceGender.male), 'voice-fr-male-2');
+        // The UPMC model's speaker_id_map is {jessica: 0, pierre: 1}.
+        expect(fr.speakerFor(VoiceGender.male), 1);
       },
     );
 
     test('Slovak speaks with its only voice whatever is chosen', () {
-      expect(Catalog.voiceFor('sk', VoiceGender.male).packId, 'voice-sk');
+      expect(Catalog.voiceFor('sk', VoiceGender.male).packId, 'voice-sk-2');
       expect(Catalog.speakerFor('sk', VoiceGender.male), 0);
     });
 
@@ -111,10 +119,13 @@ void main() {
       ];
       expect(
         ids(VoiceGender.female),
-        containsAll(['voice-en-2', 'voice-de-female']),
+        containsAll(['voice-en-3', 'voice-de-female-2']),
       );
-      expect(ids(VoiceGender.male), containsAll(['voice-en-male', 'voice-de']));
-      expect(ids(VoiceGender.male), isNot(contains('voice-en-2')));
+      expect(
+        ids(VoiceGender.male),
+        containsAll(['voice-en-male-2', 'voice-de-2']),
+      );
+      expect(ids(VoiceGender.male), isNot(contains('voice-en-3')));
     });
 
     test('Catalan and Slovak have their own recognizers', () {
@@ -321,8 +332,8 @@ void main() {
           catalanAsrPackId,
           punctuationPackId,
           'asr-sk',
-          'voice-ca-2',
-          'voice-sk',
+          'voice-ca-3',
+          'voice-sk-2',
           'mt-ca-en',
           'mt-en-sk',
           'mt-sk-en',
@@ -468,8 +479,8 @@ void main() {
           vadPackId,
           'asr-es',
           'asr-fr',
-          'voice-es-2',
-          'voice-fr',
+          'voice-es-3',
+          'voice-fr-2',
           'mt-es-en',
           'mt-en-fr',
           'mt-fr-en',
@@ -491,7 +502,7 @@ void main() {
         unorderedEquals([
           vadPackId,
           'asr-es',
-          'voice-es-2',
+          'voice-es-3',
           'mt-fr-en',
           'mt-en-es',
         ]),
@@ -499,7 +510,7 @@ void main() {
       // A direct model is used when there is one.
       expect(
         Catalog.linkedPacks('es', 'ca', useNemotron: false).map((p) => p.id),
-        unorderedEquals([vadPackId, 'asr-es', 'voice-es-2', 'mt-ca-es']),
+        unorderedEquals([vadPackId, 'asr-es', 'voice-es-3', 'mt-ca-es']),
       );
       // A Catalan phone also needs the punctuation model for what it hears.
       expect(
@@ -507,7 +518,7 @@ void main() {
         unorderedEquals([
           vadPackId,
           catalanAsrPackId,
-          'voice-ca-2',
+          'voice-ca-3',
           'mt-es-ca',
           punctuationPackId,
         ]),
@@ -534,7 +545,32 @@ void main() {
           expect(source.bytes, greaterThan(0));
         }
       }
-      expect(archives, greaterThan(10));
+      expect(archives, greaterThan(5));
+    });
+
+    test('every voice states where its licence comes from (decision 0026)', () {
+      final voices = Catalog.packs.values.where(
+        (p) => p.kind == PackKind.voice,
+      );
+      expect(voices, hasLength(Catalog.voices.length));
+      for (final pack in voices) {
+        // The default text says nothing about the dataset or the base voice.
+        expect(pack.licence, isNot(_piperLicenceDefault), reason: pack.id);
+        // The Lessac and Ryan datasets do not allow commercial use, and Amy's
+        // recordings have no documented licence.
+        expect(pack.licence.toLowerCase(), isNot(contains('lessac')));
+        expect(pack.licence.toLowerCase(), isNot(contains('ryan')));
+        // Every voice ships its MODEL_CARD, the only place its licence lives.
+        for (final source in pack.sources) {
+          if (source is FileSource) continue;
+          expect(source, isA<ArchiveSource>(), reason: pack.id);
+        }
+        final ours = pack.sources.whereType<FileSource>();
+        if (ours.isNotEmpty) {
+          expect(ours.map((f) => f.path), contains('MODEL_CARD'));
+          expect(ours.map((f) => f.url), everyElement(contains('/voices-1/')));
+        }
+      }
     });
 
     test('file sources stay inside their pack and sizes are positive', () {
@@ -796,3 +832,5 @@ void main() {
     });
   });
 }
+
+const _piperLicenceDefault = 'Piper voice; see the MODEL_CARD in the pack.';

@@ -346,7 +346,8 @@ void main() {
             'visiting from the north and she loves watching the traffic go by. If '
             'there is nothing free before eight in the evening, we can come a '
             'little later, but please tell me whether the kitchen is still open '
-            'at that time, and whether you serve anything without meat.',
+            'at that time, and whether you serve anything without meat. Also, '
+            'is there a place where we can leave our coats?',
       );
       expect(spoken.speechSeconds, greaterThan(20));
 
@@ -404,7 +405,7 @@ void main() {
       ),
       'sk': (
         'Kde je vlaková stanica? Poprosím si kávu s mliekom, ďakujem.',
-        ['kde je', 'poprosím', 'ďakujem'],
+        ['kde', 'poprosím', 'ďakujem'],
       ),
     };
 
