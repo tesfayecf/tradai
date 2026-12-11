@@ -135,6 +135,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0024 XNNPACK and quantization](_agents/decisions/0024-xnnpack-and-quantization-of-the-translation-models.md) | Enabling an ONNX Runtime execution provider, changing the quantization of a model, or `tool/bench/ort_bench.dart` |
 | [0025 Slovak without training](_agents/decisions/0025-slovak-and-catalan-without-training-what-worked.md) | Changing the text a voice reads, Slovak punctuation, or putting a denoiser or a level normalizer in front of a recognizer |
 | [0026 voices and their licences](_agents/decisions/0026-voices-whose-whole-licence-chain-allows-commercial-use.md) | Adding or changing a voice, or anything monetization or licensing depends on |
+| [0027 licences of the models and native libraries](_agents/decisions/0027-licences-of-the-models-and-native-libraries.md) | Adding or changing any model pack or native library, the licences page, or anything monetization depends on |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

@@ -13,10 +13,26 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   measured, on the development machine. Catalan's voice is x_low (16 kHz); the retrained medium
   one read back worse. Slovak and the retrained voices of Spanish, French and German need a
   listening test and an ARM measurement.
-- **Licences not audited yet (2026-12-12).** Checked: the voices, the Opus-MT model cards, Parakeet.
-  Not checked: Nemotron 3.5 (its card says OpenMDW-1.1; read it), the training data of the
-  Slovak recognizer and of the Opus-MT corpora (OPUS), Silero, the punctuation model's data, and
-  the Kokoro option. The Catalan and Hi-Fi TTS attributions are in the licence strings.
+- **Kroko recognizers are not licensed for commercial use (2026-12-12).** `asr-es`, `asr-fr` and
+  `asr-de` are Kroko `.onnx` models offered "free for non-commercial use", with no licence
+  published; only Kroko's later `.data` models are CC BY-SA, in a container sherpa-onnx does not
+  read. This conflicts with the non-goal in [project context](project-context.md) and blocks any
+  monetization ([decision 0027](../decisions/0027-licences-of-the-models-and-native-libraries.md)).
+  Candidates whose card states a commercial licence (2026-12-12), all offline recognizers in
+  sherpa-onnx's `asr-models` release: `nvidia/canary-180m-flash` (en, de, es, fr; CC BY 4.0; 153 MB
+  int8), `nvidia/parakeet-tdt-0.6b-v3` (CC BY 4.0; 487 MB int8), `facebook/omniASR-CTC-300M`
+  (Apache-2.0; 292 MB int8). None measured for word errors, timing or memory yet.
+- **Do training-data terms bind a model? (2026-12-12).** The audit records the data each card
+  names but does not judge it: the Slovak recognizer used scraped Greenie audiobooks (no licence
+  stated) and TEDxSK ("Creative Commons 3.0", variant not given); the punctuation model used News
+  Crawl and OpenSubtitles; Opus-MT used OPUS. The owner decides whether a publisher's model licence
+  is enough ([decision 0027](../decisions/0027-licences-of-the-models-and-native-libraries.md)).
+- **Licence files in our own releases (2026-12-12).** `models-2`, `asr-1` and `punct-1` state their
+  licence only in the release notes; Apache-2.0 and CC BY ask a redistributor to give the licence
+  text or a link with the files. Rationale for leaving them out: not documented.
+- **Notices of code inside the native libraries (2026-12-12).** The licences page shows ONNX
+  Runtime's MIT notice, but not its `ThirdPartyNotices`, nor those of the code sherpa-onnx links
+  statically (Kaldi feature and decoder code, OpenFst and others); not checked one by one.
 - **GPL and ad SDKs (2026-12-12).** Bundling a proprietary SDK (AdMob) in a GPL-3.0 app is a
   licence conflict, and the phonemizer's authors cannot be asked for an exception. Monetizing with
   ads needs a phonemizer that is not GPL; none covers Catalan, Slovak or German (checked
