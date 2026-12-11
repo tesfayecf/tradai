@@ -1,8 +1,10 @@
-/// Languages, conversation, recognizer, speech speed and licences.
+/// Languages, conversation, recognizer, speech speed, licences and source code.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/licences.dart';
 import '../app/services.dart';
 import '../catalog/catalog.dart';
 import '../conversation/turn.dart';
@@ -174,11 +176,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: () => showLicensePage(
                   context: context,
                   applicationName: 'Tradai',
-                  applicationLegalese:
-                      'Tradai is free software, licensed under the GNU '
-                      'General Public License, version 3 or later '
-                      '(GPL-3.0-or-later).',
+                  applicationLegalese: appLegalese,
                 ),
+              ),
+              ListTile(
+                title: const Text('Source code'),
+                subtitle: const Text(sourceCodeUrl),
+                leading: const Icon(Icons.code),
+                trailing: const Icon(Icons.copy),
+                onTap: () async {
+                  await Clipboard.setData(
+                    const ClipboardData(text: sourceCodeUrl),
+                  );
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      const SnackBar(content: Text('Address copied')),
+                    );
+                },
               ),
             ],
           );

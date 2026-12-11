@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradai/catalog/catalog.dart' show VoiceGender;
 import 'package:material_ui/material_ui.dart';
+import 'package:tradai/app/licences.dart';
 import 'package:tradai/app/services.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
 import 'package:tradai/core/platform/native_bridge.dart';
@@ -186,6 +187,33 @@ void main() {
     expect(find.textContaining('8.0 GB RAM, standard tier'), findsOneWidget);
     expect(find.byType(Slider), findsOneWidget);
     expect(find.text('Licences'), findsOneWidget);
+  });
+
+  testWidgets('settings screen copies the source code address', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await setUpServices(tester, DeviceTier.standard);
+    await pumpScreen(tester, const SettingsScreen());
+
+    expect(find.text(sourceCodeUrl), findsOneWidget);
+    await tester.tap(find.text('Source code'));
+    await tester.pump();
+    expect(copied, sourceCodeUrl);
+    expect(find.text('Address copied'), findsOneWidget);
   });
 
   testWidgets('settings screen enables Nemotron on the high tier', (
