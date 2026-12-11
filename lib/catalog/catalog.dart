@@ -358,6 +358,12 @@ const _ownPunctuation =
 /// recognizer").
 const _ownAsr = 'https://github.com/tesfayecf/tradai/releases/download/asr-1';
 
+/// GitHub release holding our exports of the Piper voices retrained by the
+/// Piper project (decision 0026), one asset per file named
+/// `voice-<voice>.<file>` (see DEVELOP.md, "Exporting the voices").
+const _ownVoices =
+    'https://github.com/tesfayecf/tradai/releases/download/voices-1';
+
 /// Revisions of the Xenova Opus-MT exports, so the files cannot change under
 /// the app.
 const _xenovaRevisions = {
@@ -399,39 +405,42 @@ class Catalog {
       englishName: 'English',
       nativeName: 'English',
       asrPackId: englishAsrPackId,
-      femaleVoicePackId: 'voice-en-2',
-      maleVoicePackId: 'voice-en-male',
+      femaleVoicePackId: 'voice-en-3',
+      maleVoicePackId: 'voice-en-male-2',
     ),
     Language(
       code: 'es',
       englishName: 'Spanish',
       nativeName: 'Español',
       asrPackId: 'asr-es',
-      femaleVoicePackId: 'voice-es-2',
-      maleVoicePackId: 'voice-es-sharvard',
+      femaleVoicePackId: 'voice-es-3',
+      maleVoicePackId: 'voice-es-3',
+      femaleSpeaker: 1,
+      maleSpeaker: 0,
     ),
     Language(
       code: 'fr',
       englishName: 'French',
       nativeName: 'Français',
       asrPackId: 'asr-fr',
-      femaleVoicePackId: 'voice-fr',
-      maleVoicePackId: 'voice-fr-male',
+      femaleVoicePackId: 'voice-fr-2',
+      maleVoicePackId: 'voice-fr-male-2',
+      maleSpeaker: 1,
     ),
     Language(
       code: 'de',
       englishName: 'German',
       nativeName: 'Deutsch',
       asrPackId: 'asr-de',
-      femaleVoicePackId: 'voice-de-female',
-      maleVoicePackId: 'voice-de',
+      femaleVoicePackId: 'voice-de-female-2',
+      maleVoicePackId: 'voice-de-2',
     ),
     Language(
       code: 'ca',
       englishName: 'Catalan',
       nativeName: 'Català',
       asrPackId: catalanAsrPackId,
-      femaleVoicePackId: 'voice-ca-2',
+      femaleVoicePackId: 'voice-ca-3',
       maleVoicePackId: 'voice-ca-male',
       punctuationPackId: punctuationPackId,
     ),
@@ -440,7 +449,7 @@ class Catalog {
       englishName: 'Slovak',
       nativeName: 'Slovenčina',
       asrPackId: 'asr-sk',
-      femaleVoicePackId: 'voice-sk',
+      femaleVoicePackId: 'voice-sk-2',
     ),
   ];
 
@@ -518,77 +527,69 @@ class Catalog {
 
   /// Voices by pack id.
   static const Map<String, VoiceModel> voices = {
-    'voice-en-2': VoiceModel(
-      packId: 'voice-en-2',
-      model: 'en_US-amy-medium.onnx',
-      modelConfig: 'en_US-amy-medium.onnx.json',
+    'voice-en-3': VoiceModel(
+      packId: 'voice-en-3',
+      model: 'en_US-ljspeech-medium.onnx',
+      modelConfig: 'en_US-ljspeech-medium.onnx.json',
       tokens: 'tokens.txt',
       language: 'en',
       espeakVoice: 'en-us',
     ),
-    'voice-es-sharvard': VoiceModel(
-      packId: 'voice-es-sharvard',
+    'voice-en-male-2': VoiceModel(
+      packId: 'voice-en-male-2',
+      model: 'en_US-john-medium.onnx',
+      modelConfig: 'en_US-john-medium.onnx.json',
+      tokens: 'tokens.txt',
+      language: 'en',
+      espeakVoice: 'en-us',
+    ),
+    'voice-es-3': VoiceModel(
+      packId: 'voice-es-3',
       model: 'es_ES-sharvard-medium.onnx',
       modelConfig: 'es_ES-sharvard-medium.onnx.json',
       tokens: 'tokens.txt',
       language: 'es',
       espeakVoice: 'es',
     ),
-    'voice-es-2': VoiceModel(
-      packId: 'voice-es-2',
-      model: 'es_MX-claude-high.onnx',
-      modelConfig: 'es_MX-claude-high.onnx.json',
-      tokens: 'tokens.txt',
-      language: 'es',
-      espeakVoice: 'es-419',
-    ),
-    'voice-fr': VoiceModel(
-      packId: 'voice-fr',
+    'voice-fr-2': VoiceModel(
+      packId: 'voice-fr-2',
       model: 'fr_FR-siwis-medium.onnx',
       modelConfig: 'fr_FR-siwis-medium.onnx.json',
       tokens: 'tokens.txt',
       language: 'fr',
       espeakVoice: 'fr',
     ),
-    'voice-de': VoiceModel(
-      packId: 'voice-de',
+    'voice-fr-male-2': VoiceModel(
+      packId: 'voice-fr-male-2',
+      model: 'fr_FR-upmc-medium.onnx',
+      modelConfig: 'fr_FR-upmc-medium.onnx.json',
+      tokens: 'tokens.txt',
+      language: 'fr',
+      espeakVoice: 'fr',
+    ),
+    'voice-de-2': VoiceModel(
+      packId: 'voice-de-2',
       model: 'de_DE-thorsten-medium.onnx',
       modelConfig: 'de_DE-thorsten-medium.onnx.json',
       tokens: 'tokens.txt',
       language: 'de',
       espeakVoice: 'de',
     ),
-    'voice-ca-2': VoiceModel(
-      packId: 'voice-ca-2',
-      model: 'ca_ES-upc_ona-medium.onnx',
-      modelConfig: 'ca_ES-upc_ona-medium.onnx.json',
-      tokens: 'tokens.txt',
-      language: 'ca',
-      espeakVoice: 'ca',
-    ),
-    'voice-en-male': VoiceModel(
-      packId: 'voice-en-male',
-      model: 'en_US-joe-medium.onnx',
-      modelConfig: 'en_US-joe-medium.onnx.json',
-      tokens: 'tokens.txt',
-      language: 'en',
-      espeakVoice: 'en-us',
-    ),
-    'voice-fr-male': VoiceModel(
-      packId: 'voice-fr-male',
-      model: 'fr_FR-gilles-low.onnx',
-      modelConfig: 'fr_FR-gilles-low.onnx.json',
-      tokens: 'tokens.txt',
-      language: 'fr',
-      espeakVoice: 'fr',
-    ),
-    'voice-de-female': VoiceModel(
-      packId: 'voice-de-female',
-      model: 'de_DE-kerstin-low.onnx',
-      modelConfig: 'de_DE-kerstin-low.onnx.json',
+    'voice-de-female-2': VoiceModel(
+      packId: 'voice-de-female-2',
+      model: 'de_DE-kerstin-medium.onnx',
+      modelConfig: 'de_DE-kerstin-medium.onnx.json',
       tokens: 'tokens.txt',
       language: 'de',
       espeakVoice: 'de',
+    ),
+    'voice-ca-3': VoiceModel(
+      packId: 'voice-ca-3',
+      model: 'ca_ES-upc_ona-x_low.onnx',
+      modelConfig: 'ca_ES-upc_ona-x_low.onnx.json',
+      tokens: 'tokens.txt',
+      language: 'ca',
+      espeakVoice: 'ca',
     ),
     'voice-ca-male': VoiceModel(
       packId: 'voice-ca-male',
@@ -598,8 +599,8 @@ class Catalog {
       language: 'ca',
       espeakVoice: 'ca',
     ),
-    'voice-sk': VoiceModel(
-      packId: 'voice-sk',
+    'voice-sk-2': VoiceModel(
+      packId: 'voice-sk-2',
       model: 'sk_SK-lili-medium.onnx',
       modelConfig: 'sk_SK-lili-medium.onnx.json',
       tokens: 'tokens.txt',
@@ -745,9 +746,23 @@ class Catalog {
 
 const _opusMtLicence =
     'Opus-MT by Helsinki-NLP (Apache-2.0), ONNX export by Xenova.';
+
+/// The model card of `Helsinki-NLP/opus-mt-en-de` says CC-BY-4.0, not
+/// Apache-2.0 (checked 2026-12-12, decision 0026); the other directions say
+/// Apache-2.0.
+const _opusMtEnDeLicence =
+    'Opus-MT en-de by Helsinki-NLP (CC-BY-4.0), ONNX export by Xenova.';
 const _ownOpusMtLicence =
     'Opus-MT by Helsinki-NLP (Apache-2.0), ONNX export by this project.';
 const _piperLicence = 'Piper voice; see the MODEL_CARD in the pack.';
+
+/// What a retrained Piper voice owes to the voice it was fine-tuned from
+/// (decision 0026); the base of each voice is named on its MODEL_CARD.
+const _hifiBase =
+    'fine-tuned from Piper\'s hifi_tts_92 voice (reader Cori Samuel of the '
+    'Hi-Fi TTS dataset by NVIDIA, CC BY 4.0, LibriVox public-domain '
+    'recordings)';
+const _rdhBase = 'fine-tuned from Piper\'s rdh voice (CC0 recordings)';
 
 ModelPack _asrPack(
   String id,
@@ -772,6 +787,28 @@ ModelPack _asrPack(
   memoryBytes: memoryBytes,
   licence: licence,
   highTierOnly: highTierOnly,
+);
+
+/// A retrained Piper voice exported by `tool/piper/export_voice.py`, from the
+/// release [_ownVoices]: [key] names its assets, [stem] is the voice's file
+/// name, [files] the size of each file.
+ModelPack _ownVoicePack(
+  String id,
+  String title,
+  String key,
+  String stem,
+  Map<String, int> files,
+  String licence,
+) => ModelPack(
+  id: id,
+  kind: PackKind.voice,
+  title: title,
+  sources: [
+    for (final MapEntry(key: file, value: bytes) in files.entries)
+      FileSource(url: '$_ownVoices/voice-$key.$file', bytes: bytes, path: file),
+  ],
+  memoryBytes: files['$stem.onnx']!,
+  licence: licence,
 );
 
 ModelPack _voicePack(
@@ -807,7 +844,7 @@ ModelPack _mtPack(String from, String to, List<int> sizes) {
     to,
     sizes,
     url: (file) => file.endsWith('.onnx') ? '$repo/onnx/$file' : '$repo/$file',
-    licence: _opusMtLicence,
+    licence: from == 'en' && to == 'de' ? _opusMtEnDeLicence : _opusMtLicence,
   );
 }
 
@@ -966,78 +1003,100 @@ final List<ModelPack> _packs = [
         '(Apache-2.0); int8 export by this project.',
   ),
   _voicePack(
-    'voice-en-2',
-    'Voice English (Amy, female)',
-    'vits-piper-en_US-amy-medium',
-    67223746,
-    63201425,
-  ),
-  _voicePack(
-    'voice-es-2',
-    'Voice Spanish (Claude, female)',
-    'vits-piper-es_MX-claude-high',
-    67207890,
-    62949322,
-  ),
-  _voicePack(
-    'voice-es-sharvard',
-    'Voice Spanish (Sharvard, male)',
-    'vits-piper-es_ES-sharvard-medium-int8',
-    23477120,
-    21992219,
+    'voice-en-3',
+    'Voice English (LJSpeech, female)',
+    'vits-piper-en_US-ljspeech-medium-int8',
+    21090429,
+    19349795,
     licence:
-        'Piper voice sharvard; dataset CC BY 3.0 (see the MODEL_CARD in the '
-        'pack).',
+        'Piper voice ljspeech; LJ Speech dataset, public domain, trained from '
+        'scratch (see the MODEL_CARD in the pack).',
   ),
   _voicePack(
-    'voice-fr',
+    'voice-en-male-2',
+    'Voice English (John, male)',
+    'vits-piper-en_US-john-medium-int8',
+    20800096,
+    18583492,
+    licence:
+        'Piper voice john by Bryce Beattie; LibriVox recordings, public '
+        'domain, fine-tuned from kristin (see the MODEL_CARD in the pack).',
+  ),
+  _ownVoicePack(
+    'voice-es-3',
+    'Voice Spanish (Sharvard, female and male)',
+    'es-sharvard',
+    'es_ES-sharvard-medium',
+    {
+      'es_ES-sharvard-medium.onnx': 76753969,
+      'es_ES-sharvard-medium.onnx.json': 6160,
+      'tokens.txt': 1008,
+      'MODEL_CARD': 1068,
+    },
+    'Piper voice sharvard (two speakers); dataset CC BY 3.0 (Harvard sentences, '
+        'University of Edinburgh), $_hifiBase.',
+  ),
+  _ownVoicePack(
+    'voice-fr-2',
     'Voice French (Siwis, female)',
-    'vits-piper-fr_FR-siwis-medium-int8',
-    20914888,
-    18579718,
+    'fr-siwis',
+    'fr_FR-siwis-medium',
+    {
+      'fr_FR-siwis-medium.onnx': 63222111,
+      'fr_FR-siwis-medium.onnx.json': 6369,
+      'tokens.txt': 1008,
+      'MODEL_CARD': 688,
+    },
+    'Piper voice siwis; dataset CC BY 4.0 (SIWIS, University of Edinburgh), $_hifiBase.',
   ),
-  _voicePack(
-    'voice-de',
+  _ownVoicePack(
+    'voice-fr-male-2',
+    'Voice French (UPMC, male)',
+    'fr-upmc',
+    'fr_FR-upmc-medium',
+    {
+      'fr_FR-upmc-medium.onnx': 76753968,
+      'fr_FR-upmc-medium.onnx.json': 6307,
+      'tokens.txt': 1008,
+      'MODEL_CARD': 839,
+    },
+    'Piper voice upmc, speaker pierre; dataset CC BY-SA 4.0, $_hifiBase.',
+  ),
+  _ownVoicePack(
+    'voice-de-2',
     'Voice German (Thorsten, male)',
-    'vits-piper-de_DE-thorsten-medium-int8',
-    20949833,
-    18579705,
+    'de-thorsten',
+    'de_DE-thorsten-medium',
+    {
+      'de_DE-thorsten-medium.onnx': 63222111,
+      'de_DE-thorsten-medium.onnx.json': 6455,
+      'tokens.txt': 1008,
+      'MODEL_CARD': 613,
+    },
+    'Piper voice thorsten; dataset CC0, $_rdhBase.',
   ),
-  _voicePack(
-    'voice-ca-2',
-    'Voice Catalan (Ona, female)',
-    'vits-piper-ca_ES-upc_ona-medium',
-    67223188,
-    63149192,
-    licence:
-        'Piper voice upc_ona; dataset CC BY-SA 3.0 ES (see the MODEL_CARD '
-        'in the pack).',
-  ),
-  _voicePack(
-    'voice-en-male',
-    'Voice English (Joe, male)',
-    'vits-piper-en_US-joe-medium-int8',
-    21230019,
-    18579718,
-    licence: 'Piper voice joe; dataset CC0 (see the MODEL_CARD in the pack).',
-  ),
-  _voicePack(
-    'voice-fr-male',
-    'Voice French (Gilles, male)',
-    'vits-piper-fr_FR-gilles-low-int8',
-    21248965,
-    18555536,
-    licence:
-        'Piper voice gilles; dataset CC0 (see the MODEL_CARD in the pack).',
-  ),
-  _voicePack(
-    'voice-de-female',
+  _ownVoicePack(
+    'voice-de-female-2',
     'Voice German (Kerstin, female)',
-    'vits-piper-de_DE-kerstin-low-int8',
-    21174728,
-    18555529,
+    'de-kerstin',
+    'de_DE-kerstin-medium',
+    {
+      'de_DE-kerstin-medium.onnx': 63222111,
+      'de_DE-kerstin-medium.onnx.json': 6390,
+      'tokens.txt': 1008,
+      'MODEL_CARD': 574,
+    },
+    'Piper voice kerstin; dataset CC0, $_hifiBase.',
+  ),
+  _voicePack(
+    'voice-ca-3',
+    'Voice Catalan (Ona, female)',
+    'vits-piper-ca_ES-upc_ona-x_low-int8',
+    13350896,
+    7855979,
     licence:
-        'Piper voice kerstin; dataset CC0 (see the MODEL_CARD in the pack).',
+        'Piper voice upc_ona (x_low); dataset CC BY-SA 3.0 ES (UPC FestCat), '
+        'trained from scratch (see the MODEL_CARD in the pack).',
   ),
   _voicePack(
     'voice-ca-male',
@@ -1046,16 +1105,21 @@ final List<ModelPack> _packs = [
     13336411,
     7858425,
     licence:
-        'Piper voice upc_pau; dataset CC BY-SA 3.0 ES (see the MODEL_CARD '
-        'in the pack).',
+        'Piper voice upc_pau; dataset CC BY-SA 3.0 ES (UPC FestCat), trained '
+        'from scratch (see the MODEL_CARD in the pack).',
   ),
-  _voicePack(
-    'voice-sk',
+  _ownVoicePack(
+    'voice-sk-2',
     'Voice Slovak (Lili, female)',
-    'vits-piper-sk_SK-lili-medium-int8',
-    21281868,
-    18681745,
-    licence: 'Piper voice lili; dataset CC0 (see the MODEL_CARD in the pack).',
+    'sk-lili',
+    'sk_SK-lili-medium',
+    {
+      'sk_SK-lili-medium.onnx': 63222111,
+      'sk_SK-lili-medium.onnx.json': 6151,
+      'tokens.txt': 1008,
+      'MODEL_CARD': 639,
+    },
+    'Piper voice lili; dataset CC0, $_hifiBase.',
   ),
   _mtPack('en', 'fr', [1411, 1458196, 778395, 802397, 50090398, 57381512]),
   _mtPack('fr', 'en', [1411, 1458196, 802397, 778395, 50090398, 57381512]),
