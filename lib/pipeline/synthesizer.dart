@@ -24,6 +24,7 @@ class Synthesizer {
     double noiseScale = defaultNoiseScale,
     double noiseScaleW = defaultNoiseScaleW,
   }) : _espeakVoice = _readEspeakVoice(voice, packDir),
+       _clusters = _readVowelClusters(voice, packDir),
        _tts = sherpa.OfflineTts(
          sherpa.OfflineTtsConfig(
            model: sherpa.OfflineTtsModelConfig(
@@ -67,7 +68,15 @@ class Synthesizer {
   }
 
   final String _espeakVoice;
+
+  /// The vowel pairs Piper 1.5 voices merge into one phoneme id, each with the
+  /// private-use code point `tokens.txt` gives it (see
+  /// `tool/piper/export_voice.py`); empty for older voices.
+  final List<(List<int>, int)> _clusters;
   final sherpa.OfflineTts _tts;
+
+  /// First private-use code point of the vowel clusters.
+  static const int clusterBase = 0xE000;
 
   /// Sample rate of the audio this voice produces.
   int get sampleRate => _tts.sampleRate;
@@ -85,7 +94,7 @@ class Synthesizer {
     final sentences = piper.PiperPhonemize.phonemize(
       text,
       voice: _espeakVoice,
-    ).where((s) => s.isNotEmpty).toList();
+    ).where((s) => s.isNotEmpty).map(_mergeClusters).toList();
     if (sentences.isEmpty) return Float32List(0);
     final audio = _tts.generateWithConfig(
       text: '',
@@ -98,8 +107,60 @@ class Synthesizer {
     return audio.samples;
   }
 
+  List<int> _mergeClusters(List<int> phonemes) {
+    if (_clusters.isEmpty) return phonemes;
+    final merged = <int>[];
+    var i = 0;
+    while (i < phonemes.length) {
+      var matched = false;
+      for (final (sequence, symbol) in _clusters) {
+        if (i + sequence.length > phonemes.length) continue;
+        var same = true;
+        for (var j = 0; j < sequence.length; j++) {
+          if (phonemes[i + j] != sequence[j]) {
+            same = false;
+            break;
+          }
+        }
+        if (same) {
+          merged.add(symbol);
+          i += sequence.length;
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) merged.add(phonemes[i++]);
+    }
+    return merged;
+  }
+
   /// Releases the native engine.
   void free() => _tts.free();
+
+  static List<(List<int>, int)> _readVowelClusters(
+    VoiceModel voice,
+    String packDir,
+  ) {
+    try {
+      final file = File(
+        '$packDir${Platform.pathSeparator}${voice.modelConfig}',
+      );
+      final json = jsonDecode(file.readAsStringSync());
+      if (json is Map<String, dynamic> && json['vowel_clusters'] is List) {
+        final clusters = json['vowel_clusters'] as List;
+        return [
+          for (var i = 0; i < clusters.length; i++)
+            (
+              (clusters[i] as List).cast<String>().join().runes.toList(),
+              clusterBase + i,
+            ),
+        ];
+      }
+    } on Object {
+      // No clusters: an older voice.
+    }
+    return const [];
+  }
 
   static String _readEspeakVoice(VoiceModel voice, String packDir) {
     try {
