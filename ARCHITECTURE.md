@@ -71,7 +71,10 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)). Each language has a
   female and a male voice, chosen in the settings (`AppSettings.voice`, `Catalog.voiceFor`; Spanish's
   male voice is a speaker of the `sharvard` pack, Slovak has a female voice only;
-  [decision 0023](_agents/decisions/0023-a-female-and-a-male-voice-for-each-language.md)). Kokoro is not offered
+  [decision 0023](_agents/decisions/0023-a-female-and-a-male-voice-for-each-language.md)). Before synthesis the text goes
+  through `normalizeForSpeech` (`lib/pipeline/speech_text.dart`), which writes out Slovak numbers,
+  units and abbreviations that espeak-ng reads wrongly
+  ([decision 0025](_agents/decisions/0025-slovak-and-catalan-without-training-what-worked.md)). Kokoro is not offered
   yet ([open questions](_agents/memory/open-questions.md)).
 
 ## Conversation rules

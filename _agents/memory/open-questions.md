@@ -136,3 +136,10 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   ([decision 0024](../decisions/0024-xnnpack-and-quantization-of-the-translation-models.md)). Unknown:
   whether XNNPACK helps the fp32 voices on a phone, and whether signed per-tensor 8-bit translation
   models are faster than the current ones there.
+
+- **Slovak punctuation and voice (2026-12-11).** No punctuation model we know covers Slovak
+  ([decision 0025](../decisions/0025-slovak-and-catalan-without-training-what-worked.md)): perfect
+  punctuation is worth about 4 chrF on Slovak→English translation, the Romance model halves it. Not
+  tried: hotwords, a rule-based sentence splitter for Slovak, base against tiny and int8 against float
+  translation models for Catalan, another Slovak voice. The Slovak number and unit rules were checked
+  only against my knowledge of the grammar, not by a native speaker.

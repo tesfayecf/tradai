@@ -35,3 +35,4 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0022](0022-a-listening-mode-for-many-voices-and-languages.md) | A listening mode for many voices and languages | Proposed | 2026-12-10 |
 | [0023](0023-a-female-and-a-male-voice-for-each-language.md) | A female and a male voice for each language | Accepted | 2026-12-10 |
 | [0024](0024-xnnpack-and-quantization-of-the-translation-models.md) | XNNPACK is not available, and the translation models stay as they are | Accepted | 2026-12-11 |
+| [0025](0025-slovak-and-catalan-without-training-what-worked.md) | Improving Slovak without training: text for the voice, yes; punctuation and denoising, no | Accepted | 2026-12-11 |
