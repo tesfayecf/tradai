@@ -15,7 +15,11 @@ offline NeMo transducer serves the language (Catalan:
    pair that matters, over the pivot through English. Otherwise, or when there is no Xenova export,
    export the Helsinki-NLP model yourself and host it
    ([`DEVELOP.md`](../../DEVELOP.md#exporting-translation-models)); the catalog then uses `_ownMtPack`.
-2. Check the licences of all three and add them to the licences screen data.
+2. Check the licences of all three: read each model card, and for a voice walk its training chain
+   ([decision 0026](../decisions/0026-voices-whose-whole-licence-chain-allows-commercial-use.md)).
+   Every model must allow commercial use. Give each pack a `licence` that names the creator, the
+   licence as written in `licenceLinks` and what this project changed, and a `source` that links
+   its model card ([decision 0027](../decisions/0027-licences-of-the-models-and-native-libraries.md)).
 3. Add the packs and the language to `lib/catalog/catalog.dart`, including the espeak-ng voice
    name from the Piper voice's `.onnx.json` (`espeak.voice`). The translation model must be
    single-target: a multi-target model has `>>xxx<<` tokens in its `vocab.json` and needs the
