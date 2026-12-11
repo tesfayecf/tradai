@@ -130,3 +130,9 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   languages each memory tier holds; whether speed alone tells two Catalan or Slovak speakers apart;
   the cosine threshold and the shortest utterance that identifies a speaker reliably. Nothing is
   measured on a phone.
+
+- **ARM speed of inference (2026-12-11).** XNNPACK is not in the ONNX Runtime libraries we ship and
+  the quantization variants were compared on x86 only
+  ([decision 0024](../decisions/0024-xnnpack-and-quantization-of-the-translation-models.md)). Unknown:
+  whether XNNPACK helps the fp32 voices on a phone, and whether signed per-tensor 8-bit translation
+  models are faster than the current ones there.

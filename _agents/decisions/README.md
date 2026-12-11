@@ -34,3 +34,4 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0021](0021-decode-long-english-utterances-in-windows.md) | Long English utterances are decoded in windows, and offline captions cost less | Accepted | 2026-12-08 |
 | [0022](0022-a-listening-mode-for-many-voices-and-languages.md) | A listening mode for many voices and languages | Proposed | 2026-12-10 |
 | [0023](0023-a-female-and-a-male-voice-for-each-language.md) | A female and a male voice for each language | Accepted | 2026-12-10 |
+| [0024](0024-xnnpack-and-quantization-of-the-translation-models.md) | XNNPACK is not available, and the translation models stay as they are | Accepted | 2026-12-11 |
