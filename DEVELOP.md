@@ -323,7 +323,7 @@ to the audio, the turn flow or the native code, and before a release.
 
 `test/screens_preview_test.dart` renders the conversation screen in its main states (idle, speaking,
 hand-over, hearing, a start problem, missing packs, the language choice), the packs screen, the
-settings and the link screen (phones nearby, help, the code, a conversation in headphones and on the
+settings, the licences and the link screen (phones nearby, help, the code, a conversation in headphones and on the
 loudspeaker, ended, missing packs) to PNG files, on a 360 × 740 dp screen with the Roboto and Material Icons fonts from the
 Flutter SDK. It is skipped unless `SHOTS` names the output folder. Use it to review a UI change in
 seconds. Text without a glyph in that Roboto (arrows, for example) shows as boxes there but not on a
