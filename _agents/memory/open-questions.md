@@ -5,6 +5,24 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 
 ## Deferred work
 
+- **Upload the release `voices-1` (2026-12-12).** The catalog points to
+  `releases/download/voices-1/`; the assets are staged in `models/voices-1/` (git-ignored) and
+  must be uploaded before a build can download the voices (DEVELOP.md, "Exporting the voices").
+  The old pack ids (`voice-en-2`, `voice-es-2`, `voice-fr`, `voice-de`, `voice-ca-2`, `voice-sk`
+  and the male ones) stay on phones that had them; nothing deletes them
+  ([decision 0026](../decisions/0026-voices-whose-whole-licence-chain-allows-commercial-use.md)).
+- **The new voices were not listened to (2026-12-12).** Only round-trip word errors and pitch were
+  measured, on the development machine. Catalan's voice is x_low (16 kHz); the retrained medium
+  one read back worse. Slovak and the retrained voices of Spanish, French and German need a
+  listening test and an ARM measurement.
+- **Licences not audited yet (2026-12-12).** Checked: the voices, the Opus-MT model cards, Parakeet.
+  Not checked: Nemotron 3.5 (its card says OpenMDW-1.1; read it), the training data of the
+  Slovak recognizer and of the Opus-MT corpora (OPUS), Silero, the punctuation model's data, and
+  the Kokoro option. The Catalan and Hi-Fi TTS attributions are in the licence strings.
+- **GPL and ad SDKs (2026-12-12).** Bundling a proprietary SDK (AdMob) in a GPL-3.0 app is a
+  licence conflict, and the phonemizer's authors cannot be asked for an exception. Monetizing with
+  ads needs a phonemizer that is not GPL; none covers Catalan, Slovak or German (checked
+  2026-12-12). Rationale for choosing ads or not: not decided.
 - **iOS (2026-12-06).** Swift implementation of the `tradai/native` and `tradai/mic` channels,
   `AVAudioSession` (`playAndRecord`, `defaultToSpeaker`), `NSMicrophoneUsageDescription`, CocoaPods
   setup, and loading ONNX Runtime with `DynamicLibrary.process()`

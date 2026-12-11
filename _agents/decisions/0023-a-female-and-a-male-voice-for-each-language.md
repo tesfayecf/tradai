@@ -1,6 +1,6 @@
 # 0023: A female and a male voice for each language
 
-- **Status:** Accepted
+- **Status:** Accepted; the voices superseded by 0026
 - **Date:** 2026-12-10
 
 ## Context
