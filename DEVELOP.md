@@ -62,12 +62,12 @@ ONNX Runtime and piper-phonemize from the pub cache. Install the packs once, the
 the helper, which sets the `TRADAI_*` environment variables the tests read:
 
 ```bash
-dart run tool/fetch_packs.dart ~/tradai-packs vad-silero-v5 asr-en-2 asr-es voice-en-2 voice-es-2 voice-fr \
+dart run tool/fetch_packs.dart models/tradai-packs vad-silero-v5 asr-en-2 asr-es voice-en-2 voice-es-2 voice-fr \
   mt-en-es mt-es-en mt-en-fr mt-fr-en mt-en-de mt-de-en \
   asr-ca asr-sk punct-romance voice-ca-2 voice-sk mt-en-ca mt-ca-en mt-es-ca mt-ca-es mt-en-sk mt-sk-en mt-sk-es
-dart run tool/fetch_packs.dart ~/tradai-packs asr-nemotron-3.5-streaming   # optional, 475 MB
-tool/model_tests.sh ~/tradai-packs                                         # all tests
-tool/model_tests.sh ~/tradai-packs test/translation                        # one folder
+dart run tool/fetch_packs.dart models/tradai-packs asr-nemotron-3.5-streaming   # optional, 475 MB
+tool/model_tests.sh models/tradai-packs                                         # all tests
+tool/model_tests.sh models/tradai-packs test/translation                        # one folder
 ```
 
 What they check:
@@ -80,7 +80,7 @@ What they check:
   goes through translation and synthesis in the speak isolate.
 
 Our own translation exports are downloaded from the release `models-2` of this repository; if the
-assets are not uploaded yet, copy the export folders (see below) into `~/tradai-packs/mt-<pair>/` and
+assets are not uploaded yet, copy the export folders (see below) into `models/tradai-packs/mt-<pair>/` and
 create an empty `.installed` file in each.
 
 Tests for a model whose pack is missing fail with the missing pack named.
@@ -105,7 +105,7 @@ utterances of the Slovak test archive). FLEURS is public on Hugging Face:
 mkdir -p fleurs-sk
 curl -sL -o fleurs-sk/test.tsv https://huggingface.co/datasets/google/fleurs/resolve/main/data/sk_sk/test.tsv
 curl -sL https://huggingface.co/datasets/google/fleurs/resolve/main/data/sk_sk/audio/test.tar.gz | tar -xz -C fleurs-sk
-.sdk/bench-venv/bin/python -I tool/bench/asr_bench.py fleurs-sk streaming=$HOME/tradai-packs/asr-sk omnilingual=$HOME/tradai-packs/asr-omnilingual
+.sdk/bench-venv/bin/python -I tool/bench/asr_bench.py fleurs-sk streaming=models/tradai-packs/asr-sk omnilingual=models/tradai-packs/asr-omnilingual
 ```
 
 `windowed_wer.py` prototypes the windowed decoding of long English utterances
@@ -114,7 +114,7 @@ decoder, to try its three settings (trigger, margin, context, in seconds) on FLE
 the app; it prints the word errors with and without windows. It needs a model's FLEURS test set as above:
 
 ```bash
-.sdk/bench-venv/bin/python -I tool/bench/windowed_wer.py fleurs-en 100 ~/tradai-packs/asr-en-2 8 4 3
+.sdk/bench-venv/bin/python -I tool/bench/windowed_wer.py fleurs-en 100 models/tradai-packs/asr-en-2 8 4 3
 ```
 
 `tts_synth.dart` renders a file of sentences (one per line) to WAV files through the app's own
@@ -124,8 +124,8 @@ needs torch, in its own environment). They compared the voices of
 [decision 0017](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md):
 
 ```bash
-dart run tool/bench/tts_synth.dart ~/tradai-packs/voice-ca-2 ca sentences.txt out/ca   # see the file's header for the arguments
-.sdk/bench-venv/bin/python -I tool/bench/tts_score.py sentences.txt out/ca ~/tradai-packs/asr-ca   # an offline NeMo pack; add `streaming` for asr-sk
+dart run tool/bench/tts_synth.dart models/tradai-packs/voice-ca-2 ca sentences.txt out/ca   # see the file's header for the arguments
+.sdk/bench-venv/bin/python -I tool/bench/tts_score.py sentences.txt out/ca models/tradai-packs/asr-ca   # an offline NeMo pack; add `streaming` for asr-sk
 ```
 
 `final_latency.dart` measures the wait for the final text with the app's own detector, segmenter and
@@ -133,9 +133,9 @@ recognizers (see the header of the file; native libraries as in `tool/model_test
 texts to a TSV that can be scored for word errors:
 
 ```bash
-dart run tool/bench/final_latency.dart ~/tradai-packs ca fleurs-ca/test 60 - 0.2 out-ca.tsv   # padding, anticipation
-dart run tool/bench/final_latency.dart ~/tradai-packs en fleurs-en/test 30 0.8 0.2 - 8        # a device 8 times slower
-dart run tool/bench/final_latency.dart ~/tradai-packs en fleurs-en/test 30 0.8 0.2 - 1 0.15:0.02   # in a room: speech peak, noise
+dart run tool/bench/final_latency.dart models/tradai-packs ca fleurs-ca/test 60 - 0.2 out-ca.tsv   # padding, anticipation
+dart run tool/bench/final_latency.dart models/tradai-packs en fleurs-en/test 30 0.8 0.2 - 8        # a device 8 times slower
+dart run tool/bench/final_latency.dart models/tradai-packs en fleurs-en/test 30 0.8 0.2 - 1 0.15:0.02   # in a room: speech peak, noise
 ```
 
 The slowdown (8 above) multiplies every processing time (an offline decoder really takes that long), to
@@ -148,7 +148,7 @@ audio (translation and synthesis of the first sentence) on a worker that already
 the cold load of the pair. It needs the native libraries as `tool/model_tests.sh` does:
 
 ```bash
-dart run tool/bench/speak_latency.dart ~/tradai-packs en es sentences.txt 20   # one sentence per line
+dart run tool/bench/speak_latency.dart models/tradai-packs en es sentences.txt 20   # one sentence per line
 ```
 
 ### Exporting the punctuation model
@@ -230,7 +230,7 @@ curl -L -O https://huggingface.co/projecte-aina/stt_ca-es_conformer_transducer_l
 ```
 
 It writes `encoder.int8.onnx` (137 MB), `decoder.int8.onnx`, `joiner.int8.onnx` and `tokens.txt` (the
-float models next to them are not used). Put the four files in `~/tradai-packs/asr-ca/` with an empty
+float models next to them are not used). Put the four files in `models/tradai-packs/asr-ca/` with an empty
 `.installed` file to run the model tests, compare it with the benchmark
 (`asr_bench.py FLEURS_DIR 80 nemo=out/asr-ca ...`, on the Catalan FLEURS archive
 `data/ca_es/audio/test.tar.gz`), and upload the files as assets of the release `asr-1`, each named
