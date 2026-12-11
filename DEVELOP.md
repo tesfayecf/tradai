@@ -96,6 +96,12 @@ uv venv --python 3.12 .sdk/bench-venv
 VIRTUAL_ENV=.sdk/bench-venv uv pip install -r tool/bench/requirements.txt
 ```
 
+`noise_wer.py` (a denoiser or a level normalizer in front of the Slovak recognizer, on speech with
+noise) and `sk_punct_prep.py` with `punct_translate.dart` (what punctuation does to a translation)
+take the same FLEURS folder as `models/fleurs-sk` ([decision 0025](_agents/decisions/0025-slovak-and-catalan-without-training-what-worked.md));
+`noise_wer.py` also needs the denoisers of the sherpa-onnx `speech-enhancement-models` release in
+`models/denoise`.
+
 `asr_bench.py` compares recognizer packs (streaming transducers, offline NeMo transducers,
 Omnilingual) on FLEURS: word error rate, compute per second of audio and the wait for the final text
 ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md) used the first 79
