@@ -58,7 +58,11 @@ release. Details belong in the linked decision records and in
   convenience and support); free with an optional supporter purchase through Play Billing (check its
   client library's licence); donations linked from the store listing and website; organisations such
   as clinics, NGOs and schools.
-- [ ] **9. More languages** (Medium, L per language), only after retention is proven.
+- [ ] **9. More languages** (Medium, L per language), only after retention is proven. The first
+  wave, Italian, Dutch, Russian and Ukrainian, was added ahead of the gate at the owner's request
+  (2026-12-12), with the tiny translation models for French and German
+  ([decision 0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md)). Chinese, Arabic,
+  Polish and Portuguese wait for the gate.
 - [ ] **10. Ads, by replacing the phonemizer** (Low, XL), only if revenue justifies it.
 - [ ] **11. iOS** (Low, L).
 

@@ -22,15 +22,17 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
   (a 0.6 s pre-roll is fed to the recognizer so the first word is not cut) and when the utterance
   ends (0.8 s of silence by default; 0.5 or 1.3 s in the settings). A streaming recognizer then gets 0.8 s of silence padding (1.1 s with the
   0.5 s pause) so the last syllables are decoded, and a fresh stream is created for the next utterance.
-- **Speech recognition:** English, Spanish, French and German use offline NeMo FastConformer
-  transducers of about 110 M parameters, which write capitals and punctuation: Parakeet-TDT 110M for English
+- **Speech recognition:** English, Spanish, French, German, Italian, Dutch, Russian and Ukrainian use
+  offline NeMo FastConformer transducers of about 110 M parameters, which write capitals and
+  punctuation: Parakeet-TDT 110M for English
   ([decision 0017](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)) and
-  NVIDIA's `stt_<language>_fastconformer_hybrid_large_pc` for the other three, of which only the
-  transducer branch is used ([decision 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)).
+  NVIDIA's `stt_<language>_fastconformer_hybrid_large_pc` for the others, of which only the
+  transducer branch is used ([decisions 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)
+  and [0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md)).
   They run through the same buffered path as Catalan. Streaming transducers (sherpa-onnx
   `OnlineRecognizer`) are decoded with `modified_beam_search` (8 active paths; Nemotron, which the
   beam hurt, uses greedy search). On devices with at least 6 GB of RAM, the multilingual Nemotron 3.5 streaming model can
-  replace them (not for Catalan, which Nemotron lacks, nor Slovak, where it is less accurate); the language is set per stream with the
+  replace them (not for Catalan, which Nemotron lacks, nor Slovak and Russian, where it is less accurate); the language is set per stream with the
   `language` option ([decision 0005](_agents/decisions/0005-speech-models-and-tiers.md)).
   Slovak has its own streaming Zipformer2 from Hugging Face
   ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
@@ -38,10 +40,10 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
   `nemo_transducer`, [decision 0016](_agents/decisions/0016-a-faster-recognizer-for-catalan.md)): `OfflineBufferedRecognizer` implements the same `StreamingRecognizer`
   interface by buffering the utterance's audio, re-decoding the buffer for a live caption at
   most once per 0.75 s of new audio and only while captions have taken less than a share of the time
-  heard so far (a sixth for English, Spanish, French and German, a tenth for Catalan), and decoding it
-  once more at the end (or earlier, see below). English, Spanish, French and German decode an
-  utterance longer than 8 s in windows (English loses no words with them, the other three 0.1 to 0.3
-  points, Catalan too many to use them): the tokens with 4 s of audio after them are committed, the
+  heard so far (a sixth for the FastConformers, a tenth for Catalan), and decoding it
+  once more at the end (or earlier, see below). The FastConformers decode an
+  utterance longer than 8 s in windows (English loses no words with them, the others a few tenths of a
+  point, Catalan too many to use them): the tokens with 4 s of audio after them are committed, the
   buffer is cut 3 s before the first token that is not, and later decodes cover only that window;
   on a device that decodes such a window in more than the 0.6 s the pause leaves, the three numbers
   shrink in proportion, to half at the most
@@ -62,19 +64,23 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
   the greedy decoder are our own Dart code
   ([decision 0006](_agents/decisions/0006-opus-mt-onnx-through-our-own-ffi.md)). The decoder is a
   merged ONNX model: the first step runs without past key values, every later step feeds only the
-  newest token plus the previous step's key/value cache (`use_cache_branch`). Catalan ↔ Spanish and
-  Slovak → Spanish have direct models; other pairs without English pivot through English. Decoding
+  newest token plus the previous step's key/value cache (`use_cache_branch`). The pairs in
+  `Catalog.directPairs` have direct models; other pairs without English pivot through English. Decoding
   stops when the output starts repeating a phrase, a known failure of greedy decoding on short
-  inputs. English, Spanish and Catalan use the tiny Opus-MT models (35 MB per direction), Slovak
-  the base ones (139 MB), all exported by us and hosted as GitHub release assets; French and German
-  use the Xenova exports ([decision 0015](_agents/decisions/0015-faster-translation.md)).
+  inputs. English, Spanish, Catalan, French, German, Italian, Dutch and Russian use the tiny Opus-MT
+  models (35 MB per direction), Slovak, Ukrainian and the direct pairs other than Catalan ↔ Spanish
+  the base ones (about 139 MB), all exported by us and hosted as GitHub release assets
+  ([decisions 0015](_agents/decisions/0015-faster-translation.md) and
+  [0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md)).
 - **Speech synthesis:** sherpa-onnx `OfflineTts` with Piper VITS voices (fp32 files for English,
   Spanish and Catalan, [decision 0017](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)); text is converted to phonemes
   with `piper_phonemize` (espeak-ng)
-  ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)). Each language has a
+  ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)). Most languages have a
   female and a male voice, chosen in the settings (`AppSettings.voice`, `Catalog.voiceFor`; Spanish's
-  male voice is a speaker of the `sharvard` pack, Slovak has a female voice only;
-  [decision 0023](_agents/decisions/0023-a-female-and-a-male-voice-for-each-language.md)). Before synthesis the text goes
+  male voice is a speaker of the `sharvard` pack;
+  [decision 0023](_agents/decisions/0023-a-female-and-a-male-voice-for-each-language.md)). Slovak,
+  Italian and Ukrainian have a female voice only and Russian a male one, which they use whatever the
+  setting ([decision 0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md)). Before synthesis the text goes
   through `normalizeForSpeech` (`lib/pipeline/speech_text.dart`), which writes out Slovak numbers,
   units and abbreviations that espeak-ng reads wrongly
   ([decision 0025](_agents/decisions/0025-slovak-and-catalan-without-training-what-worked.md)). Kokoro is not offered

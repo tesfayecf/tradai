@@ -1,6 +1,6 @@
 # 0013: Chinese and Russian are no longer offered
 
-- **Status:** Accepted
+- **Status:** Accepted; Russian offered again by [0033](0033-italian-dutch-russian-and-ukrainian.md)
 - **Date:** 2026-12-07
 
 ## Context

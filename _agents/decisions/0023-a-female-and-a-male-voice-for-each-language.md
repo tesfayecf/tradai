@@ -1,6 +1,6 @@
 # 0023: A female and a male voice for each language
 
-- **Status:** Accepted; the voices superseded by 0026
+- **Status:** Accepted; the voices superseded by 0026, one voice per language allowed by [0033](0033-italian-dutch-russian-and-ukrainian.md)
 - **Date:** 2026-12-10
 
 ## Context

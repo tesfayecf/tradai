@@ -30,17 +30,20 @@ silently removes the protection).
   (`lib/pipeline/listen_worker.dart`, `lib/pipeline/speak_worker.dart`), behind an LRU byte budget.
 - Translation uses Opus-MT ONNX models through ONNX Runtime, loaded from the copy sherpa-onnx ships,
   with our own tokenizer and greedy decoder ([decision 0006](_agents/decisions/0006-opus-mt-onnx-through-our-own-ffi.md)),
-  which reuses a key/value cache through a merged decoder. English, Spanish and Catalan use tiny models,
-  with direct Catalan ↔ Spanish and Slovak → Spanish; all but French and German are our own exports
-  ([decision 0015](_agents/decisions/0015-faster-translation.md)). Catalan uses an offline NeMo Conformer
+  which reuses a key/value cache through a merged decoder. Every model is our own export: tiny models
+  wherever Helsinki-NLP has one, with direct pairs (`Catalog.directPairs`) where one model is faster
+  and smaller than the route through English
+  ([decisions 0015](_agents/decisions/0015-faster-translation.md) and
+  [0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md)). Catalan uses an offline NeMo Conformer
   ([decision 0016](_agents/decisions/0016-a-faster-recognizer-for-catalan.md)), Slovak a
   streaming Zipformer from Hugging Face ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
   English uses the offline Parakeet, streaming recognizers use beam search (Nemotron greedy), Catalan text gets punctuation
   from a small model, and the listen and speak memory budgets follow the pair
   ([decisions 0017 and 0018](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)).
-  Spanish, French and German use NVIDIA's offline FastConformers (CC BY 4.0; French is our own export),
-  decoded in windows like English, and the memory plan keeps both recognizers of a pair first
-  ([decision 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)).
+  Spanish, French, German, Italian, Dutch, Russian and Ukrainian use NVIDIA's offline FastConformers
+  (CC BY 4.0; all but Spanish and German are our own exports), decoded in windows like English, and
+  the memory plan keeps both recognizers of a pair first
+  ([decisions 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md) and 0033).
 - Piper voices need phonemes from `piper_phonemize`; sherpa-onnx 2.0 ignores `dataDir`
   ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)). The app is GPL-3.0-or-later.
 - The toolchain is self-contained in `.sdk/` (Flutter, Android SDK, JDK, pub cache, Gradle home):
@@ -78,7 +81,7 @@ commands are in [`DEVELOP.md`](DEVELOP.md).
 | `lib/conversation/` | `ConversationController` and the ports it depends on (audio, listen, speak, the other phone); the cross-talk guard |
 | `lib/link/` | Link between two phones: discovery port, handshake, encrypted connection, `LinkService`, session messages, our own cryptography |
 | `lib/ui/` | Conversation screen, speaker panel, link screen, packs and settings screens |
-| `lib/ui/strings/` | Every text of the interface in the six languages (`AppStrings`, one class per language), the interface language and its scope |
+| `lib/ui/strings/` | Every text of the interface in every language of the app (`AppStrings`, one class per language), the interface language and its scope |
 | `lib/pipeline/punctuation/` | Punctuation, truecasing and sentence boundaries for Catalan text |
 | `lib/pipeline/` | Isolate workers, recognizer, synthesizer, segmenter, model cache, sentence splitter |
 | `lib/pipeline/translation/` | SentencePiece tokenizer, Marian translator (cached greedy decoding), pivot routing |
@@ -146,6 +149,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0030 the interface in the languages of the app](_agents/decisions/0030-the-interface-in-the-languages-of-the-app.md) | Adding or changing any text the person reads, the interface language setting, or adding a language |
 | [0031 a publisher's licence is enough](_agents/decisions/0031-a-publishers-model-licence-is-enough.md) | Judging a model by the data it was trained on, or adding a model whose card names unclear data |
 | [0032 FastConformer replaces Kroko](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md) | Changing the Spanish, French or German recognizer, the windows of an offline recognizer, or how the memory plan splits a pair that does not fit |
+| [0033 Italian, Dutch, Russian and Ukrainian](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md) | Adding a language, a direct translation pair or a language with one voice, or changing the French and German translation models |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

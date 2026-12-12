@@ -1,6 +1,6 @@
 # 0030: The interface in the languages of the app
 
-- **Status:** Accepted
+- **Status:** Accepted; extended to ten languages by [0033](0033-italian-dutch-russian-and-ukrainian.md)
 - **Date:** 2026-12-12
 
 ## Context
