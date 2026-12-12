@@ -1,0 +1,294 @@
+/// The interface in French.
+library;
+
+import 'app_strings.dart';
+
+/// French.
+class FrenchStrings extends AppStrings {
+  /// Creates the texts.
+  const FrenchStrings();
+
+  @override
+  String get decimalSeparator => ',';
+
+  @override
+  Map<String, String> get languageNames => const {
+    'en': 'anglais',
+    'es': 'espagnol',
+    'fr': 'français',
+    'de': 'allemand',
+    'ca': 'catalan',
+    'sk': 'slovaque',
+  };
+
+  @override
+  String get tap => 'Touchez pour parler';
+  @override
+  String get speakNow => 'Parlez maintenant';
+  @override
+  String get yourTurn => 'À vous : parlez maintenant';
+  @override
+  String get listening => "J'écoute…";
+  @override
+  String get preparing => 'Chargement…';
+  @override
+  String get speaking => 'Lecture… touchez pour arrêter';
+  @override
+  String get translating => 'Traduction…';
+  @override
+  String get notHeard => "Je n'ai pas compris. Répétez, s'il vous plaît.";
+  @override
+  String get packsNeeded => 'Packs de langue nécessaires';
+  @override
+  String get packsProblem => 'Un pack de langue manque ou est endommagé.';
+  @override
+  String get micProblem => 'Autorisez le micro pour parler.';
+  @override
+  String get retry => 'Réessayer';
+
+  @override
+  String get languagePacks => 'Packs de langue';
+  @override
+  String get cancel => 'Annuler';
+  @override
+  String get delete => 'Supprimer';
+  @override
+  String get download => 'Télécharger';
+  @override
+  String get settings => 'Réglages';
+  @override
+  String get connectToPhone => 'Connecter un téléphone';
+  @override
+  String get dismiss => 'Fermer';
+  @override
+  String get change => 'Changer';
+  @override
+  String get connect => 'Connecter';
+
+  @override
+  String get couldNotStart => "Tradai n'a pas pu démarrer";
+
+  @override
+  String get swapLanguages => 'Inverser les langues';
+  @override
+  String languagePacksMissing(int missing) =>
+      'Packs de langue, manquants : $missing';
+  @override
+  String muteLanguage(String language) => 'Couper le son : $language';
+  @override
+  String unmuteLanguage(String language) => 'Rétablir le son : $language';
+  @override
+  String get playAgain => 'Réécouter';
+  @override
+  String get translationFailed => 'Échec de la traduction';
+
+  @override
+  String get micStart => "Commencer l'écoute";
+  @override
+  String get micLoading => 'Chargement';
+  @override
+  String get micStop => "Arrêter l'écoute";
+  @override
+  String get micFinish => 'Terminer de parler';
+  @override
+  String get micStopSpeaking => 'Arrêter la lecture';
+
+  @override
+  String get interfaceLanguage => "Langue de l'interface";
+  @override
+  String get phoneLanguage => 'Langue du téléphone';
+  @override
+  String get languagesSection => 'Langues';
+  @override
+  String get conversationSection => 'Conversation';
+  @override
+  String get recognitionSection => 'Reconnaissance';
+  @override
+  String get aboutSection => 'À propos';
+  @override
+  String get topLanguage => 'Langue du haut';
+  @override
+  String get bottomLanguage => 'Langue du bas';
+  @override
+  String get handsFree => 'Tours de parole mains libres';
+  @override
+  String get handsFreeHint =>
+      "Après la lecture d'une traduction, l'autre personne est écoutée sans "
+      'rien toucher.';
+  @override
+  String get pauseTitle => 'Pause avant de traduire';
+  @override
+  String get pauseHint =>
+      "Une pause plus longue permet de réfléchir au milieu d'une phrase.";
+  @override
+  String get pauseShort => 'Courte';
+  @override
+  String get pauseNormal => 'Normale';
+  @override
+  String get pauseLong => 'Longue';
+  @override
+  String seconds(double value) => '${decimal(value)} s';
+  @override
+  String get voiceTitle => 'Voix';
+  @override
+  String get voiceHint =>
+      "Le slovaque n'a qu'une voix féminine et parle avec elle quel que "
+      'soit votre choix.';
+  @override
+  String get voiceFemale => 'Féminine';
+  @override
+  String get voiceMale => 'Masculine';
+  @override
+  String get speechSpeed => 'Vitesse de la voix';
+  @override
+  String speed(double value) => '${decimal(value)}×';
+  @override
+  String get nemotronTitle => 'Reconnaissance haute précision (Nemotron)';
+  @override
+  String nemotronHigh(String ramGb) => '$ramGb Go de RAM, niveau élevé';
+  @override
+  String nemotronStandard(String ramGb) =>
+      '$ramGb Go de RAM, niveau standard : demande un téléphone de 6 Go ou '
+      'plus';
+  @override
+  String get licences => 'Licences';
+  @override
+  String get sourceCode => 'Code source';
+  @override
+  String get addressCopied => 'Adresse copiée';
+
+  @override
+  String neededFor(String top, String bottom) =>
+      'Nécessaires pour $top ↔ $bottom';
+  @override
+  String get readyOffline => 'Prêt à fonctionner hors connexion.';
+  @override
+  String packsToDownload(int missing, int total) =>
+      'À télécharger : $missing packs sur $total.';
+  @override
+  String get allInstalled => 'Tout est installé';
+  @override
+  String downloadAll(String size) => 'Tout télécharger ($size)';
+  @override
+  String get allPacks => 'Tous les packs';
+  @override
+  String get phonesWithSixGb => 'Téléphones de 6 Go ou plus';
+  @override
+  String get extracting => 'Extraction…';
+  @override
+  String downloading(int percent) => 'Téléchargement… $percent %';
+  @override
+  String get installed => 'Installé';
+  @override
+  String deleteTitle(String title) => 'Supprimer $title ?';
+  @override
+  String deleteFrees(String size) => 'Cela libère $size.';
+  @override
+  String get withoutInternet => 'Sans internet';
+  @override
+  String get withoutInternetBody =>
+      'Sur un ordinateur, préparez un dossier de packs avec '
+      'tool/fetch_packs.dart (voir le README) et copiez-le sur ce '
+      'téléphone, par exemple dans Téléchargements. Importez-le ensuite ici.';
+  @override
+  String get importFromFolder => 'Importer depuis un dossier';
+  @override
+  String importedPacks(int count) => 'Packs importés : $count';
+  @override
+  String importFailed(String reason) => "Échec de l'importation : $reason";
+  @override
+  String copying(String size) => 'Copie… $size';
+
+  @override
+  String get checkNumber => 'Vérifiez le numéro';
+  @override
+  String get endConversation => 'Terminer la conversation';
+  @override
+  String get endConversationQuestion => 'Terminer la conversation ?';
+  @override
+  String partnerTold(String name) => 'Votre départ sera signalé à $name.';
+  @override
+  String get stay => 'Rester';
+  @override
+  String get end => 'Terminer';
+  @override
+  String get linkIntro =>
+      'Chaque personne utilise son propre téléphone, avec un casque : vous '
+      "entendez l'autre personne dans votre langue et pouvez parler pendant "
+      "que vous écoutez. Les téléphones communiquent directement par Wi-Fi ; "
+      "rien ne passe par internet.";
+  @override
+  String get yourLanguage => 'La langue que vous parlez';
+  @override
+  String get nameHint => "Comment l'autre téléphone voit celui-ci";
+  @override
+  String get phonesNearby => 'Téléphones à proximité';
+  @override
+  String get lookingForPhones =>
+      "Recherche de téléphones… Sur l'autre téléphone, ouvrez Tradai et "
+      'touchez le bouton avec deux personnes, entre les deux moitiés.';
+  @override
+  String get calling => 'Appel…';
+  @override
+  String speaks(String language) => 'Langue : $language';
+  @override
+  String get sharesHotspot => "partage le point d'accès que vous utilisez";
+  @override
+  String get notFindingTitle => 'Les téléphones ne se trouvent pas ?';
+  @override
+  String get notFindingBody =>
+      "Les deux téléphones doivent être sur le même réseau Wi-Fi. Ou l'un "
+      "partage son point d'accès et l'autre le rejoint : cela marche partout, "
+      'sans internet.\n\n'
+      "Certains réseaux Wi-Fi, dans les hôtels ou les cafés, isolent les "
+      "téléphones. Utilisez alors un point d'accès.\n\n"
+      "Ou ouvrez cette aide sur les deux téléphones et saisissez, sur l'un "
+      "d'eux, l'adresse affichée par l'autre.";
+  @override
+  String thisPhone(String addresses) => 'Ce téléphone : $addresses';
+  @override
+  String get otherAddress => "Adresse de l'autre téléphone";
+  @override
+  String get addressInvalid => 'Saisissez une adresse comme 192.168.1.23';
+  @override
+  String wantsToConnect(String name) => '$name veut se connecter';
+  @override
+  String connectingTo(String name) => 'Connexion à $name';
+  @override
+  String get compareNumbers =>
+      'Vérifiez que les deux téléphones affichent le même numéro';
+  @override
+  String get decline => 'Refuser';
+  @override
+  String get sameNumber => 'Même numéro';
+  @override
+  String waitingFor(String name) => 'En attente de $name…';
+  @override
+  String differentNumbers(String button) =>
+      "Des numéros différents signifient qu'un autre appareil pourrait se "
+      'trouver entre les deux : touchez « $button ».';
+  @override
+  String linkPacksNeeded(String from, String to, String size) =>
+      'Téléchargez $size de packs de langue pour traduire $from → $to.';
+  @override
+  String get connected => 'Connecté';
+  @override
+  String get reconnecting => 'Reconnexion…';
+  @override
+  String get disconnected => 'Déconnecté';
+  @override
+  String get headphones => 'Casque';
+  @override
+  String headphonesPlaying(String name) =>
+      '$name : vous pouvez parler pendant la lecture de la traduction.';
+  @override
+  String get speakerPlaying =>
+      'La traduction est lue à voix haute. Branchez un casque pour '
+      "l'entendre en privé et parler en même temps.";
+  @override
+  String get stopTranslation => 'Arrêter la traduction';
+  @override
+  String partnerLeft(String name) => '$name a quitté la conversation.';
+  @override
+  String get findPhones => 'Chercher des téléphones';
+}

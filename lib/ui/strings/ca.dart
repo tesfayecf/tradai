@@ -1,0 +1,291 @@
+/// The interface in Catalan.
+library;
+
+import 'app_strings.dart';
+
+/// Catalan.
+class CatalanStrings extends AppStrings {
+  /// Creates the texts.
+  const CatalanStrings();
+
+  @override
+  String get decimalSeparator => ',';
+
+  @override
+  Map<String, String> get languageNames => const {
+    'en': 'anglès',
+    'es': 'espanyol',
+    'fr': 'francès',
+    'de': 'alemany',
+    'ca': 'català',
+    'sk': 'eslovac',
+  };
+
+  @override
+  String get tap => 'Toca per parlar';
+  @override
+  String get speakNow => 'Parla ara';
+  @override
+  String get yourTurn => 'Et toca: parla ara';
+  @override
+  String get listening => 'Escoltant…';
+  @override
+  String get preparing => 'Carregant…';
+  @override
+  String get speaking => 'Parlant… toca per aturar';
+  @override
+  String get translating => 'Traduint…';
+  @override
+  String get notHeard => "No t'he entès. Torna-ho a dir, si us plau.";
+  @override
+  String get packsNeeded => "Calen paquets d'idioma";
+  @override
+  String get packsProblem => "Falta un paquet d'idioma o està malmès.";
+  @override
+  String get micProblem => 'Permet el micròfon per parlar.';
+  @override
+  String get retry => 'Torna-ho a provar';
+
+  @override
+  String get languagePacks => "Paquets d'idioma";
+  @override
+  String get cancel => 'Cancel·la';
+  @override
+  String get delete => 'Suprimeix';
+  @override
+  String get download => 'Baixa';
+  @override
+  String get settings => 'Configuració';
+  @override
+  String get connectToPhone => 'Connecta amb un altre mòbil';
+  @override
+  String get dismiss => 'Tanca';
+  @override
+  String get change => 'Canvia';
+  @override
+  String get connect => 'Connecta';
+
+  @override
+  String get couldNotStart => "Tradai no s'ha pogut iniciar";
+
+  @override
+  String get swapLanguages => 'Intercanvia els idiomes';
+  @override
+  String languagePacksMissing(int missing) =>
+      "Paquets d'idioma, pendents: $missing";
+  @override
+  String muteLanguage(String language) => 'Silencia $language';
+  @override
+  String unmuteLanguage(String language) => 'Activa el so de $language';
+  @override
+  String get playAgain => 'Reprodueix de nou';
+  @override
+  String get translationFailed => 'Error en traduir';
+
+  @override
+  String get micStart => 'Comença a escoltar';
+  @override
+  String get micLoading => 'Carregant';
+  @override
+  String get micStop => "Deixa d'escoltar";
+  @override
+  String get micFinish => 'Acaba de parlar';
+  @override
+  String get micStopSpeaking => 'Para la veu';
+
+  @override
+  String get interfaceLanguage => 'Idioma de la interfície';
+  @override
+  String get phoneLanguage => 'Idioma del mòbil';
+  @override
+  String get languagesSection => 'Idiomes';
+  @override
+  String get conversationSection => 'Conversa';
+  @override
+  String get recognitionSection => 'Reconeixement';
+  @override
+  String get aboutSection => 'Quant a';
+  @override
+  String get topLanguage => 'Idioma de dalt';
+  @override
+  String get bottomLanguage => 'Idioma de baix';
+  @override
+  String get handsFree => 'Torns sense tocar la pantalla';
+  @override
+  String get handsFreeHint =>
+      "Després de dir la traducció, s'escolta l'altra persona sense tocar "
+      'res.';
+  @override
+  String get pauseTitle => 'Pausa abans de traduir';
+  @override
+  String get pauseHint =>
+      "Amb una pausa més llarga es pot pensar enmig d'una frase.";
+  @override
+  String get pauseShort => 'Curta';
+  @override
+  String get pauseNormal => 'Normal';
+  @override
+  String get pauseLong => 'Llarga';
+  @override
+  String seconds(double value) => '${decimal(value)} s';
+  @override
+  String get voiceTitle => 'Veu';
+  @override
+  String get voiceHint =>
+      "L'eslovac només té veu femenina i parla amb ella triïs el que triïs.";
+  @override
+  String get voiceFemale => 'Femenina';
+  @override
+  String get voiceMale => 'Masculina';
+  @override
+  String get speechSpeed => 'Velocitat de la veu';
+  @override
+  String speed(double value) => '${decimal(value)}×';
+  @override
+  String get nemotronTitle => "Reconeixement d'alta precisió (Nemotron)";
+  @override
+  String nemotronHigh(String ramGb) => '$ramGb GB de RAM, gamma alta';
+  @override
+  String nemotronStandard(String ramGb) =>
+      '$ramGb GB de RAM, gamma estàndard: cal un mòbil de 6 GB o més';
+  @override
+  String get licences => 'Llicències';
+  @override
+  String get sourceCode => 'Codi font';
+  @override
+  String get addressCopied => 'Adreça copiada';
+
+  @override
+  String neededFor(String top, String bottom) =>
+      'Necessaris per a $top ↔ $bottom';
+  @override
+  String get readyOffline => 'A punt per fer servir sense connexió.';
+  @override
+  String packsToDownload(int missing, int total) =>
+      'Per baixar: $missing de $total paquets.';
+  @override
+  String get allInstalled => 'Tot instal·lat';
+  @override
+  String downloadAll(String size) => 'Baixa-ho tot ($size)';
+  @override
+  String get allPacks => 'Tots els paquets';
+  @override
+  String get phonesWithSixGb => 'Mòbils de 6 GB o més';
+  @override
+  String get extracting => 'Extraient…';
+  @override
+  String downloading(int percent) => 'Baixant… $percent %';
+  @override
+  String get installed => 'Instal·lat';
+  @override
+  String deleteTitle(String title) => 'Vols suprimir $title?';
+  @override
+  String deleteFrees(String size) => "S'alliberen $size.";
+  @override
+  String get withoutInternet => 'Sense internet';
+  @override
+  String get withoutInternetBody =>
+      'En un ordinador, prepara una carpeta de paquets amb '
+      'tool/fetch_packs.dart (mira el README) i copia-la en aquest mòbil, per '
+      'exemple a Baixades. Després importa-la aquí.';
+  @override
+  String get importFromFolder => "Importa des d'una carpeta";
+  @override
+  String importedPacks(int count) => 'Paquets importats: $count';
+  @override
+  String importFailed(String reason) => 'Error en importar: $reason';
+  @override
+  String copying(String size) => 'Copiant… $size';
+
+  @override
+  String get checkNumber => 'Comprova el número';
+  @override
+  String get endConversation => 'Acaba la conversa';
+  @override
+  String get endConversationQuestion => 'Vols acabar la conversa?';
+  @override
+  String partnerTold(String name) => "S'avisarà $name que te n'has anat.";
+  @override
+  String get stay => "Queda't";
+  @override
+  String get end => 'Acaba';
+  @override
+  String get linkIntro =>
+      "Cada persona fa servir el seu mòbil, amb auriculars: sents l'altra "
+      'persona en el teu idioma i pots parlar mentre escoltes. Els mòbils es '
+      'comuniquen directament per Wi-Fi; res no passa per internet.';
+  @override
+  String get yourLanguage => "L'idioma que parles";
+  @override
+  String get nameHint => "Com veu l'altre mòbil aquest";
+  @override
+  String get phonesNearby => 'Mòbils a prop';
+  @override
+  String get lookingForPhones =>
+      "Cercant mòbils… A l'altre mòbil, obre Tradai i toca el botó amb dues "
+      'persones, entre les dues meitats.';
+  @override
+  String get calling => 'Trucant…';
+  @override
+  String speaks(String language) => 'Idioma: $language';
+  @override
+  String get sharesHotspot => "comparteix el punt d'accés que fas servir";
+  @override
+  String get notFindingTitle => 'Els mòbils no es troben?';
+  @override
+  String get notFindingBody =>
+      "Els dos mòbils han d'estar a la mateixa xarxa Wi-Fi. O un comparteix "
+      "el seu punt d'accés i l'altre s'hi connecta: així funciona a "
+      'qualsevol lloc, sense internet.\n\n'
+      'Algunes xarxes Wi-Fi, en hotels o cafeteries, aïllen els mòbils. '
+      "Fes servir un punt d'accés.\n\n"
+      "O obre aquesta ajuda als dos mòbils i escriu, en un d'ells, "
+      "l'adreça que mostra l'altre.";
+  @override
+  String thisPhone(String addresses) => 'Aquest mòbil: $addresses';
+  @override
+  String get otherAddress => "Adreça de l'altre mòbil";
+  @override
+  String get addressInvalid => 'Escriu una adreça com 192.168.1.23';
+  @override
+  String wantsToConnect(String name) => '$name vol connectar-se';
+  @override
+  String connectingTo(String name) => 'Connectant amb $name';
+  @override
+  String get compareNumbers =>
+      'Comprova que els dos mòbils mostren el mateix número';
+  @override
+  String get decline => 'Rebutja';
+  @override
+  String get sameNumber => 'Mateix número';
+  @override
+  String waitingFor(String name) => 'Esperant $name…';
+  @override
+  String differentNumbers(String button) =>
+      'Si els números són diferents, pot haver-hi un altre dispositiu pel '
+      'mig: toca «$button».';
+  @override
+  String linkPacksNeeded(String from, String to, String size) =>
+      "Baixa $size de paquets d'idioma per traduir $from → $to.";
+  @override
+  String get connected => 'Connectat';
+  @override
+  String get reconnecting => 'Reconnectant…';
+  @override
+  String get disconnected => 'Desconnectat';
+  @override
+  String get headphones => 'Auriculars';
+  @override
+  String headphonesPlaying(String name) =>
+      '$name: pots parlar mentre sona la traducció.';
+  @override
+  String get speakerPlaying =>
+      'La traducció sona en veu alta. Connecta uns auriculars per sentir-la '
+      'en privat i parlar alhora.';
+  @override
+  String get stopTranslation => 'Para la traducció';
+  @override
+  String partnerLeft(String name) => '$name ha sortit de la conversa.';
+  @override
+  String get findPhones => 'Cerca mòbils';
+}
