@@ -48,6 +48,36 @@ void main() {
       );
     });
 
+    test('the interface follows the phone by default', () {
+      expect(const AppSettings().interfaceLanguage, phoneInterfaceLanguage);
+      // A file written before the setting existed.
+      expect(
+        AppSettings.fromJson({'topLanguage': 'de'}).interfaceLanguage,
+        phoneInterfaceLanguage,
+      );
+    });
+
+    test('the interface language survives a round trip', () {
+      for (final value in [phoneInterfaceLanguage, 'sk', 'en']) {
+        final s = AppSettings(interfaceLanguage: value);
+        expect(AppSettings.fromJson(s.toJson()).interfaceLanguage, value);
+      }
+      expect(
+        const AppSettings().copyWith(interfaceLanguage: 'ca').interfaceLanguage,
+        'ca',
+      );
+    });
+
+    test('an interface language the app lacks follows the phone', () {
+      for (final value in ['ru', '', 7, null, true]) {
+        expect(
+          AppSettings.fromJson({'interfaceLanguage': value}).interfaceLanguage,
+          phoneInterfaceLanguage,
+          reason: '$value',
+        );
+      }
+    });
+
     test('copyWith replaces only the given fields', () {
       final s = const AppSettings().copyWith(
         topLanguage: 'de',

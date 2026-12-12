@@ -189,7 +189,7 @@ punctuation model to the 142 MB recognizer.
 
 | Path | Contents |
 | --- | --- |
-| `lib/main.dart`, `lib/app/` | Entry point, `MaterialApp`, theme, startup, `AppServices` (device tier, budgets, stores), what the licences screen adds to the Dart packages (`licences.dart`) |
+| `lib/main.dart`, `lib/app/` | Entry point, `MaterialApp`, theme, startup, `AppServices` (device tier, budgets, stores), what the licences screen adds to the Dart packages (`licences.dart`; `sherpa_onnx_notices.dart` for the code inside sherpa-onnx; ONNX Runtime's notices are the asset `assets/licences/onnxruntime-third-party-notices.txt`) |
 | `lib/conversation/` | `ConversationController`, turns, and the ports it depends on (`AudioPort`, `ListenEngine`, `SpeakEngine`, `PartnerLink` for the other phone) with adapters to the workers; the cross-talk guard |
 | `lib/link/` | The link between two phones: `LinkService`, `LinkConnection`, handshake, frames, session messages, the discovery port, addresses, and `crypto/` (SHA-256, HKDF, X25519, ChaCha20-Poly1305) |
 | `lib/core/platform/` | `NativeBridge`: method channel `tradai/native`, event channels `tradai/mic`, `tradai/import`, `tradai/link` and `tradai/route` |
@@ -200,7 +200,7 @@ punctuation model to the 142 MB recognizer.
 | `lib/pipeline/translation/` | SentencePiece tokenizer, Marian ONNX translator (cached greedy decoding), pivot router |
 | `lib/pipeline/punctuation/` | `Punctuator` (punctuation, capitals and sentence boundaries) |
 | `lib/pipeline/` | Utterance segmenter, recognizers (streaming and offline), synthesizer, LRU model cache, sentence splitter, isolate workers |
-| `lib/ui/` | Conversation screen, speaker panel (turns as chat bubbles; the language choice opens inside the panel so it rotates with it), the conversation view and microphone button they share with the link screen, link screen, packs screen, settings and licences |
+| `lib/ui/` | Conversation screen, speaker panel (turns as chat bubbles; the language choice opens inside the panel so it rotates with it), the conversation view and microphone button they share with the link screen, link screen, packs screen, settings and licences. `lib/ui/strings/`: the interface texts in each language ([decision 0030](_agents/decisions/0030-the-interface-in-the-languages-of-the-app.md)) |
 | `android/app/src/main/kotlin/com/tradai/tradai/` | `MainActivity`, `TradaiAudio`, `CaptureService`, `PackImporter`, `LocalLink`, `AudioRoutes` |
 | `test/` | Unit tests (pure Dart) and opt-in model tests that need downloaded models |
 | `tool/` | `fetch_packs.dart` (install packs on a computer, then copy them to the phone), `model_tests.sh`, `opus_mt/` (export of our Opus-MT models and the Python reference of the translation tests) |
@@ -211,6 +211,14 @@ Packs live in the app-specific external files directory
 (`/sdcard/Android/data/com.tradai.tradai/files/packs/<pack-id>/`, the `packsDir` of `deviceInfo`). A
 pack is installed when its folder holds the `.installed` marker written after a verified download
 and extraction. The catalog with exact URLs and file names is `lib/catalog/catalog.dart`.
+
+Before a download of 50 MB or more started from the packs screen, the app asks the platform whether
+the network its traffic uses (the one the process is bound to, else the default) is metered
+(`NativeBridge.networkCost`, method `isUnmetered`): on a metered one the user chooses between
+Download anyway and Cancel; when that is not known the download starts with softer advice
+(`lib/ui/download_advice.dart`, [decision 0029](_agents/decisions/0029-advice-before-large-downloads-and-removing-unused-packs.md)).
+`PackStore.obsolete` lists installed folders (with the marker) that are not in the catalog, which
+the packs screen offers to delete under "No longer used"; nothing is deleted without a tap.
 
 Without internet, packs are imported from a folder. Files `adb push`ed into `Android/data` belong to
 the shell user and the app cannot read them on Android 11 and later, so the app copies the packs
@@ -234,4 +242,4 @@ and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tes
 0014 a streaming recognizer for Slovak, 0015 faster translation, 0016 a faster recognizer for Catalan,
 0017 a quality pass (beam search, Parakeet, voices, memory plan), 0018 punctuation for Catalan,
 0019 the final text without waiting, 0020 two phones linked on the local network,
-0021 long English utterances decoded in windows.
+0021 long English utterances decoded in windows, 0029 advice before large downloads and removing unused packs.

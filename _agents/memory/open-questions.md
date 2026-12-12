@@ -5,10 +5,10 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 
 ## Deferred work
 
-- **Old voice packs linger on phones (2026-12-12).** The old pack ids (`voice-en-2`, `voice-es-2`,
-  `voice-fr`, `voice-de`, `voice-ca-2`, `voice-sk` and the male ones) stay on phones that had them;
-  nothing deletes them
-  ([decision 0026](../decisions/0026-voices-whose-whole-licence-chain-allows-commercial-use.md)).
+- **The Wi-Fi advice and the removal of unused packs are not tried on a phone (2026-12-12).**
+  Tested with fakes only ([decision 0029](../decisions/0029-advice-before-large-downloads-and-removing-unused-packs.md)):
+  whether `NET_CAPABILITY_NOT_METERED` is right on a hotspot or a metered Wi-Fi of real phones, and
+  what the screen looks like with real leftovers. The 50 MB threshold is a choice, not a measurement.
 - **The new voices were not listened to (2026-12-12).** Only round-trip word errors and pitch were
   measured, on the development machine. Catalan's voice is x_low (16 kHz); the retrained medium
   one read back worse. Slovak and the retrained voices of Spanish, French and German need a
@@ -27,12 +27,23 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   stated) and TEDxSK ("Creative Commons 3.0", variant not given); the punctuation model used News
   Crawl and OpenSubtitles; Opus-MT used OPUS. The owner decides whether a publisher's model licence
   is enough ([decision 0027](../decisions/0027-licences-of-the-models-and-native-libraries.md)).
-- **Licence files in our own releases (2026-12-12).** `models-2`, `asr-1` and `punct-1` state their
-  licence only in the release notes; Apache-2.0 and CC BY ask a redistributor to give the licence
-  text or a link with the files. Rationale for leaving them out: not documented.
-- **Notices of code inside the native libraries (2026-12-12).** The licences page shows ONNX
-  Runtime's MIT notice, but not its `ThirdPartyNotices`, nor those of the code sherpa-onnx links
-  statically (Kaldi feature and decoder code, OpenFst and others); not checked one by one.
+- **Licence files in our own releases: uploaded (2026-12-12).** The licence text and a `NOTICE.md`
+  are attached to `models-2`, `asr-1` and `punct-1` (`tool/upload_release_licences.sh`; DEVELOP.md,
+  "Licence files of our releases"). Future releases must carry them too.
+- **Revisions and notices of the originals of our own exports (2026-12-12).** The revision of the
+  Helsinki-NLP models behind `models-2` and of the `.nemo` file behind `asr-1` was not recorded
+  (only the punctuation model's is, in decision 0018), so the `NOTICE.md` files say "not recorded".
+  The model cards' own copyright lines and any `NOTICE` file of the originals were not read for
+  them; CC BY 4.0 asks to keep a copyright notice the creator supplies, and Apache-2.0 to carry on
+  an original's `NOTICE`.
+- **Notices of the native libraries: what could not be verified (2026-12-12).** The licences page
+  now shows ONNX Runtime's whole `ThirdPartyNotices.txt` and a notice for each library sherpa-onnx
+  links ([decision 0028](../decisions/0028-notices-of-the-code-inside-the-native-libraries.md)).
+  Not known: which of the 67 ONNX Runtime components `csukuangfj/onnxruntime-libs` compiled into
+  its build (so none is dropped); whether `armeabi-v7a`, `x86` and `x86_64` are built from the same
+  sources (only the arm64 libraries were opened); the exact Eigen and KISS FFT versions in the
+  stripped library (taken from sherpa-onnx's `cmake` files). A new `sherpa_onnx` version needs the
+  audit redone; a test fails until then.
 - **GPL and ad SDKs (2026-12-12).** Bundling a proprietary SDK (AdMob) in a GPL-3.0 app is a
   licence conflict, and the phonemizer's authors cannot be asked for an exception. Monetizing with
   ads needs a phonemizer that is not GPL; none covers Catalan, Slovak or German (checked
@@ -48,8 +59,19 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **Kokoro voices (2026-12-06).** The available int8 Kokoro archive covers Chinese and English only
   and needs lexicon and jieba handling; not offered yet. With Chinese dropped (decision 0013), it
   could only serve English.
-- **Interface language (2026-12-06).** Panel hints are in each panel's language; all other UI text
-  is English only, the link screens included (2026-12-08).
+- **Interface translations were not reviewed (2026-12-12).** The texts of the interface in Spanish,
+  French, German, Catalan and Slovak were written by Claude, not by native speakers, and were not
+  seen on a phone; the longest may not fit a small phone in every language
+  ([decision 0030](../decisions/0030-the-interface-in-the-languages-of-the-app.md)).
+- **Some texts stay English whatever the interface language (2026-12-12).** The messages that the
+  conversation, link and pack code write (errors that carry an exception's text, "The other phone
+  could not translate this.", "Lost the connection to the other phone."), the titles of the packs in
+  the catalog, the text of the capture service's notification (`CaptureService.kt`) and Flutter's own
+  widgets (back button tooltip, text selection toolbar, the licences page). Translating the first
+  group needs typed problems in `lib/conversation/` and `lib/link/`.
+- **Phone locale list (2026-12-12).** The interface follows the phone's primary locale only; with
+  Japanese first and Spanish second in the phone's list it is English. Whether to use the first
+  language of the list that the app has is not decided.
 - **Beam search in translation (2026-12-06, measured 2026-12-08).** Beams of 2 and 4 gave the same
   chrF as greedy on FLEURS en→es at 4 to 8 times the time
   ([decision 0017](../decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)); not

@@ -1,11 +1,16 @@
 /// What the licences screen shows beyond the Dart packages Flutter collects
 /// itself: the model packs with their source, the addresses of the licences
-/// they name, ONNX Runtime and where the source code is (decision 0027).
+/// they name, the native libraries with the notices of the code inside them,
+/// and where the source code is (decisions 0027 and 0028).
 library;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../catalog/catalog.dart';
+import 'sherpa_onnx_notices.dart';
+
+export 'sherpa_onnx_notices.dart' show sherpaOnnxPackageName;
 
 /// Where the source code of every released version is: each release's tag
 /// holds the source of its build (GPL-3.0, section 6).
@@ -16,6 +21,18 @@ const appLegalese =
     'Tradai is free software, licensed under the GNU General Public License, '
     'version 3 or later (GPL-3.0-or-later). The source code of every version '
     'is at $sourceCodeUrl.';
+
+/// The package name the notices of ONNX Runtime are grouped under.
+const onnxRuntimePackageName = 'ONNX Runtime';
+
+/// The text file of ONNX Runtime's `ThirdPartyNotices.txt` at version 1.28.2,
+/// the version of the `libonnxruntime.so` that `sherpa_onnx` ships. It is
+/// bundled unchanged and read only when the licences page opens.
+const onnxRuntimeThirdPartyNoticesAsset =
+    'assets/licences/onnxruntime-third-party-notices.txt';
+
+/// The line that separates the components in that file.
+const _noticeSeparator = '\n_____\n';
 
 /// The notice of ONNX Runtime, which ships as a native library inside the
 /// sherpa-onnx package; that package's own licence file does not carry it.
@@ -44,9 +61,10 @@ SOFTWARE.''';
 /// The package name the model entries are grouped under.
 const modelsPackageName = 'Language models';
 
-/// The entries for the licences screen: one per model pack (title, licence,
-/// source), one with the address of each licence the packs name, and ONNX
-/// Runtime.
+/// The entries for the licences screen that need no file: one per model pack
+/// (title, licence, source), one with the address of each licence the packs
+/// name, the notice of ONNX Runtime itself, and the notices of the code
+/// sherpa-onnx links statically.
 List<LicenseEntry> appLicenceEntries() => [
   for (final pack in Catalog.packs.values)
     LicenseEntryWithLineBreaks([
@@ -59,5 +77,24 @@ List<LicenseEntry> appLicenceEntries() => [
       for (final MapEntry(:key, :value) in licenceLinks.entries) '$key: $value',
     ].join('\n\n'),
   ),
-  const LicenseEntryWithLineBreaks(['ONNX Runtime'], onnxRuntimeNotice),
+  const LicenseEntryWithLineBreaks([onnxRuntimePackageName], onnxRuntimeNotice),
+  for (final notice in sherpaOnnxNotices)
+    LicenseEntryWithLineBreaks([sherpaOnnxPackageName], notice),
 ];
+
+/// One entry for each component in the third-party notices of ONNX Runtime
+/// (the file is read from [bundle]).
+Stream<LicenseEntry> onnxRuntimeThirdPartyEntries(AssetBundle bundle) async* {
+  final text = await bundle.loadString(onnxRuntimeThirdPartyNoticesAsset);
+  for (final part in text.split(_noticeSeparator)) {
+    if (part.trim().isEmpty) continue;
+    yield LicenseEntryWithLineBreaks([onnxRuntimePackageName], part.trim());
+  }
+}
+
+/// Everything [appLicenceEntries] and [onnxRuntimeThirdPartyEntries] give,
+/// for the licences page: the large file is read when the page asks for it.
+Stream<LicenseEntry> allLicenceEntries([AssetBundle? bundle]) async* {
+  yield* Stream.fromIterable(appLicenceEntries());
+  yield* onnxRuntimeThirdPartyEntries(bundle ?? rootBundle);
+}

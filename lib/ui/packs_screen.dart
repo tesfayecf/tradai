@@ -10,6 +10,9 @@ import '../app/services.dart';
 import '../catalog/catalog.dart';
 import '../catalog/pack_store.dart';
 import '../core/platform/native_bridge.dart';
+import 'download_advice.dart';
+import 'obsolete_packs.dart';
+import 'strings/app_strings.dart';
 
 /// The size of [bytes] in megabytes, rounded up, for display.
 String megabytes(int bytes) => '${(bytes / 1000000).ceil()} MB';
@@ -25,9 +28,11 @@ class PacksScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final services = AppScope.of(context);
+    final strings = AppStrings.of(context);
     final store = services.packs;
+    final bridge = this.bridge ?? NativeBridge.instance;
     return Scaffold(
-      appBar: AppBar(title: const Text('Language packs')),
+      appBar: AppBar(title: Text(strings.languagePacks)),
       body: ListenableBuilder(
         listenable: Listenable.merge([
           store,
@@ -37,8 +42,8 @@ class PacksScreen extends StatelessWidget {
         builder: (context, _) {
           final required = services.controller.requiredPacks();
           final settings = services.settings.value;
-          final top = Catalog.language(settings.topLanguage).englishName;
-          final bottom = Catalog.language(settings.bottomLanguage).englishName;
+          final top = strings.languageName(settings.topLanguage);
+          final bottom = strings.languageName(settings.bottomLanguage);
           final missing = store.missing(required);
           final missingBytes = missing.fold(
             0,
@@ -58,15 +63,18 @@ class PacksScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          'Needed for $top ↔ $bottom',
+                          strings.neededFor(top, bottom),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 4),
                         Text(
                           missing.isEmpty
-                              ? 'Ready to use offline.'
-                              : '${missing.length} of ${required.length} '
-                                    'packs to download.',
+                              ? strings.readyOffline
+                              : strings.packsToDownload(
+                                  missing.length,
+                                  required.length,
+                                  megabytes(missingBytes),
+                                ),
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(
                                 color: Theme.of(context)
@@ -86,13 +94,19 @@ class PacksScreen extends StatelessWidget {
                                 ),
                                 label: Text(
                                   missing.isEmpty
-                                      ? 'All installed'
-                                      : 'Download all '
-                                            '(${megabytes(missingBytes)})',
+                                      ? strings.allInstalled
+                                      : strings.downloadAll(
+                                          megabytes(missingBytes),
+                                        ),
                                 ),
                                 onPressed: missing.isEmpty || store.busy
                                     ? null
-                                    : () => store.installAll(required),
+                                    : () => _confirmThen(
+                                        context,
+                                        bridge,
+                                        missingBytes,
+                                        () => store.installAll(required),
+                                      ),
                               ),
                             ),
                             if (store.busy) ...[
@@ -103,7 +117,7 @@ class PacksScreen extends StatelessWidget {
                                     store.cancel(id);
                                   }
                                 },
-                                child: const Text('Cancel'),
+                                child: Text(strings.cancel),
                               ),
                             ],
                           ],
@@ -115,9 +129,14 @@ class PacksScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               for (final pack in required)
-                _PackTile(pack: pack, store: store, enabled: true),
+                _PackTile(
+                  pack: pack,
+                  store: store,
+                  bridge: bridge,
+                  enabled: true,
+                ),
               ExpansionTile(
-                title: const Text('All packs'),
+                title: Text(strings.allPacks),
                 shape: const Border(),
                 collapsedShape: const Border(),
                 children: [
@@ -125,13 +144,15 @@ class PacksScreen extends StatelessWidget {
                     _PackTile(
                       pack: pack,
                       store: store,
+                      bridge: bridge,
                       enabled:
                           !pack.highTierOnly ||
                           services.tier == DeviceTier.high,
                     ),
                 ],
               ),
-              _InfoCard(bridge: bridge ?? NativeBridge.instance),
+              ObsoletePacksSection(store: store, formatBytes: megabytes),
+              _InfoCard(bridge: bridge),
             ],
           );
         },
@@ -140,15 +161,34 @@ class PacksScreen extends StatelessWidget {
   }
 }
 
+/// Advises Wi-Fi before a large download of [bytes], then runs [start]
+/// unless the user cancels.
+Future<void> _confirmThen(
+  BuildContext context,
+  NativeBridge bridge,
+  int bytes,
+  Future<void> Function() start,
+) async {
+  final go = await confirmLargeDownload(
+    context,
+    bridge: bridge,
+    bytes: bytes,
+    size: megabytes(bytes),
+  );
+  if (go) await start();
+}
+
 class _PackTile extends StatelessWidget {
   const _PackTile({
     required this.pack,
     required this.store,
+    required this.bridge,
     required this.enabled,
   });
 
   final ModelPack pack;
   final PackStore store;
+  final NativeBridge bridge;
   final bool enabled;
 
   static IconData _iconOf(PackKind kind) => switch (kind) {
@@ -163,12 +203,13 @@ class _PackTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final strings = AppStrings.of(context);
     final installed = store.isInstalled(pack.id);
     final progress = store.progressOf(pack.id);
     final error = installed ? null : store.errorOf(pack.id);
     final details = [
       megabytes(pack.downloadBytes),
-      if (pack.highTierOnly) '6 GB+ phones',
+      if (pack.highTierOnly) strings.phonesWithSixGb,
     ].join(' · ');
     final Widget subtitle;
     if (progress != null) {
@@ -177,7 +218,7 @@ class _PackTile extends StatelessWidget {
       subtitle = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(extracting ? 'Extracting…' : 'Downloading… $percent %'),
+          Text(extracting ? strings.extracting : strings.downloading(percent)),
           const SizedBox(height: 6),
           LinearProgressIndicator(
             value: extracting ? null : progress.fraction,
@@ -194,7 +235,10 @@ class _PackTile extends StatelessWidget {
               Text(details),
               if (installed) ...[
                 const Text(' · '),
-                Text('Installed', style: TextStyle(color: scheme.primary)),
+                Text(
+                  strings.installed,
+                  style: TextStyle(color: scheme.primary),
+                ),
               ],
             ],
           ),
@@ -209,34 +253,42 @@ class _PackTile extends StatelessWidget {
       subtitle: subtitle,
       trailing: installed
           ? IconButton(
-              tooltip: 'Delete',
+              tooltip: strings.delete,
               icon: const Icon(Icons.delete_outline),
               onPressed: () => _confirmDelete(context),
             )
           : progress == null && enabled
           ? IconButton(
-              tooltip: error != null ? 'Try again' : 'Download',
+              tooltip: error != null ? strings.retry : strings.download,
               icon: Icon(error != null ? Icons.refresh : Icons.download),
-              onPressed: store.busy ? null : () => store.install(pack),
+              onPressed: store.busy
+                  ? null
+                  : () => _confirmThen(
+                      context,
+                      bridge,
+                      pack.downloadBytes,
+                      () => store.install(pack),
+                    ),
             )
           : null,
     );
   }
 
   Future<void> _confirmDelete(BuildContext context) async {
+    final strings = AppStrings.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Delete ${pack.title}?'),
-        content: Text('This frees ${megabytes(store.diskUsage(pack.id))}.'),
+        title: Text(strings.deleteTitle(pack.title)),
+        content: Text(strings.deleteFrees(megabytes(store.diskUsage(pack.id)))),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(strings.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
+            child: Text(strings.delete),
           ),
         ],
       ),
@@ -253,6 +305,7 @@ class _InfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = AppStrings.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Card(
@@ -261,12 +314,10 @@ class _InfoCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Without internet', style: theme.textTheme.titleMedium),
+              Text(strings.withoutInternet, style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
               Text(
-                'On a computer, prepare a packs folder with '
-                'tool/fetch_packs.dart (see the README) and copy it to this '
-                'phone, for example into Download. Then import it here.',
+                strings.withoutInternetBody,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -296,6 +347,7 @@ class _ImportButtonState extends State<_ImportButton> {
 
   Future<void> _import() async {
     final messenger = ScaffoldMessenger.of(context);
+    final strings = AppStrings.of(context);
     final store = AppScope.of(context).packs;
     setState(() {
       _importing = true;
@@ -308,12 +360,10 @@ class _ImportButtonState extends State<_ImportButton> {
     try {
       final result = await widget.bridge.importPacks();
       if (result != null) {
-        message = result.packs == 1
-            ? 'Imported 1 pack'
-            : 'Imported ${result.packs} packs';
+        message = strings.importedPacks(result.packs);
       }
     } on PlatformException catch (e) {
-      message = 'Import failed: ${e.message ?? e.code}';
+      message = strings.importFailed(e.message ?? e.code);
     } finally {
       unawaited(progress.cancel());
     }
@@ -325,19 +375,22 @@ class _ImportButtonState extends State<_ImportButton> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      OutlinedButton.icon(
-        icon: const Icon(Icons.folder_open),
-        label: const Text('Import from a folder'),
-        onPressed: _importing ? null : _import,
-      ),
-      if (_importing)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text('Copying… ${megabytes(_copiedBytes)}'),
+  Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        OutlinedButton.icon(
+          icon: const Icon(Icons.folder_open),
+          label: Text(strings.importFromFolder),
+          onPressed: _importing ? null : _import,
         ),
-    ],
-  );
+        if (_importing)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(strings.copying(megabytes(_copiedBytes))),
+          ),
+      ],
+    );
+  }
 }

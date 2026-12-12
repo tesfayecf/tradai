@@ -163,8 +163,8 @@ The Catalan punctuation model ([decision 0018](_agents/decisions/0018-punctuatio
 `model.onnx` and `sp.model` of Hugging Face's `1-800-BAD-CODE/punctuation_fullstop_truecase_romance`
 (revision `1e8d395731a9e19471cee4b636f034e0cff7b405`). `tool/punct/export.py` casts its outputs to
 float and quantizes it (the pinned versions in `tool/punct/requirements.txt`, in a Python 3.12 environment); the two files
-are uploaded to the release `punct-1` as `punct-romance.model.onnx` and `punct-romance.sp.model`,
-and `tool/punct/reference.py` prints the sentences the app's `Punctuator` must reproduce:
+are uploaded to the release `punct-1` as `punct-romance.model.onnx` and `punct-romance.sp.model`
+(with its licence files, see "Licence files of our releases"), and `tool/punct/reference.py` prints the sentences the app's `Punctuator` must reproduce:
 
 ```bash
 python -I tool/punct/export.py original/ out/punct-romance
@@ -221,6 +221,8 @@ done
 gh release create models-2 --repo tesfayecf/tradai --title "Translation models 2" --notes "Opus-MT ONNX exports" stage/*
 ```
 
+Then attach the licence files (see "Licence files of our releases").
+
 ### Exporting the voices
 
 The sherpa-onnx `tts-models` release holds old Piper voices, many fine-tuned from the Lessac voice,
@@ -266,6 +268,31 @@ float models next to them are not used). Put the four files in `models/tradai-pa
 `data/ca_es/audio/test.tar.gz`), and upload the files as assets of the release `asr-1`, each named
 `asr-ca.<file>`, which is what the catalog downloads; put their sizes in the catalog. A release's
 assets never change once an app version uses them.
+Attach the licence files to the release too (see "Licence files of our releases").
+
+### Licence files of our releases
+
+Apache-2.0 and CC BY 4.0 ask whoever redistributes a model to give the licence text, or a link, with
+the files, and to say what was modified. Each release of our own exports therefore carries, besides the
+model files, `LICENSE-<name>.txt` (the verbatim licence text) and `NOTICE.md` (the original model, its
+author, source, revision and licence, and what we changed). The files are in `tool/licences/`, kept
+with the export scripts because they describe what those scripts do: the two licence texts at the top
+(`LICENSE-Apache-2.0.txt` for `models-2` and `punct-1`, `LICENSE-CC-BY-4.0.txt` for `asr-1`, with
+`SHA256SUMS`) and a `NOTICE.md` in a folder named after each release. Change a `NOTICE.md` when an
+export script changes what it does, and add one for every new release of our own exports.
+
+`tool/upload_release_licences.sh` attaches them. It only prints what it would do unless you pass
+`--upload`, never overwrites or deletes an asset (one that is already in the release is left alone),
+and needs `gh` logged in:
+
+```bash
+tool/upload_release_licences.sh                    # dry run for models-2, asr-1 and punct-1
+tool/upload_release_licences.sh --upload punct-1   # attach to one release
+```
+
+Adding a licence file does not change the model files, which never change once an app version uses
+them. A new release (such as a `models-3`) gets its files with the same command; add its `NOTICE.md`
+and its licence to the script first.
 
 ### Device test
 
@@ -332,6 +359,9 @@ phone, which falls back to its system fonts.
 ```bash
 SHOTS=build/shots flutter test test/screens_preview_test.dart   # the folder must exist
 ```
+
+`SHOTS_LANGUAGE=de` (or another language code) renders the interface in that language, to check
+that its texts fit.
 
 ## Common tasks
 

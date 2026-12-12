@@ -17,6 +17,10 @@ a streaming recognizer of its own ([decision 0014](_agents/decisions/0014-a-stre
 Settings let you choose a female or a male voice for the translations; Slovak has a female voice
 only ([decision 0023](_agents/decisions/0023-a-female-and-a-male-voice-for-each-language.md)).
 
+The interface is in English, Spanish, French, German, Catalan or Slovak: it follows the phone's
+language, or the one chosen in Settings
+([decision 0030](_agents/decisions/0030-the-interface-in-the-languages-of-the-app.md)).
+
 Each half has a speaker button next to its language: muted, that person still reads the
 translation of what the other says, but does not hear it.
 
@@ -42,7 +46,9 @@ the microphone while it speaks, except on a linked phone with headphones. Detail
 
 Models are not in the app; they are downloaded once per language from the packs screen (about
 440 MB for English and Spanish, up to 700 MB for the largest pair; the Nemotron recognizer that phones
-with 6 GB of RAM or more can use is another 475 MB). On a phone without internet, prepare them on a computer, copy the
+with 6 GB of RAM or more can use is another 475 MB). A download of 50 MB or more on mobile data asks for
+confirmation first and recommends Wi-Fi; packs an older version left on the phone, which nothing uses
+any more, are listed under "No longer used" on the packs screen and can be deleted there. On a phone without internet, prepare them on a computer, copy the
 folder to the phone (USB file transfer, for example into `Download/`) and import it in the app with
 Language packs → Import from a folder:
 
@@ -74,6 +80,8 @@ except `en-de`, which is CC-BY-4.0, according to their Hugging Face model cards.
 CC BY 4.0 (Parakeet, the Catalan and Slovak models) or OpenMDW-1.1 (Nemotron); the Spanish, French
 and German ones are Kroko models offered for non-commercial use only, with no licence published.
 Voice detection is MIT (Silero) and Catalan punctuation Apache-2.0
-([decision 0027](_agents/decisions/0027-licences-of-the-models-and-native-libraries.md)). Every
+([decision 0027](_agents/decisions/0027-licences-of-the-models-and-native-libraries.md)). The same
+page shows the notices of ONNX Runtime and of the code inside the speech libraries
+([decision 0028](_agents/decisions/0028-notices-of-the-code-inside-the-native-libraries.md)). Every
 voice is one whose whole training chain allows commercial use, with attribution where the licence
 asks for it ([decision 0026](_agents/decisions/0026-voices-whose-whole-licence-chain-allows-commercial-use.md)).

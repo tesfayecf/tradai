@@ -11,6 +11,7 @@ import 'package:tradai/conversation/conversation_controller.dart';
 import 'package:tradai/core/platform/native_bridge.dart';
 import 'package:tradai/core/storage/settings_store.dart';
 import 'package:tradai/link/link_service.dart';
+import 'package:tradai/ui/download_advice.dart' show largeDownloadBytes;
 import 'package:tradai/ui/packs_screen.dart';
 import 'package:tradai/ui/settings_screen.dart';
 
@@ -82,6 +83,144 @@ void main() {
     expect(find.textContaining('tool/fetch_packs.dart'), findsOneWidget);
     expect(find.textContaining('adb'), findsNothing);
     expect(find.text('Import from a folder'), findsOneWidget);
+  });
+
+  group('no longer used packs', () {
+    /// An installed pack folder the catalog does not offer.
+    Future<void> addLegacy(WidgetTester tester, String id, int bytes) async {
+      final folder = Directory('${dir.path}/packs/$id')
+        ..createSync(recursive: true);
+      File('${folder.path}/model.onnx').writeAsBytesSync(List.filled(bytes, 1));
+      File('${folder.path}/.installed').writeAsStringSync('');
+      await tester.runAsync(services.packs.load);
+    }
+
+    /// Lets the deletion running on real I/O finish, until [left] are left.
+    Future<void> settleDeletion(WidgetTester tester, int left) async {
+      for (var i = 0; i < 200; i++) {
+        if (services.packs.obsolete.length == left) return;
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+    }
+
+    testWidgets('are absent when there are none', (tester) async {
+      await setUpServices(tester, DeviceTier.standard);
+      await pumpScreen(tester, const PacksScreen());
+
+      expect(find.text('No longer used'), findsNothing);
+    });
+
+    testWidgets('are listed with their size and removed one by one', (
+      tester,
+    ) async {
+      await setUpServices(tester, DeviceTier.standard);
+      await addLegacy(tester, 'voice-sk', 3000000);
+      await addLegacy(tester, 'voice-fr', 1500000);
+      await pumpScreen(tester, const PacksScreen());
+
+      expect(find.text('No longer used'), findsOneWidget);
+      expect(find.text('voice-sk'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'voice-sk'),
+          matching: find.text('3 MB'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Remove all (frees 5 MB)'), findsOneWidget);
+
+      await tester.tap(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'voice-sk'),
+          matching: find.byIcon(Icons.delete_outline),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Delete voice-sk?'), findsOneWidget);
+      expect(find.text('This frees 3 MB.'), findsOneWidget);
+      await tester.tap(find.text('Delete').last);
+      await settleDeletion(tester, 1);
+      await tester.pumpAndSettle();
+
+      expect(find.text('voice-sk'), findsNothing);
+      expect(find.text('voice-fr'), findsOneWidget);
+      expect(Directory('${dir.path}/packs/voice-sk').existsSync(), isFalse);
+      expect(Directory('${dir.path}/packs/voice-fr').existsSync(), isTrue);
+    });
+
+    testWidgets('are all removed by one button after a confirmation', (
+      tester,
+    ) async {
+      await setUpServices(tester, DeviceTier.standard);
+      await addLegacy(tester, 'voice-sk', 3000000);
+      await addLegacy(tester, 'voice-fr', 1500000);
+      await pumpScreen(tester, const PacksScreen());
+
+      await tester.tap(find.text('Remove all (frees 5 MB)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Remove all unused packs?'), findsOneWidget);
+
+      // Cancelling deletes nothing.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(Directory('${dir.path}/packs/voice-sk').existsSync(), isTrue);
+
+      await tester.tap(find.text('Remove all (frees 5 MB)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete').last);
+      await settleDeletion(tester, 0);
+      await tester.pumpAndSettle();
+
+      expect(find.text('No longer used'), findsNothing);
+      expect(Directory('${dir.path}/packs/voice-sk').existsSync(), isFalse);
+      expect(Directory('${dir.path}/packs/voice-fr').existsSync(), isFalse);
+      // The packs the conversation needs are still there.
+      expect(find.text('All installed'), findsOneWidget);
+    });
+  });
+
+  group('download advice', () {
+    const channel = MethodChannel('tradai/native');
+
+    testWidgets('a metered network asks before Download all', (tester) async {
+      await setUpServices(tester, DeviceTier.standard);
+      // The biggest pack the conversation needs is above the threshold;
+      // deleting it makes it missing.
+      final biggest = services.controller.requiredPacks().reduce(
+        (a, b) => a.downloadBytes >= b.downloadBytes ? a : b,
+      );
+      expect(biggest.downloadBytes, greaterThan(largeDownloadBytes));
+      await tester.runAsync(() => services.packs.remove(biggest.id));
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async => call.method == 'isUnmetered' ? false : null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
+      await pumpScreen(tester, PacksScreen(bridge: NativeBridge()));
+      expect(find.textContaining('1 of '), findsOneWidget);
+      expect(find.textContaining(' MB in all)'), findsOneWidget);
+
+      await tester.tap(find.textContaining('Download all'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Use Wi-Fi to avoid mobile data'),
+        findsOneWidget,
+      );
+      expect(find.text('Download anyway'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      expect(services.packs.busy, isFalse);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
   });
 
   group('import from a folder', () {

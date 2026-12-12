@@ -17,7 +17,7 @@ import 'conversation_view.dart';
 import 'language_selection.dart';
 import 'mic_button.dart';
 import 'packs_screen.dart' show PacksScreen, megabytes;
-import 'ui_strings.dart';
+import 'strings/app_strings.dart';
 
 /// The name of the language [code] in that language; the code itself for a
 /// language this version does not know.
@@ -107,19 +107,20 @@ class _LinkScreenState extends State<LinkScreen> {
 
   /// Asks before leaving a conversation that is still on.
   Future<void> _confirmLeave(LinkService link) async {
+    final strings = AppStrings.of(context);
     final leave = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('End the conversation?'),
-        content: Text('${link.partnerName} will be told you left.'),
+        title: Text(strings.endConversationQuestion),
+        content: Text(strings.partnerTold(link.partnerName)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Stay'),
+            child: Text(strings.stay),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('End'),
+            child: Text(strings.end),
           ),
         ],
       ),
@@ -130,6 +131,7 @@ class _LinkScreenState extends State<LinkScreen> {
   @override
   Widget build(BuildContext context) {
     final services = AppScope.of(context);
+    final strings = AppStrings.of(context);
     final link = services.link;
     return ListenableBuilder(
       listenable: link,
@@ -141,10 +143,10 @@ class _LinkScreenState extends State<LinkScreen> {
         final String title;
         switch (phase) {
           case LinkPhase.off || LinkPhase.searching:
-            title = 'Connect to another phone';
+            title = strings.connectToPhone;
             body = _SearchView(link: link, addresses: widget.addresses);
           case LinkPhase.pairing:
-            title = 'Check the number';
+            title = strings.checkNumber;
             body = _PairingView(link: link);
           case LinkPhase.connected || LinkPhase.reconnecting || LinkPhase.ended:
             title = link.partnerName;
@@ -161,7 +163,7 @@ class _LinkScreenState extends State<LinkScreen> {
               actions: [
                 if (talking)
                   IconButton(
-                    tooltip: 'End the conversation',
+                    tooltip: strings.endConversation,
                     icon: const Icon(Icons.call_end),
                     onPressed: () => _confirmLeave(link),
                   ),
@@ -219,9 +221,10 @@ class _SearchViewState extends State<_SearchView> {
   }
 
   Future<void> _callAddress() async {
+    final strings = AppStrings.of(context);
     final target = parseLinkAddress(_address.text);
     if (target == null) {
-      setState(() => _addressError = 'Type an address like 192.168.1.23');
+      setState(() => _addressError = strings.addressInvalid);
       return;
     }
     FocusScope.of(context).unfocus();
@@ -247,6 +250,7 @@ class _SearchViewState extends State<_SearchView> {
   @override
   Widget build(BuildContext context) {
     final services = AppScope.of(context);
+    final strings = AppStrings.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final link = widget.link;
@@ -276,10 +280,7 @@ class _SearchViewState extends State<_SearchView> {
                   const SizedBox(width: 16),
                   Expanded(
                     child: Text(
-                      'Each person uses their own phone, with headphones: you '
-                      'hear the other person in your language and can talk '
-                      'while you listen. The phones talk directly over Wi-Fi; '
-                      'nothing goes through the internet.',
+                      strings.linkIntro,
                       style: theme.textTheme.bodyMedium,
                     ),
                   ),
@@ -292,24 +293,24 @@ class _SearchViewState extends State<_SearchView> {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.translate),
             title: Text(languageName(services.settings.value.bottomLanguage)),
-            subtitle: const Text('The language you speak'),
+            subtitle: Text(strings.yourLanguage),
             trailing: TextButton(
               onPressed: () => _pickLanguage(services),
-              child: const Text('Change'),
+              child: Text(strings.change),
             ),
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.smartphone),
             title: Text(services.deviceName),
-            subtitle: const Text('How the other phone sees this one'),
+            subtitle: Text(strings.nameHint),
           ),
           const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
                 child: Text(
-                  'Phones nearby',
+                  strings.phonesNearby,
                   style: theme.textTheme.titleMedium,
                 ),
               ),
@@ -327,8 +328,7 @@ class _SearchViewState extends State<_SearchView> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Text(
-                'Looking for phones… On the other phone, open Tradai and tap '
-                'the button with two people, between the two halves.',
+                strings.lookingForPhones,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -342,16 +342,16 @@ class _SearchViewState extends State<_SearchView> {
                 title: Text(phone.identity.name),
                 subtitle: Text(
                   link.dialing && _calling == phone.identity.id
-                      ? 'Calling…'
+                      ? strings.calling
                       : [
-                          'Speaks ${languageName(phone.identity.language)}',
-                          if (phone.viaGateway) 'shares the hotspot you are on',
+                          strings.speaks(languageName(phone.identity.language)),
+                          if (phone.viaGateway) strings.sharesHotspot,
                         ].join(' · '),
                 ),
                 trailing: link.dialing && _calling == phone.identity.id
                     ? TextButton(
                         onPressed: link.cancelCall,
-                        child: const Text('Cancel'),
+                        child: Text(strings.cancel),
                       )
                     : const Icon(Icons.chevron_right),
                 onTap: link.dialing ? null : () => _call(phone),
@@ -362,24 +362,16 @@ class _SearchViewState extends State<_SearchView> {
             tilePadding: EdgeInsets.zero,
             childrenPadding: const EdgeInsets.only(bottom: 8),
             expandedCrossAxisAlignment: CrossAxisAlignment.start,
-            title: const Text('The phones do not find each other?'),
+            title: Text(strings.notFindingTitle),
             onExpansionChanged: (open) {
               if (open) unawaited(_readAddresses());
             },
             children: [
-              const Text(
-                'Both phones must be on the same Wi-Fi network. Or one phone '
-                'shares its hotspot and the other joins it: that works '
-                'anywhere, without internet.\n\n'
-                'Some Wi-Fi networks, in hotels or cafés, keep phones apart. '
-                'Use a hotspot there.\n\n'
-                'Or open this help on both phones and type, on one of them, '
-                'the address the other one shows.',
-              ),
+              Text(strings.notFindingBody),
               const SizedBox(height: 12),
               if (shownAddresses.isNotEmpty)
                 SelectableText(
-                  'This phone: $shownAddresses',
+                  strings.thisPhone(shownAddresses),
                   style: theme.textTheme.titleSmall,
                 ),
               const SizedBox(height: 12),
@@ -394,7 +386,7 @@ class _SearchViewState extends State<_SearchView> {
                       autocorrect: false,
                       enableSuggestions: false,
                       decoration: InputDecoration(
-                        labelText: "Other phone's address",
+                        labelText: strings.otherAddress,
                         hintText: '192.168.1.23',
                         errorText: _addressError,
                         border: const OutlineInputBorder(),
@@ -408,11 +400,11 @@ class _SearchViewState extends State<_SearchView> {
                     child: callingAddress
                         ? OutlinedButton(
                             onPressed: link.cancelCall,
-                            child: const Text('Cancel'),
+                            child: Text(strings.cancel),
                           )
                         : FilledButton(
                             onPressed: link.dialing ? null : _callAddress,
-                            child: const Text('Connect'),
+                            child: Text(strings.connect),
                           ),
                   ),
                 ],
@@ -461,6 +453,7 @@ class _ProblemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final strings = AppStrings.of(context);
     return Card(
       color: scheme.errorContainer,
       margin: const EdgeInsets.only(bottom: 8),
@@ -468,7 +461,7 @@ class _ProblemCard extends StatelessWidget {
         leading: Icon(Icons.error_outline, color: scheme.onErrorContainer),
         title: Text(message, style: TextStyle(color: scheme.onErrorContainer)),
         trailing: IconButton(
-          tooltip: 'Dismiss',
+          tooltip: strings.dismiss,
           icon: Icon(Icons.close, color: scheme.onErrorContainer),
           onPressed: onClose,
         ),
@@ -490,6 +483,7 @@ class _PairingView extends StatelessWidget {
     if (pairing == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final strings = AppStrings.of(context);
     final name = pairing.peer.name;
     final code = pairing.code;
     final shown = '${code.substring(0, 3)} ${code.substring(3)}';
@@ -503,23 +497,20 @@ class _PairingView extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               pairing.incoming
-                  ? '$name wants to connect'
-                  : 'Connecting to $name',
+                  ? strings.wantsToConnect(name)
+                  : strings.connectingTo(name),
               style: theme.textTheme.titleLarge,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 4),
             Text(
-              'Speaks ${languageName(pairing.peer.language)}',
+              strings.speaks(languageName(pairing.peer.language)),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 24),
-            const Text(
-              'Check that both phones show the same number',
-              textAlign: TextAlign.center,
-            ),
+            Text(strings.compareNumbers, textAlign: TextAlign.center),
             const SizedBox(height: 12),
             Semantics(
               label: code.split('').join(' '),
@@ -542,11 +533,13 @@ class _PairingView extends StatelessWidget {
                 children: [
                   OutlinedButton(
                     onPressed: link.declineCode,
-                    child: Text(pairing.incoming ? 'Decline' : 'Cancel'),
+                    child: Text(
+                      pairing.incoming ? strings.decline : strings.cancel,
+                    ),
                   ),
                   FilledButton.icon(
                     icon: const Icon(Icons.check),
-                    label: const Text('Same number'),
+                    label: Text(strings.sameNumber),
                     onPressed: link.confirmCode,
                   ),
                 ],
@@ -557,16 +550,19 @@ class _PairingView extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 3),
               ),
               const SizedBox(height: 12),
-              Text('Waiting for $name…', textAlign: TextAlign.center),
+              Text(strings.waitingFor(name), textAlign: TextAlign.center),
               TextButton(
                 onPressed: link.declineCode,
-                child: const Text('Cancel'),
+                child: Text(strings.cancel),
               ),
             ],
             const SizedBox(height: 16),
             Text(
-              'Different numbers mean another device could be in between: '
-              'tap ${pairing.incoming && !pairing.confirmed ? 'Decline' : 'Cancel'}.',
+              strings.differentNumbers(
+                pairing.incoming && !pairing.confirmed
+                    ? strings.decline
+                    : strings.cancel,
+              ),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
@@ -589,6 +585,7 @@ class _LinkedConversation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final services = AppScope.of(context);
+    final ui = AppStrings.of(context);
     return ListenableBuilder(
       listenable: Listenable.merge([
         services.controller,
@@ -600,7 +597,9 @@ class _LinkedConversation extends StatelessWidget {
         final controller = services.controller;
         final link = services.link;
         final ended = link.phase == LinkPhase.ended;
-        final strings = UiStrings.of(controller.language(Side.bottom));
+        final strings = AppStrings.forLanguage(
+          controller.language(Side.bottom),
+        );
         final problem = controller.problem;
         final ready = controller.ready;
         final Widget? notice;
@@ -610,11 +609,11 @@ class _LinkedConversation extends StatelessWidget {
           final missing = services.packs.missing(controller.requiredPacks());
           notice = _LinkNotice(
             icon: Icons.download_for_offline_outlined,
-            title:
-                'To hear ${languageName(controller.language(Side.top))} in '
-                '${languageName(controller.language(Side.bottom))}, download '
-                '${megabytes(missing.fold(0, (sum, p) => sum + p.downloadBytes))} '
-                'of language packs.',
+            title: ui.linkPacksNeeded(
+              languageName(controller.language(Side.top)),
+              languageName(controller.language(Side.bottom)),
+              megabytes(missing.fold(0, (sum, p) => sum + p.downloadBytes)),
+            ),
             actions: [
               FilledButton.icon(
                 icon: const Icon(Icons.download),
@@ -685,10 +684,11 @@ class _StatusRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final strings = AppStrings.of(context);
     final (color, status) = switch (link.phase) {
-      LinkPhase.connected => (scheme.primary, 'Connected'),
-      LinkPhase.reconnecting => (scheme.tertiary, 'Reconnecting…'),
-      _ => (scheme.outline, 'Disconnected'),
+      LinkPhase.connected => (scheme.primary, strings.connected),
+      LinkPhase.reconnecting => (scheme.tertiary, strings.reconnecting),
+      _ => (scheme.outline, strings.disconnected),
     };
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -696,7 +696,7 @@ class _StatusRow extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              'Speaks ${languageName(controller.language(Side.top))}',
+              strings.speaks(languageName(controller.language(Side.top))),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
@@ -735,8 +735,9 @@ class _RouteRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final strings = AppStrings.of(context);
     final route = controller.audioRoute;
-    final name = route.name.isEmpty ? 'Headphones' : route.name;
+    final name = route.name.isEmpty ? strings.headphones : route.name;
     return Material(
       color: route.headphones
           ? scheme.surfaceContainerHigh
@@ -755,9 +756,8 @@ class _RouteRow extends StatelessWidget {
             Expanded(
               child: Text(
                 route.headphones
-                    ? '$name: you can talk while the translation plays.'
-                    : 'The translation plays aloud. Connect headphones to '
-                          'hear it privately and talk at the same time.',
+                    ? strings.headphonesPlaying(name)
+                    : strings.speakerPlaying,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: route.headphones ? null : scheme.onTertiaryContainer,
                 ),
@@ -817,7 +817,7 @@ class _LinkedMic extends StatelessWidget {
   const _LinkedMic({required this.controller, required this.strings});
 
   final ConversationController controller;
-  final UiStrings strings;
+  final AppStrings strings;
 
   @override
   Widget build(BuildContext context) {
@@ -864,7 +864,7 @@ class _LinkedMic extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: IconButton.filledTonal(
-                tooltip: 'Stop the translation',
+                tooltip: AppStrings.of(context).stopTranslation,
                 icon: const Icon(Icons.stop_rounded),
                 onPressed: controller.stopSpeaking,
               ),
@@ -895,6 +895,7 @@ class _EndedBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = AppStrings.of(context);
     return Material(
       color: theme.colorScheme.surfaceContainerHigh,
       child: Padding(
@@ -905,7 +906,7 @@ class _EndedBar extends StatelessWidget {
               child: Semantics(
                 liveRegion: true,
                 child: Text(
-                  link.problem ?? '${link.partnerName} left the conversation.',
+                  link.problem ?? strings.partnerLeft(link.partnerName),
                   style: theme.textTheme.bodyLarge,
                 ),
               ),
@@ -913,7 +914,7 @@ class _EndedBar extends StatelessWidget {
             const SizedBox(width: 12),
             FilledButton(
               onPressed: onSearchAgain,
-              child: const Text('Find phones'),
+              child: Text(strings.findPhones),
             ),
           ],
         ),

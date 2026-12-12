@@ -187,6 +187,21 @@ class PackInstaller {
     }
   }
 
+  /// Names of the pack folders on disk: real folders (not links) that sit
+  /// directly in [packsDir], are not hidden (`.downloads`) and hold the
+  /// `.installed` marker, which only an installation or an import writes.
+  List<String> installedFolderNames() {
+    final root = Directory(packsDir);
+    if (!root.existsSync()) return const [];
+    return [
+      for (final entity in root.listSync(followLinks: false))
+        if (entity is Directory)
+          if (entity.uri.pathSegments.where((s) => s.isNotEmpty).last
+              case final name when !name.startsWith('.'))
+            if (File('${entity.path}/.installed').existsSync()) name,
+    ]..sort();
+  }
+
   /// Bytes used on disk by the files of the pack [id].
   int diskUsage(String id) {
     final dir = Directory(dirOf(id));
