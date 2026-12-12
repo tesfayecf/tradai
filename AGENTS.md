@@ -138,6 +138,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0026 voices and their licences](_agents/decisions/0026-voices-whose-whole-licence-chain-allows-commercial-use.md) | Adding or changing a voice, or anything monetization or licensing depends on |
 | [0027 licences of the models and native libraries](_agents/decisions/0027-licences-of-the-models-and-native-libraries.md) | Adding or changing any model pack or native library, the licences page, or anything monetization depends on |
 | [0028 notices of the native libraries](_agents/decisions/0028-notices-of-the-code-inside-the-native-libraries.md) | Updating `sherpa_onnx` or ONNX Runtime, or changing what the licences page shows for the native libraries |
+| [0029 large downloads and unused packs](_agents/decisions/0029-advice-before-large-downloads-and-removing-unused-packs.md) | Changing the Wi-Fi advice, the size threshold, or how packs the catalog dropped are listed and deleted |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

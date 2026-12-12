@@ -5,6 +5,8 @@ import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -22,7 +24,7 @@ import kotlin.concurrent.thread
  * Hosts the Flutter UI and exposes the platform services Dart needs: permissions, device
  * information, microphone capture, speaker playback, the screen-on flag, the import of language
  * packs from a folder the user picks, finding other phones on the local network ([LocalLink]) and
- * whether headphones are connected ([AudioRoutes]).
+ * whether headphones are connected ([AudioRoutes]) and whether the network is metered.
  */
 class MainActivity : FlutterActivity() {
     private var methodChannel: MethodChannel? = null
@@ -164,6 +166,7 @@ class MainActivity : FlutterActivity() {
         when (call.method) {
             "ensureMicPermission" -> ensureMicPermission(result)
             "deviceInfo" -> result.success(deviceInfo())
+            "isUnmetered" -> result.success(isUnmetered())
             "startCapture" -> startCapture(result)
             "stopCapture" -> {
                 TradaiAudio.stopCapture()
@@ -242,6 +245,21 @@ class MainActivity : FlutterActivity() {
             "deviceName" to Build.MODEL,
         )
     }
+
+    /**
+     * Whether the network the app's traffic uses is not metered, or null when that is not known.
+     * While the link screen is open the process is bound to Wi-Fi ([LocalLink]); that network is
+     * the one a download goes through, not the default one.
+     */
+    private fun isUnmetered(): Boolean? =
+        try {
+            val manager = getSystemService(ConnectivityManager::class.java)
+            val network = manager?.boundNetworkForProcess ?: manager?.activeNetwork
+            manager?.getNetworkCapabilities(network)
+                ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        } catch (e: RuntimeException) {
+            null
+        }
 
     private fun linkAdvertise(call: MethodCall, result: MethodChannel.Result) {
         val name = call.argument<String>("name")

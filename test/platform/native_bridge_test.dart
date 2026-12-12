@@ -151,6 +151,27 @@ void main() {
     });
   });
 
+  group('networkCost', () {
+    test('maps the platform answer', () async {
+      for (final (answer, cost) in [
+        (true, NetworkCost.unmetered),
+        (false, NetworkCost.metered),
+        (null, NetworkCost.unknown),
+      ]) {
+        mockMethods((call) async => answer);
+        expect(await bridge.networkCost(), cost);
+        expect(calls.last.method, 'isUnmetered');
+      }
+    });
+
+    test('is unknown when the platform fails or lacks the method', () async {
+      mockMethods((call) async => throw PlatformException(code: 'x'));
+      expect(await bridge.networkCost(), NetworkCost.unknown);
+      messenger.setMockMethodCallHandler(method, null);
+      expect(await bridge.networkCost(), NetworkCost.unknown);
+    });
+  });
+
   group('audio routes', () {
     test('setFullDuplex sends the flag', () async {
       mockMethods((_) async => null);
