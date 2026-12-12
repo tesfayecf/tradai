@@ -136,6 +136,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0025 Slovak without training](_agents/decisions/0025-slovak-and-catalan-without-training-what-worked.md) | Changing the text a voice reads, Slovak punctuation, or putting a denoiser or a level normalizer in front of a recognizer |
 | [0026 voices and their licences](_agents/decisions/0026-voices-whose-whole-licence-chain-allows-commercial-use.md) | Adding or changing a voice, or anything monetization or licensing depends on |
 | [0027 licences of the models and native libraries](_agents/decisions/0027-licences-of-the-models-and-native-libraries.md) | Adding or changing any model pack or native library, the licences page, or anything monetization depends on |
+| [0028 large downloads and unused packs](_agents/decisions/0028-advice-before-large-downloads-and-removing-unused-packs.md) | Changing the Wi-Fi advice, the size threshold, or how packs the catalog dropped are listed and deleted |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

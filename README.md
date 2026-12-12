@@ -42,7 +42,9 @@ the microphone while it speaks, except on a linked phone with headphones. Detail
 
 Models are not in the app; they are downloaded once per language from the packs screen (about
 440 MB for English and Spanish, up to 700 MB for the largest pair; the Nemotron recognizer that phones
-with 6 GB of RAM or more can use is another 475 MB). On a phone without internet, prepare them on a computer, copy the
+with 6 GB of RAM or more can use is another 475 MB). A download of 50 MB or more on mobile data asks for
+confirmation first and recommends Wi-Fi; packs an older version left on the phone, which nothing uses
+any more, are listed under "No longer used" on the packs screen and can be deleted there. On a phone without internet, prepare them on a computer, copy the
 folder to the phone (USB file transfer, for example into `Download/`) and import it in the app with
 Language packs → Import from a folder:
 

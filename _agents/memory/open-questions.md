@@ -5,10 +5,10 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 
 ## Deferred work
 
-- **Old voice packs linger on phones (2026-12-12).** The old pack ids (`voice-en-2`, `voice-es-2`,
-  `voice-fr`, `voice-de`, `voice-ca-2`, `voice-sk` and the male ones) stay on phones that had them;
-  nothing deletes them
-  ([decision 0026](../decisions/0026-voices-whose-whole-licence-chain-allows-commercial-use.md)).
+- **The Wi-Fi advice and the removal of unused packs are not tried on a phone (2026-12-12).**
+  Tested with fakes only ([decision 0028](../decisions/0028-advice-before-large-downloads-and-removing-unused-packs.md)):
+  whether `NET_CAPABILITY_NOT_METERED` is right on a hotspot or a metered Wi-Fi of real phones, and
+  what the screen looks like with real leftovers. The 50 MB threshold is a choice, not a measurement.
 - **The new voices were not listened to (2026-12-12).** Only round-trip word errors and pitch were
   measured, on the development machine. Catalan's voice is x_low (16 kHz); the retrained medium
   one read back worse. Slovak and the retrained voices of Spanish, French and German need a
