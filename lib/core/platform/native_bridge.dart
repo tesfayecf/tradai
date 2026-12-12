@@ -96,6 +96,18 @@ class ImportProgress {
   final int files;
 }
 
+/// What using the network the app's traffic goes through costs the user.
+enum NetworkCost {
+  /// Wi-Fi or another network the phone does not count as metered.
+  unmetered,
+
+  /// Mobile data, or a network the user or the carrier marked as metered.
+  metered,
+
+  /// The phone did not say: no network, or the query failed.
+  unknown,
+}
+
 /// Dart side of the native audio, device and local network services (see
 /// `MainActivity.kt`).
 ///
@@ -128,6 +140,23 @@ class NativeBridge implements AudioPort, LinkDiscovery {
   @override
   Future<bool> ensureMicPermission() async =>
       await _method.invokeMethod<bool>('ensureMicPermission') ?? false;
+
+  /// Whether the network the app's traffic uses (the one the process is bound
+  /// to while the link screen is open, else the default one) is metered.
+  ///
+  /// Never throws: any failure, including a platform without this method, is
+  /// [NetworkCost.unknown].
+  Future<NetworkCost> networkCost() async {
+    try {
+      return switch (await _method.invokeMethod<bool>('isUnmetered')) {
+        true => NetworkCost.unmetered,
+        false => NetworkCost.metered,
+        null => NetworkCost.unknown,
+      };
+    } on Object {
+      return NetworkCost.unknown;
+    }
+  }
 
   /// Reads the device information.
   Future<DeviceInfo> deviceInfo() async {
