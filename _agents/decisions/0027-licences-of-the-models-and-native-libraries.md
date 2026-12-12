@@ -1,6 +1,6 @@
 # 0027: Licences of the models and native libraries, audited, and what the licences page shows
 
-- **Status:** Accepted; the two open items about native-library notices are closed by 0028
+- **Status:** Accepted; the two open items about native-library notices are closed by 0028, and the training-data question by 0031
 - **Date:** 2026-12-12
 
 ## Context

@@ -37,7 +37,8 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0024](0024-xnnpack-and-quantization-of-the-translation-models.md) | XNNPACK is not available, and the translation models stay as they are | Accepted | 2026-12-11 |
 | [0025](0025-slovak-and-catalan-without-training-what-worked.md) | Improving Slovak without training: text for the voice, yes; punctuation and denoising, no | Accepted | 2026-12-11 |
 | [0026](0026-voices-whose-whole-licence-chain-allows-commercial-use.md) | Voices whose whole licence chain allows commercial use | Accepted; the voices of 0023 superseded | 2026-12-12 |
-| [0027](0027-licences-of-the-models-and-native-libraries.md) | Licences of the models and native libraries, audited, and what the licences page shows | Accepted; two open items closed by 0028 | 2026-12-12 |
+| [0027](0027-licences-of-the-models-and-native-libraries.md) | Licences of the models and native libraries, audited, and what the licences page shows | Accepted; two open items closed by 0028, the training-data question by 0031 | 2026-12-12 |
 | [0028](0028-notices-of-the-code-inside-the-native-libraries.md) | The licences page shows the notices of the code inside the native libraries | Accepted | 2026-12-12 |
 | [0029](0029-advice-before-large-downloads-and-removing-unused-packs.md) | Advice before large downloads, and removing packs nothing uses | Accepted | 2026-12-12 |
 | [0030](0030-the-interface-in-the-languages-of-the-app.md) | The interface in the languages of the app | Accepted | 2026-12-12 |
+| [0031](0031-a-publishers-model-licence-is-enough.md) | A publisher's model licence is enough; training-data terms do not bind the app | Accepted | 2026-12-12 |
