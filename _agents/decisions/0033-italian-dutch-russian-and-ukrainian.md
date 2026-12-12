@@ -150,8 +150,9 @@ a twentieth of real time. The app's pitch test measures `paola` at 197 Hz, `lada
 whose quick pitch estimate (182 Hz, not measured by the app's test) put it closer to the female
 voices; `pim` over `ronnie` for its lower error rate. The voices' licence chains were walked as
 [decision 0026](0026-voices-whose-whole-licence-chain-allows-commercial-use.md) requires: `paola`
-and `nathalie` are fine-tuned from the CC0 `hifi` base, `pim` and `denis` from the CC0 `rdh`
-base, `lada` from `hifi` on the Apache-2.0 `opentts-lada` data.
+and `nathalie` (CC0 data) are fine-tuned from the `hifi_tts_92` base (CC BY 4.0), `pim` and
+`denis` (CC0 data) from the `rdh` base (CC0), `lada` (Apache-2.0 data, `opentts-lada`) from
+`hifi_tts_92`.
 
 ## Alternatives considered
 
