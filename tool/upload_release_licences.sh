@@ -4,8 +4,8 @@
 #
 #   tool/upload_release_licences.sh [--dry-run | --upload] [TAG...]
 #
-# TAG is models-2, asr-1 or punct-1 (all three when none is given). It only prints what it would do
-# unless --upload is given. It is additive: an asset that already exists in the release is left
+# TAG is models-2, asr-1, asr-2 or punct-1 (all of them when none is given). It only prints what it
+# would do unless --upload is given. It is additive: an asset that already exists in the release is left
 # alone (never overwritten or deleted), and `gh release upload` is run without --clobber.
 # The files are in tool/licences/: LICENSE-<name>.txt (verbatim, checked against SHA256SUMS) and
 # <tag>/NOTICE.md; the assets are named LICENSE-<name>.txt and NOTICE.md. Needs `gh` logged in.
@@ -21,8 +21,8 @@ die() { echo "upload_release_licences.sh: $*" >&2; exit 1; }
 licence_of() {
   case "$1" in
     models-2 | punct-1) echo LICENSE-Apache-2.0.txt ;;
-    asr-1) echo LICENSE-CC-BY-4.0.txt ;;
-    *) die "unknown release '$1' (expected models-2, asr-1 or punct-1)" ;;
+    asr-1 | asr-2) echo LICENSE-CC-BY-4.0.txt ;;
+    *) die "unknown release '$1' (expected models-2, asr-1, asr-2 or punct-1)" ;;
   esac
 }
 
@@ -37,7 +37,7 @@ for arg in "$@"; do
     *) tags+=("$arg") ;;
   esac
 done
-[ ${#tags[@]} -gt 0 ] || tags=(models-2 asr-1 punct-1)
+[ ${#tags[@]} -gt 0 ] || tags=(models-2 asr-1 asr-2 punct-1)
 
 command -v gh >/dev/null || die "gh is not installed"
 (cd "$DIR" && sha256sum --check --quiet SHA256SUMS) || die "a licence text differs from tool/licences/SHA256SUMS"
