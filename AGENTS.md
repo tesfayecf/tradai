@@ -141,6 +141,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0028 notices of the native libraries](_agents/decisions/0028-notices-of-the-code-inside-the-native-libraries.md) | Updating `sherpa_onnx` or ONNX Runtime, or changing what the licences page shows for the native libraries |
 | [0029 large downloads and unused packs](_agents/decisions/0029-advice-before-large-downloads-and-removing-unused-packs.md) | Changing the Wi-Fi advice, the size threshold, or how packs the catalog dropped are listed and deleted |
 | [0030 the interface in the languages of the app](_agents/decisions/0030-the-interface-in-the-languages-of-the-app.md) | Adding or changing any text the person reads, the interface language setting, or adding a language |
+| [0031 a publisher's licence is enough](_agents/decisions/0031-a-publishers-model-licence-is-enough.md) | Judging a model by the data it was trained on, or adding a model whose card names unclear data |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

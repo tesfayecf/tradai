@@ -34,8 +34,9 @@ release. Details belong in the linked decision records and in
 - [x] **3c. Notices of the code inside the native libraries** (ONNX Runtime's third-party notices,
   what sherpa-onnx links statically) on the licences page (High, S–M). Done 2026-12-12
   ([PR #13](https://github.com/tesfayecf/tradai/pull/13)): [decision 0028](_agents/decisions/0028-notices-of-the-code-inside-the-native-libraries.md).
-- [ ] **3d. Decide whether training-data terms bind a model** (High, S): the owner's call, recorded
-  in a decision.
+- [x] **3d. Decide whether training-data terms bind a model** (High, S): the owner's call, recorded
+  in a decision. Done 2026-12-12: the publisher's licence is enough, for every model
+  ([decision 0031](_agents/decisions/0031-a-publishers-model-licence-is-enough.md)).
 - [ ] **4. Test on a real 4 GB phone** (Blocker, L): speed, memory, battery, crashes, and a listening
   test of every voice. The app has never run on a physical phone.
 - [x] **5. First-run polish** (High, M): show the download size and advise Wi-Fi, remove old packs,

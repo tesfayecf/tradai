@@ -22,11 +22,11 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   sherpa-onnx's `asr-models` release: `nvidia/canary-180m-flash` (en, de, es, fr; CC BY 4.0; 153 MB
   int8), `nvidia/parakeet-tdt-0.6b-v3` (CC BY 4.0; 487 MB int8), `facebook/omniASR-CTC-300M`
   (Apache-2.0; 292 MB int8). None measured for word errors, timing or memory yet.
-- **Do training-data terms bind a model? (2026-12-12).** The audit records the data each card
-  names but does not judge it: the Slovak recognizer used scraped Greenie audiobooks (no licence
-  stated) and TEDxSK ("Creative Commons 3.0", variant not given); the punctuation model used News
-  Crawl and OpenSubtitles; Opus-MT used OPUS. The owner decides whether a publisher's model licence
-  is enough ([decision 0027](../decisions/0027-licences-of-the-models-and-native-libraries.md)).
+- **Training data of the Slovak recognizer, unverified (2026-12-12).** The owner accepted a
+  publisher's model licence as enough ([decision 0031](../decisions/0031-a-publishers-model-licence-is-enough.md)),
+  but the licence of the scraped Greenie audiobooks is still not stated, the variant of the TEDxSK
+  licence is not given, and nobody has asked the author of the Slovak model. No legal review of the
+  models was decided before a first paid release.
 - **Licence files in our own releases: uploaded (2026-12-12).** The licence text and a `NOTICE.md`
   are attached to `models-2`, `asr-1` and `punct-1` (`tool/upload_release_licences.sh`; DEVELOP.md,
   "Licence files of our releases"). Future releases must carry them too.
