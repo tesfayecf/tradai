@@ -210,7 +210,7 @@ void main() {
       );
     });
 
-    test('English uses the offline Parakeet, Spanish and Slovak stream', () {
+    test('English uses the offline Parakeet, Slovak streams', () {
       final english = Catalog.recognizers[englishAsrPackId]!;
       expect(english.kind, AsrKind.offlineNemoTransducer);
       expect(english.languages, {'en'});
@@ -225,13 +225,80 @@ void main() {
         englishAsrPackId,
       );
       expect(
-        Catalog.recognizerFor('es', useNemotron: false).kind,
+        Catalog.recognizerFor('sk', useNemotron: false).kind,
         AsrKind.streamingTransducer,
       );
     });
 
-    test('only the offline recognizers have a caption share, and only '
-        'English decodes in windows', () {
+    test('Spanish, French and German use NVIDIA\'s FastConformer offline '
+        '(decision 0032)', () {
+      const ids = {
+        'es': spanishAsrPackId,
+        'fr': frenchAsrPackId,
+        'de': germanAsrPackId,
+      };
+      for (final MapEntry(key: code, value: id) in ids.entries) {
+        expect(Catalog.language(code).asrPackId, id);
+        final model = Catalog.recognizerFor(code, useNemotron: false);
+        expect(model.packId, id);
+        expect(model.kind, AsrKind.offlineNemoTransducer);
+        expect(model.languages, {code});
+        expect(model.files, [
+          'encoder.int8.onnx',
+          'decoder.int8.onnx',
+          'joiner.int8.onnx',
+          'tokens.txt',
+        ]);
+        final pack = Catalog.pack(id);
+        expect(pack.kind, PackKind.asr);
+        expect(pack.highTierOnly, isFalse);
+        expect(pack.licence, contains('NVIDIA'));
+        expect(pack.licence, contains('CC BY 4.0'));
+        expect(
+          pack.source,
+          'https://huggingface.co/nvidia/stt_${code}_fastconformer_hybrid_large_pc',
+        );
+      }
+      // Nemotron still serves all three on the high tier when chosen.
+      for (final code in ids.keys) {
+        expect(
+          Catalog.recognizerFor(code, useNemotron: true).packId,
+          nemotronPackId,
+        );
+      }
+      // French is our own export, in its own release.
+      final french = Catalog.pack(frenchAsrPackId);
+      expect(french.memoryBytes, 131113725 + 3955863 + 1408182);
+      for (final source in french.sources) {
+        expect(
+          source.url,
+          'https://github.com/tesfayecf/tradai/releases/download/asr-2/'
+          'asr-fr.${(source as FileSource).path}',
+        );
+      }
+      // Spanish and German are sherpa-onnx's int8 archives.
+      for (final (id, archive) in const [
+        (
+          spanishAsrPackId,
+          'sherpa-onnx-nemo-fast-conformer-transducer-es-1424-int8',
+        ),
+        (
+          germanAsrPackId,
+          'sherpa-onnx-nemo-transducer-stt_de_fastconformer_hybrid_large_pc-int8',
+        ),
+      ]) {
+        final source = Catalog.pack(id).sources.single as ArchiveSource;
+        expect(source.topDir, archive);
+        expect(
+          source.url,
+          'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
+          '$archive.tar.bz2',
+        );
+      }
+    });
+
+    test('only the offline recognizers have a caption share, and all but '
+        'Catalan decode in windows', () {
       for (final model in Catalog.recognizers.values) {
         if (model.kind == AsrKind.offlineNemoTransducer) {
           expect(model.captionShare, isNotNull, reason: model.packId);
@@ -241,7 +308,17 @@ void main() {
           expect(model.windowed, isFalse, reason: model.packId);
         }
       }
-      expect(Catalog.recognizers[englishAsrPackId]!.windowed, isTrue);
+      // Windows cost Catalan words (decision 0021), and Spanish, French and
+      // German 0.1 to 0.3 points, for a bounded wait (decision 0032).
+      for (final id in [
+        englishAsrPackId,
+        spanishAsrPackId,
+        frenchAsrPackId,
+        germanAsrPackId,
+      ]) {
+        expect(Catalog.recognizers[id]!.windowed, isTrue, reason: id);
+      }
+      expect(Catalog.recognizers[catalanAsrPackId]!.windowed, isFalse);
       // Beam search is for the streaming models it was measured on, not Nemotron.
       for (final model in Catalog.recognizers.values.where(
         (m) => m.kind == AsrKind.streamingTransducer,
@@ -466,6 +543,19 @@ void main() {
       },
     );
 
+    test('directionNeed counts the route and the voice of the target', () {
+      int bytes(String id) => Catalog.pack(id).memoryBytes;
+      expect(
+        Catalog.directionNeed('en', 'es'),
+        bytes('mt-en-es') + bytes('voice-es-3'),
+      );
+      // Through English, and the male voice when asked.
+      expect(
+        Catalog.directionNeed('fr', 'de', gender: VoiceGender.male),
+        bytes('mt-fr-en') + bytes('mt-en-de') + bytes('voice-de-2'),
+      );
+    });
+
     test('requiredPacks for es and fr lists every needed pack', () {
       final ids = Catalog.requiredPacks(
         'es',
@@ -477,8 +567,8 @@ void main() {
         ids,
         unorderedEquals([
           vadPackId,
-          'asr-es',
-          'asr-fr',
+          spanishAsrPackId,
+          frenchAsrPackId,
           'voice-es-3',
           'voice-fr-2',
           'mt-es-en',
@@ -501,7 +591,7 @@ void main() {
         ids,
         unorderedEquals([
           vadPackId,
-          'asr-es',
+          spanishAsrPackId,
           'voice-es-3',
           'mt-fr-en',
           'mt-en-es',
@@ -510,7 +600,12 @@ void main() {
       // A direct model is used when there is one.
       expect(
         Catalog.linkedPacks('es', 'ca', useNemotron: false).map((p) => p.id),
-        unorderedEquals([vadPackId, 'asr-es', 'voice-es-3', 'mt-ca-es']),
+        unorderedEquals([
+          vadPackId,
+          spanishAsrPackId,
+          'voice-es-3',
+          'mt-ca-es',
+        ]),
       );
       // A Catalan phone also needs the punctuation model for what it hears.
       expect(
@@ -618,14 +713,15 @@ void main() {
       for (final pack in Catalog.packs.values) {
         final named = licenceLinks.keys.where(pack.licence.contains);
         final publicDomain = pack.licence.contains('public domain');
-        final kroko = pack.source == 'https://huggingface.co/Banafo/Kroko-ASR';
-        if (kroko) {
-          // No licence was published for the Kroko models (decision 0027).
-          expect(pack.licence, contains('non-commercial use only'));
-          expect(named, isEmpty, reason: pack.id);
-        } else {
-          expect(named.isNotEmpty || publicDomain, isTrue, reason: pack.id);
-        }
+        expect(named.isNotEmpty || publicDomain, isTrue, reason: pack.id);
+        // The Kroko recognizers had no published licence (decisions 0027
+        // and 0032).
+        expect(pack.source, isNot(contains('Kroko')), reason: pack.id);
+        expect(
+          pack.licence,
+          isNot(contains('non-commercial')),
+          reason: pack.id,
+        );
         // "See the README" pointed to a file that names no licence.
         expect(pack.licence, isNot(contains('README')), reason: pack.id);
       }

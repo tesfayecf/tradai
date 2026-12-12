@@ -3,7 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tradai/catalog/catalog.dart' show VoiceGender;
+import 'package:tradai/catalog/catalog.dart'
+    show VoiceGender, germanAsrPackId, spanishAsrPackId;
 import 'package:tradai/catalog/pack_store.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
 import 'package:tradai/core/storage/settings_store.dart';
@@ -571,9 +572,15 @@ void main() {
     });
 
     test('requiredPacks follows the languages and the recognizer', () async {
-      expect(controller.requiredPacks().map((p) => p.id), contains('asr-es'));
+      expect(
+        controller.requiredPacks().map((p) => p.id),
+        contains(spanishAsrPackId),
+      );
       await settings.update(settings.value.copyWith(topLanguage: 'de'));
-      expect(controller.requiredPacks().map((p) => p.id), contains('asr-de'));
+      expect(
+        controller.requiredPacks().map((p) => p.id),
+        contains(germanAsrPackId),
+      );
       expect(controller.ready, isFalse);
     });
 

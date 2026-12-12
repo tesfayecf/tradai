@@ -202,7 +202,8 @@ class AsrModel {
   /// Whether an offline model decodes long utterances in windows, committing
   /// the text that has had enough audio after it, so that the work after the
   /// speech ends stays bounded (decision 0021). Only for a model whose word
-  /// errors were measured not to rise with it.
+  /// errors with windows were measured: English loses none, Spanish, French
+  /// and German 0.1 to 0.3 points (decision 0032), Catalan too many.
   final bool windowed;
 
   /// Whether one streaming model serves several languages and so needs the
@@ -358,10 +359,11 @@ const _ownModels =
 const _ownPunctuation =
     'https://github.com/tesfayecf/tradai/releases/download/punct-1';
 
-/// GitHub release holding our own speech recognizer export, one asset per file
-/// named `asr-<language>.<file>` (see DEVELOP.md, "Exporting the Catalan
-/// recognizer").
+/// GitHub releases holding our own speech recognizer exports, one asset per
+/// file named `asr-<language>.<file>` (see DEVELOP.md, "Exporting the Catalan
+/// and French recognizers"): Catalan in `asr-1`, French in `asr-2`.
 const _ownAsr = 'https://github.com/tesfayecf/tradai/releases/download/asr-1';
+const _ownAsr2 = 'https://github.com/tesfayecf/tradai/releases/download/asr-2';
 
 /// GitHub release holding our exports of the Piper voices retrained by the
 /// Piper project (decision 0026), one asset per file named
@@ -426,6 +428,15 @@ const punctuationPackId = 'punct-romance';
 /// Pack id of the offline English recognizer.
 const englishAsrPackId = 'asr-en-2';
 
+/// Pack id of the offline Spanish recognizer (decision 0032).
+const spanishAsrPackId = 'asr-es-2';
+
+/// Pack id of the offline French recognizer, our own export (decision 0032).
+const frenchAsrPackId = 'asr-fr-2';
+
+/// Pack id of the offline German recognizer (decision 0032).
+const germanAsrPackId = 'asr-de-2';
+
 /// Pack id of the translation direction [from] → [to].
 String translationPackId(String from, String to) => 'mt-$from-$to';
 
@@ -447,7 +458,7 @@ class Catalog {
       code: 'es',
       englishName: 'Spanish',
       nativeName: 'Español',
-      asrPackId: 'asr-es',
+      asrPackId: spanishAsrPackId,
       femaleVoicePackId: 'voice-es-3',
       maleVoicePackId: 'voice-es-3',
       femaleSpeaker: 1,
@@ -457,7 +468,7 @@ class Catalog {
       code: 'fr',
       englishName: 'French',
       nativeName: 'Français',
-      asrPackId: 'asr-fr',
+      asrPackId: frenchAsrPackId,
       femaleVoicePackId: 'voice-fr-2',
       maleVoicePackId: 'voice-fr-male-2',
       maleSpeaker: 1,
@@ -466,7 +477,7 @@ class Catalog {
       code: 'de',
       englishName: 'German',
       nativeName: 'Deutsch',
-      asrPackId: 'asr-de',
+      asrPackId: germanAsrPackId,
       femaleVoicePackId: 'voice-de-female-2',
       maleVoicePackId: 'voice-de-2',
     ),
@@ -505,29 +516,32 @@ class Catalog {
       languages: {'en'},
       windowed: true,
     ),
-    'asr-es': AsrModel(
-      packId: 'asr-es',
-      encoder: 'encoder.onnx',
-      decoder: 'decoder.onnx',
-      joiner: 'joiner.onnx',
+    spanishAsrPackId: AsrModel.nemoTransducer(
+      packId: spanishAsrPackId,
+      encoder: 'encoder.int8.onnx',
+      decoder: 'decoder.int8.onnx',
+      joiner: 'joiner.int8.onnx',
       tokens: 'tokens.txt',
       languages: {'es'},
+      windowed: true,
     ),
-    'asr-fr': AsrModel(
-      packId: 'asr-fr',
-      encoder: 'encoder.onnx',
-      decoder: 'decoder.onnx',
-      joiner: 'joiner.onnx',
+    frenchAsrPackId: AsrModel.nemoTransducer(
+      packId: frenchAsrPackId,
+      encoder: 'encoder.int8.onnx',
+      decoder: 'decoder.int8.onnx',
+      joiner: 'joiner.int8.onnx',
       tokens: 'tokens.txt',
       languages: {'fr'},
+      windowed: true,
     ),
-    'asr-de': AsrModel(
-      packId: 'asr-de',
-      encoder: 'encoder.onnx',
-      decoder: 'decoder.onnx',
-      joiner: 'joiner.onnx',
+    germanAsrPackId: AsrModel.nemoTransducer(
+      packId: germanAsrPackId,
+      encoder: 'encoder.int8.onnx',
+      decoder: 'decoder.int8.onnx',
+      joiner: 'joiner.int8.onnx',
       tokens: 'tokens.txt',
       languages: {'de'},
+      windowed: true,
     ),
     'asr-sk': AsrModel(
       packId: 'asr-sk',
@@ -737,6 +751,17 @@ class Catalog {
     return (listen: listen, speak: speak);
   }
 
+  /// The memory the speak isolate needs to translate [from] → [to] and speak
+  /// the result: the translation models of the route and the voice of [to].
+  static int directionNeed(
+    String from,
+    String to, {
+    VoiceGender gender = VoiceGender.female,
+  }) => {
+    for (final m in translationRoute(from, to)) m.packId,
+    voiceFor(to, gender).packId,
+  }.fold(0, (sum, id) => sum + pack(id).memoryBytes);
+
   /// Every pack one phone of a linked conversation needs, when its person
   /// speaks [own] and the other phone's person [partner]: this phone only
   /// recognizes its own person, and translates and speaks what the partner
@@ -798,14 +823,6 @@ const _hifiBase =
     'Hi-Fi TTS dataset by NVIDIA, CC BY 4.0, LibriVox public-domain '
     'recordings)';
 const _rdhBase = 'fine-tuned from Piper\'s rdh voice (CC0 recordings)';
-
-/// The Kroko recognizers (Spanish, French, German): offered for non-commercial
-/// use only, with no licence published (decision 0027).
-const _krokoLicence =
-    'Kroko streaming Zipformer by Banafo, packed by the sherpa-onnx project. '
-    'Offered by its authors for non-commercial use only; no licence has been '
-    'published for it.';
-const _krokoSource = 'https://huggingface.co/Banafo/Kroko-ASR';
 
 ModelPack _asrPack(
   String id,
@@ -986,31 +1003,47 @@ final List<ModelPack> _packs = [
     source: 'https://huggingface.co/nvidia/parakeet-tdt_ctc-110m',
   ),
   _asrPack(
-    'asr-es',
+    spanishAsrPackId,
     'Speech recognition Spanish',
-    'sherpa-onnx-streaming-zipformer-es-kroko-2025-08-06',
-    124394665,
-    154878102 + 617488 + 336817,
-    _krokoLicence,
-    source: _krokoSource,
+    'sherpa-onnx-nemo-fast-conformer-transducer-es-1424-int8',
+    107246685,
+    131113475 + 3955863 + 1408182,
+    'NVIDIA STT Spanish FastConformer Hybrid Large PC (CC BY 4.0); its '
+        'transducer branch converted to int8 by the sherpa-onnx project.',
+    source:
+        'https://huggingface.co/nvidia/stt_es_fastconformer_hybrid_large_pc',
+  ),
+  ModelPack(
+    id: frenchAsrPackId,
+    kind: PackKind.asr,
+    title: 'Speech recognition French',
+    sources: [
+      for (final (file, bytes) in const [
+        ('encoder.int8.onnx', 131113725),
+        ('decoder.int8.onnx', 3955863),
+        ('joiner.int8.onnx', 1408182),
+        ('tokens.txt', 10943),
+      ])
+        FileSource(url: '$_ownAsr2/asr-fr.$file', bytes: bytes, path: file),
+    ],
+    memoryBytes: 131113725 + 3955863 + 1408182,
+    licence:
+        'NVIDIA STT French FastConformer Hybrid Large PC (CC BY 4.0); its '
+        'transducer branch exported to ONNX and quantized to int8 by this '
+        'project.',
+    source:
+        'https://huggingface.co/nvidia/stt_fr_fastconformer_hybrid_large_pc',
   ),
   _asrPack(
-    'asr-fr',
-    'Speech recognition French',
-    'sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06',
-    57220361,
-    70092599 + 617488 + 336817,
-    _krokoLicence,
-    source: _krokoSource,
-  ),
-  _asrPack(
-    'asr-de',
+    germanAsrPackId,
     'Speech recognition German',
-    'sherpa-onnx-streaming-zipformer-de-kroko-2025-08-06',
-    57565698,
-    70091557 + 617489 + 336817,
-    _krokoLicence,
-    source: _krokoSource,
+    'sherpa-onnx-nemo-transducer-stt_de_fastconformer_hybrid_large_pc-int8',
+    108124747,
+    131114014 + 3955863 + 1408183,
+    'NVIDIA STT German FastConformer Hybrid Large PC (CC BY 4.0); its '
+        'transducer branch converted to int8 by the sherpa-onnx project.',
+    source:
+        'https://huggingface.co/nvidia/stt_de_fastconformer_hybrid_large_pc',
   ),
   ModelPack(
     id: 'asr-sk',
