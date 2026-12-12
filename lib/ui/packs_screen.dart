@@ -10,6 +10,8 @@ import '../app/services.dart';
 import '../catalog/catalog.dart';
 import '../catalog/pack_store.dart';
 import '../core/platform/native_bridge.dart';
+import 'download_advice.dart';
+import 'obsolete_packs.dart';
 
 /// The size of [bytes] in megabytes, rounded up, for display.
 String megabytes(int bytes) => '${(bytes / 1000000).ceil()} MB';
@@ -26,6 +28,7 @@ class PacksScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final services = AppScope.of(context);
     final store = services.packs;
+    final bridge = this.bridge ?? NativeBridge.instance;
     return Scaffold(
       appBar: AppBar(title: const Text('Language packs')),
       body: ListenableBuilder(
@@ -66,7 +69,8 @@ class PacksScreen extends StatelessWidget {
                           missing.isEmpty
                               ? 'Ready to use offline.'
                               : '${missing.length} of ${required.length} '
-                                    'packs to download.',
+                                    'packs to download '
+                                    '(${megabytes(missingBytes)} in all).',
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(
                                 color: Theme.of(context)
@@ -92,7 +96,12 @@ class PacksScreen extends StatelessWidget {
                                 ),
                                 onPressed: missing.isEmpty || store.busy
                                     ? null
-                                    : () => store.installAll(required),
+                                    : () => _confirmThen(
+                                        context,
+                                        bridge,
+                                        missingBytes,
+                                        () => store.installAll(required),
+                                      ),
                               ),
                             ),
                             if (store.busy) ...[
@@ -115,7 +124,12 @@ class PacksScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               for (final pack in required)
-                _PackTile(pack: pack, store: store, enabled: true),
+                _PackTile(
+                  pack: pack,
+                  store: store,
+                  bridge: bridge,
+                  enabled: true,
+                ),
               ExpansionTile(
                 title: const Text('All packs'),
                 shape: const Border(),
@@ -125,13 +139,15 @@ class PacksScreen extends StatelessWidget {
                     _PackTile(
                       pack: pack,
                       store: store,
+                      bridge: bridge,
                       enabled:
                           !pack.highTierOnly ||
                           services.tier == DeviceTier.high,
                     ),
                 ],
               ),
-              _InfoCard(bridge: bridge ?? NativeBridge.instance),
+              ObsoletePacksSection(store: store, formatBytes: megabytes),
+              _InfoCard(bridge: bridge),
             ],
           );
         },
@@ -140,15 +156,34 @@ class PacksScreen extends StatelessWidget {
   }
 }
 
+/// Advises Wi-Fi before a large download of [bytes], then runs [start]
+/// unless the user cancels.
+Future<void> _confirmThen(
+  BuildContext context,
+  NativeBridge bridge,
+  int bytes,
+  Future<void> Function() start,
+) async {
+  final go = await confirmLargeDownload(
+    context,
+    bridge: bridge,
+    bytes: bytes,
+    size: megabytes(bytes),
+  );
+  if (go) await start();
+}
+
 class _PackTile extends StatelessWidget {
   const _PackTile({
     required this.pack,
     required this.store,
+    required this.bridge,
     required this.enabled,
   });
 
   final ModelPack pack;
   final PackStore store;
+  final NativeBridge bridge;
   final bool enabled;
 
   static IconData _iconOf(PackKind kind) => switch (kind) {
@@ -217,7 +252,14 @@ class _PackTile extends StatelessWidget {
           ? IconButton(
               tooltip: error != null ? 'Try again' : 'Download',
               icon: Icon(error != null ? Icons.refresh : Icons.download),
-              onPressed: store.busy ? null : () => store.install(pack),
+              onPressed: store.busy
+                  ? null
+                  : () => _confirmThen(
+                      context,
+                      bridge,
+                      pack.downloadBytes,
+                      () => store.install(pack),
+                    ),
             )
           : null,
     );
