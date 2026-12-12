@@ -6,6 +6,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/conversation_screen.dart';
+import '../ui/strings/app_strings.dart';
+import '../ui/strings/strings_scope.dart';
 import 'services.dart';
 
 /// The app's theme: dark, teal, flat surfaces with rounded corners, and
@@ -94,10 +96,14 @@ class _TradaiAppState extends State<TradaiApp> {
       title: 'Tradai',
       debugShowCheckedModeBanner: false,
       theme: tradaiTheme(),
-      // Above the navigator, so pushed screens reach the services too.
-      builder: (context, child) => services == null
-          ? child!
-          : AppScope(services: services, child: child!),
+      // Above the navigator, so pushed screens reach the services and the
+      // texts too.
+      builder: (context, child) => StringsScope(
+        settings: services?.settings,
+        child: services == null
+            ? child!
+            : AppScope(services: services, child: child!),
+      ),
       home: services == null
           ? _StartupScreen(error: _error, onRetry: _start)
           : const ConversationScreen(),
@@ -114,6 +120,7 @@ class _StartupScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = AppStrings.of(context);
     final error = this.error;
     return Scaffold(
       body: Center(
@@ -138,7 +145,7 @@ class _StartupScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Tradai could not start',
+                      strings.couldNotStart,
                       style: theme.textTheme.titleLarge,
                     ),
                     const SizedBox(height: 8),
@@ -150,7 +157,7 @@ class _StartupScreen extends StatelessWidget {
                     const SizedBox(height: 24),
                     FilledButton(
                       onPressed: onRetry,
-                      child: const Text('Retry'),
+                      child: Text(strings.retry),
                     ),
                   ],
                 ),

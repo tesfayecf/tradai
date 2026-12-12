@@ -360,6 +360,9 @@ phone, which falls back to its system fonts.
 SHOTS=build/shots flutter test test/screens_preview_test.dart   # the folder must exist
 ```
 
+`SHOTS_LANGUAGE=de` (or another language code) renders the interface in that language, to check
+that its texts fit.
+
 ## Common tasks
 
 - Add a language: [`add-a-language.md`](_agents/workflows/add-a-language.md).

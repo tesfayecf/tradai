@@ -61,8 +61,19 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **Kokoro voices (2026-12-06).** The available int8 Kokoro archive covers Chinese and English only
   and needs lexicon and jieba handling; not offered yet. With Chinese dropped (decision 0013), it
   could only serve English.
-- **Interface language (2026-12-06).** Panel hints are in each panel's language; all other UI text
-  is English only, the link screens included (2026-12-08).
+- **Interface translations were not reviewed (2026-12-12).** The texts of the interface in Spanish,
+  French, German, Catalan and Slovak were written by Claude, not by native speakers, and were not
+  seen on a phone; the longest may not fit a small phone in every language
+  ([decision 0030](../decisions/0030-the-interface-in-the-languages-of-the-app.md)).
+- **Some texts stay English whatever the interface language (2026-12-12).** The messages that the
+  conversation, link and pack code write (errors that carry an exception's text, "The other phone
+  could not translate this.", "Lost the connection to the other phone."), the titles of the packs in
+  the catalog, the text of the capture service's notification (`CaptureService.kt`) and Flutter's own
+  widgets (back button tooltip, text selection toolbar, the licences page). Translating the first
+  group needs typed problems in `lib/conversation/` and `lib/link/`.
+- **Phone locale list (2026-12-12).** The interface follows the phone's primary locale only; with
+  Japanese first and Spanish second in the phone's list it is English. Whether to use the first
+  language of the list that the app has is not decided.
 - **Beam search in translation (2026-12-06, measured 2026-12-08).** Beams of 2 and 4 gave the same
   chrF as greedy on FLEURS en→es at 4 to 8 times the time
   ([decision 0017](../decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)); not

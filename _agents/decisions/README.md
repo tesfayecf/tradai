@@ -40,3 +40,4 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0027](0027-licences-of-the-models-and-native-libraries.md) | Licences of the models and native libraries, audited, and what the licences page shows | Accepted; two open items closed by 0028 | 2026-12-12 |
 | [0028](0028-notices-of-the-code-inside-the-native-libraries.md) | The licences page shows the notices of the code inside the native libraries | Accepted | 2026-12-12 |
 | [0029](0029-advice-before-large-downloads-and-removing-unused-packs.md) | Advice before large downloads, and removing packs nothing uses | Accepted | 2026-12-12 |
+| [0030](0030-the-interface-in-the-languages-of-the-app.md) | The interface in the languages of the app | Accepted | 2026-12-12 |

@@ -200,7 +200,7 @@ punctuation model to the 142 MB recognizer.
 | `lib/pipeline/translation/` | SentencePiece tokenizer, Marian ONNX translator (cached greedy decoding), pivot router |
 | `lib/pipeline/punctuation/` | `Punctuator` (punctuation, capitals and sentence boundaries) |
 | `lib/pipeline/` | Utterance segmenter, recognizers (streaming and offline), synthesizer, LRU model cache, sentence splitter, isolate workers |
-| `lib/ui/` | Conversation screen, speaker panel (turns as chat bubbles; the language choice opens inside the panel so it rotates with it), the conversation view and microphone button they share with the link screen, link screen, packs screen, settings and licences |
+| `lib/ui/` | Conversation screen, speaker panel (turns as chat bubbles; the language choice opens inside the panel so it rotates with it), the conversation view and microphone button they share with the link screen, link screen, packs screen, settings and licences. `lib/ui/strings/`: the interface texts in each language ([decision 0030](_agents/decisions/0030-the-interface-in-the-languages-of-the-app.md)) |
 | `android/app/src/main/kotlin/com/tradai/tradai/` | `MainActivity`, `TradaiAudio`, `CaptureService`, `PackImporter`, `LocalLink`, `AudioRoutes` |
 | `test/` | Unit tests (pure Dart) and opt-in model tests that need downloaded models |
 | `tool/` | `fetch_packs.dart` (install packs on a computer, then copy them to the phone), `model_tests.sh`, `opus_mt/` (export of our Opus-MT models and the Python reference of the translation tests) |
