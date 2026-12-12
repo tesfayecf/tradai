@@ -19,6 +19,10 @@ class CatalanStrings extends AppStrings {
     'de': 'alemany',
     'ca': 'català',
     'sk': 'eslovac',
+    'it': 'italià',
+    'nl': 'neerlandès',
+    'ru': 'rus',
+    'uk': 'ucraïnès',
   };
 
   @override
@@ -132,7 +136,7 @@ class CatalanStrings extends AppStrings {
   String get voiceTitle => 'Veu';
   @override
   String get voiceHint =>
-      "L'eslovac només té veu femenina i parla amb ella triïs el que triïs.";
+      'Un idioma amb una sola veu parla amb aquesta, triïs el que triïs.';
   @override
   String get voiceFemale => 'Femenina';
   @override

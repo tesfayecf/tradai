@@ -1,0 +1,315 @@
+/// The interface in Russian.
+library;
+
+import 'app_strings.dart';
+
+/// Russian.
+class RussianStrings extends AppStrings {
+  /// Creates the texts.
+  const RussianStrings();
+
+  @override
+  String get decimalSeparator => ',';
+
+  @override
+  Map<String, String> get languageNames => const {
+    'en': 'английский',
+    'es': 'испанский',
+    'fr': 'французский',
+    'de': 'немецкий',
+    'ca': 'каталанский',
+    'sk': 'словацкий',
+    'it': 'итальянский',
+    'nl': 'нидерландский',
+    'ru': 'русский',
+    'uk': 'украинский',
+  };
+
+  @override
+  String get tap => 'Нажмите, чтобы говорить';
+  @override
+  String get speakNow => 'Говорите';
+  @override
+  String get yourTurn => 'Ваша очередь: говорите';
+  @override
+  String get listening => 'Слушаю…';
+  @override
+  String get preparing => 'Загрузка…';
+  @override
+  String get speaking => 'Говорю… нажмите, чтобы остановить';
+  @override
+  String get translating => 'Перевожу…';
+  @override
+  String get notHeard => 'Не расслышал. Повторите, пожалуйста.';
+  @override
+  String get packsNeeded => 'Нужны языковые пакеты';
+  @override
+  String get packsProblem => 'Языковой пакет отсутствует или повреждён.';
+  @override
+  String get micProblem => 'Разрешите доступ к микрофону, чтобы говорить.';
+  @override
+  String get retry => 'Повторить';
+
+  @override
+  String get languagePacks => 'Языковые пакеты';
+  @override
+  String get cancel => 'Отмена';
+  @override
+  String get delete => 'Удалить';
+  @override
+  String get download => 'Скачать';
+  @override
+  String get settings => 'Настройки';
+  @override
+  String get connectToPhone => 'Подключиться к другому телефону';
+  @override
+  String get dismiss => 'Закрыть';
+  @override
+  String get change => 'Изменить';
+  @override
+  String get connect => 'Подключить';
+
+  @override
+  String get couldNotStart => 'Не удалось запустить Tradai';
+
+  @override
+  String get swapLanguages => 'Поменять языки местами';
+  @override
+  String languagePacksMissing(int missing) =>
+      'Языковые пакеты, не хватает: $missing';
+  @override
+  String muteLanguage(String language) => 'Выключить голос: $language';
+  @override
+  String unmuteLanguage(String language) => 'Включить голос: $language';
+  @override
+  String get playAgain => 'Воспроизвести снова';
+  @override
+  String get translationFailed => 'Не удалось перевести';
+
+  @override
+  String get micStart => 'Начать слушать';
+  @override
+  String get micLoading => 'Загрузка';
+  @override
+  String get micStop => 'Перестать слушать';
+  @override
+  String get micFinish => 'Закончить говорить';
+  @override
+  String get micStopSpeaking => 'Остановить голос';
+
+  @override
+  String get interfaceLanguage => 'Язык интерфейса';
+  @override
+  String get phoneLanguage => 'Язык телефона';
+  @override
+  String get languagesSection => 'Языки';
+  @override
+  String get conversationSection => 'Разговор';
+  @override
+  String get recognitionSection => 'Распознавание';
+  @override
+  String get aboutSection => 'О приложении';
+  @override
+  String get topLanguage => 'Верхний язык';
+  @override
+  String get bottomLanguage => 'Нижний язык';
+  @override
+  String get handsFree => 'Очередь без нажатий';
+  @override
+  String get handsFreeHint =>
+      'После того как перевод прозвучал, слушать собеседника без нажатия.';
+  @override
+  String get pauseTitle => 'Пауза перед переводом';
+  @override
+  String get pauseHint =>
+      'Более длинная пауза позволяет задуматься посреди фразы.';
+  @override
+  String get pauseShort => 'Короткая';
+  @override
+  String get pauseNormal => 'Обычная';
+  @override
+  String get pauseLong => 'Длинная';
+  @override
+  String seconds(double value) => '${decimal(value)} с';
+  @override
+  String get voiceTitle => 'Голос';
+  @override
+  String get voiceHint =>
+      'Язык, у которого только один голос, говорит им, что бы вы ни выбрали.';
+  @override
+  String get voiceFemale => 'Женский';
+  @override
+  String get voiceMale => 'Мужской';
+  @override
+  String get speechSpeed => 'Скорость речи';
+  @override
+  String speed(double value) => '${decimal(value)}×';
+  @override
+  String get nemotronTitle => 'Высокоточное распознавание (Nemotron)';
+  @override
+  String nemotronHigh(String ramGb) => '$ramGb ГБ ОЗУ, высокий класс';
+  @override
+  String nemotronStandard(String ramGb) =>
+      '$ramGb ГБ ОЗУ, стандартный класс: нужен телефон с 6 ГБ или больше';
+  @override
+  String get licences => 'Лицензии';
+  @override
+  String get sourceCode => 'Исходный код';
+  @override
+  String get addressCopied => 'Адрес скопирован';
+
+  @override
+  String neededFor(String top, String bottom) => 'Нужны для: $top ↔ $bottom';
+  @override
+  String get readyOffline => 'Готово к работе без интернета.';
+  @override
+  String packsToDownload(int missing, int total, String size) =>
+      'Осталось скачать пакетов: $missing из $total ($size всего).';
+  @override
+  String get allInstalled => 'Всё установлено';
+  @override
+  String downloadAll(String size) => 'Скачать всё ($size)';
+  @override
+  String get allPacks => 'Все пакеты';
+  @override
+  String get phonesWithSixGb => 'Телефоны от 6 ГБ';
+  @override
+  String get extracting => 'Распаковка…';
+  @override
+  String downloading(int percent) => 'Загрузка… $percent %';
+  @override
+  String get installed => 'Установлен';
+  @override
+  String deleteTitle(String title) => 'Удалить «$title»?';
+  @override
+  String deleteFrees(String size) => 'Освободится $size.';
+  @override
+  String get largeDownloadTitle => 'Большая загрузка';
+  @override
+  String largeDownloadMetered(String size) =>
+      'Это примерно $size. Используйте Wi-Fi, чтобы не платить за мобильный '
+      'интернет.';
+  @override
+  String largeDownloadUnknown(String size) =>
+      'Это примерно $size. Если мобильный трафик ограничен, лучше '
+      'использовать Wi-Fi.';
+  @override
+  String get downloadAnyway => 'Всё равно скачать';
+  @override
+  String get obsoleteTitle => 'Больше не используются';
+  @override
+  String get obsoleteExplanation =>
+      'Эти пакеты остались от предыдущей версии приложения, и они больше '
+      'нигде не используются. Их удаление освободит место.';
+  @override
+  String removeAllObsolete(String size) => 'Удалить все (освободится $size)';
+  @override
+  String get removeAllObsoleteTitle => 'Удалить все неиспользуемые пакеты?';
+  @override
+  String get withoutInternet => 'Без интернета';
+  @override
+  String get withoutInternetBody =>
+      'На компьютере подготовьте папку с пакетами с помощью '
+      'tool/fetch_packs.dart (см. README) и скопируйте её на этот телефон, '
+      'например в «Загрузки». Затем импортируйте её здесь.';
+  @override
+  String get importFromFolder => 'Импортировать из папки';
+  @override
+  String importedPacks(int count) => 'Импортировано пакетов: $count';
+  @override
+  String importFailed(String reason) => 'Не удалось импортировать: $reason';
+  @override
+  String copying(String size) => 'Копирование… $size';
+
+  @override
+  String get checkNumber => 'Проверьте число';
+  @override
+  String get endConversation => 'Завершить разговор';
+  @override
+  String get endConversationQuestion => 'Завершить разговор?';
+  @override
+  String partnerTold(String name) => '$name узнает, что вы ушли.';
+  @override
+  String get stay => 'Остаться';
+  @override
+  String get end => 'Завершить';
+  @override
+  String get linkIntro =>
+      'Каждый пользуется своим телефоном и наушниками: вы слышите собеседника '
+      'на своём языке и можете говорить, пока слушаете. Телефоны связываются '
+      'напрямую по Wi-Fi; ничего не идёт через интернет.';
+  @override
+  String get yourLanguage => 'Язык, на котором вы говорите';
+  @override
+  String get nameHint => 'Как этот телефон видит другой телефон';
+  @override
+  String get phonesNearby => 'Телефоны рядом';
+  @override
+  String get lookingForPhones =>
+      'Ищу телефоны… На другом телефоне откройте Tradai и нажмите кнопку с '
+      'двумя людьми между двумя половинами экрана.';
+  @override
+  String get calling => 'Вызов…';
+  @override
+  String speaks(String language) => 'Язык: $language';
+  @override
+  String get sharesHotspot => 'раздаёт точку доступа, к которой вы подключены';
+  @override
+  String get notFindingTitle => 'Телефоны не находят друг друга?';
+  @override
+  String get notFindingBody =>
+      'Оба телефона должны быть в одной сети Wi-Fi. Или один телефон раздаёт '
+      'точку доступа, а другой к ней подключается: это работает где угодно, '
+      'без интернета.\n\n'
+      'Некоторые сети Wi-Fi, в отелях или кафе, изолируют телефоны друг от '
+      'друга. Там используйте точку доступа.\n\n'
+      'Или откройте эту справку на обоих телефонах и введите на одном из них '
+      'адрес, который показывает другой.';
+  @override
+  String thisPhone(String addresses) => 'Этот телефон: $addresses';
+  @override
+  String get otherAddress => 'Адрес другого телефона';
+  @override
+  String get addressInvalid => 'Введите адрес вида 192.168.1.23';
+  @override
+  String wantsToConnect(String name) => '$name хочет подключиться';
+  @override
+  String connectingTo(String name) => 'Подключение к $name';
+  @override
+  String get compareNumbers =>
+      'Проверьте, что оба телефона показывают одно и то же число';
+  @override
+  String get decline => 'Отклонить';
+  @override
+  String get sameNumber => 'Число совпадает';
+  @override
+  String waitingFor(String name) => 'Ожидание: $name…';
+  @override
+  String differentNumbers(String button) =>
+      'Разные числа означают, что между телефонами может быть другое '
+      'устройство: нажмите «$button».';
+  @override
+  String linkPacksNeeded(String from, String to, String size) =>
+      'Чтобы переводить $from → $to, скачайте $size языковых пакетов.';
+  @override
+  String get connected => 'Подключено';
+  @override
+  String get reconnecting => 'Повторное подключение…';
+  @override
+  String get disconnected => 'Отключено';
+  @override
+  String get headphones => 'Наушники';
+  @override
+  String headphonesPlaying(String name) =>
+      '$name: можно говорить, пока звучит перевод.';
+  @override
+  String get speakerPlaying =>
+      'Перевод звучит вслух. Подключите наушники, чтобы слушать его без '
+      'посторонних и одновременно говорить.';
+  @override
+  String get stopTranslation => 'Остановить перевод';
+  @override
+  String partnerLeft(String name) => '$name покинул разговор.';
+  @override
+  String get findPhones => 'Найти телефоны';
+}

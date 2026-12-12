@@ -18,7 +18,11 @@ import 'de.dart';
 import 'en.dart';
 import 'es.dart';
 import 'fr.dart';
+import 'it.dart';
+import 'nl.dart';
+import 'ru.dart';
 import 'sk.dart';
+import 'uk.dart';
 import 'strings_scope.dart';
 
 /// The code of the language the interface is shown in, given the [setting]
@@ -51,6 +55,10 @@ abstract class AppStrings {
     'de': GermanStrings(),
     'ca': CatalanStrings(),
     'sk': SlovakStrings(),
+    'it': ItalianStrings(),
+    'nl': DutchStrings(),
+    'ru': RussianStrings(),
+    'uk': UkrainianStrings(),
   };
 
   /// The decimal separator of the language.

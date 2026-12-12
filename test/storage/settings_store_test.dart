@@ -69,7 +69,7 @@ void main() {
     });
 
     test('an interface language the app lacks follows the phone', () {
-      for (final value in ['ru', '', 7, null, true]) {
+      for (final value in ['pl', '', 7, null, true]) {
         expect(
           AppSettings.fromJson({'interfaceLanguage': value}).interfaceLanguage,
           phoneInterfaceLanguage,

@@ -19,6 +19,10 @@ class GermanStrings extends AppStrings {
     'de': 'Deutsch',
     'ca': 'Katalanisch',
     'sk': 'Slowakisch',
+    'it': 'Italienisch',
+    'nl': 'Niederländisch',
+    'ru': 'Russisch',
+    'uk': 'Ukrainisch',
   };
 
   @override
@@ -131,8 +135,8 @@ class GermanStrings extends AppStrings {
   String get voiceTitle => 'Stimme';
   @override
   String get voiceHint =>
-      'Slowakisch hat nur eine weibliche Stimme und spricht immer mit ihr, '
-      'egal was Sie wählen.';
+      'Eine Sprache mit nur einer Stimme spricht immer mit ihr, egal was Sie '
+      'wählen.';
   @override
   String get voiceFemale => 'Weiblich';
   @override
