@@ -17,10 +17,6 @@
       "Bash(git switch:*)",
       "Bash(git commit:*)"
     ],
-    "ask": [
-      "Bash(git push:*)",
-      "Bash(gh pr merge:*)",
-      "Bash(adb install:*)"
-    ]
+    "ask": []
   }
 }
