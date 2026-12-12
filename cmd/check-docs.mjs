@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT_FILES = ["AGENTS.md", "CLAUDE.md", "DEVELOP.md", "ARCHITECTURE.md", "_agents/README.md"];
-const ROOT_DOCS = ["README.md", ...ROOT_FILES];
+const ROOT_DOCS = ["README.md", "ROADMAP.md", ...ROOT_FILES];
 const DOC_DIRS = ["_agents", "docs"];
 // "worktrees": git worktrees that agents create under .claude/worktrees are whole copies of the repository.
 const SKIP_DIRS = new Set([".dart_tool", "build", ".gradle", "Pods", ".idea", ".fvm", ".git", "node_modules", "dist", ".cache", ".tmp", ".build", "coverage", ".sdk", "models", "worktrees"]);
