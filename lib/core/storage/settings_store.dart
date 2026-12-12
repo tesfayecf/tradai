@@ -5,6 +5,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../catalog/catalog.dart';
 
+/// The interface language setting that follows the language of the phone.
+const String phoneInterfaceLanguage = 'phone';
+
 /// User settings, persisted as JSON.
 @immutable
 class AppSettings {
@@ -19,11 +22,13 @@ class AppSettings {
     this.handsFree = true,
     this.pause = PauseLength.normal,
     this.voice = VoiceGender.female,
+    this.interfaceLanguage = phoneInterfaceLanguage,
   });
 
   /// Reads settings from decoded JSON. Missing or unknown keys, values of the
   /// wrong type and language codes that are not in [Catalog.languages] fall
-  /// back to the defaults; the speed is clamped to [minSpeechSpeed] to
+  /// back to the defaults (a file from before the interface language existed
+  /// follows the phone); the speed is clamped to [minSpeechSpeed] to
   /// [maxSpeechSpeed].
   factory AppSettings.fromJson(Map<String, Object?> json) {
     const defaults = AppSettings();
@@ -52,6 +57,9 @@ class AppSettings {
         (v) => v.name == json['voice'],
         orElse: () => defaults.voice,
       ),
+      interfaceLanguage: json['interfaceLanguage'] == phoneInterfaceLanguage
+          ? phoneInterfaceLanguage
+          : language(json['interfaceLanguage'], defaults.interfaceLanguage),
     );
   }
 
@@ -84,6 +92,10 @@ class AppSettings {
   /// without a voice of that gender uses its other one.
   final VoiceGender voice;
 
+  /// The language of the interface: a code of [Catalog.languages], or
+  /// [phoneInterfaceLanguage] to follow the language of the phone.
+  final String interfaceLanguage;
+
   /// A copy with the given fields replaced.
   AppSettings copyWith({
     String? topLanguage,
@@ -93,6 +105,7 @@ class AppSettings {
     bool? handsFree,
     PauseLength? pause,
     VoiceGender? voice,
+    String? interfaceLanguage,
   }) => AppSettings(
     topLanguage: topLanguage ?? this.topLanguage,
     bottomLanguage: bottomLanguage ?? this.bottomLanguage,
@@ -101,6 +114,7 @@ class AppSettings {
     handsFree: handsFree ?? this.handsFree,
     pause: pause ?? this.pause,
     voice: voice ?? this.voice,
+    interfaceLanguage: interfaceLanguage ?? this.interfaceLanguage,
   );
 
   /// JSON representation.
@@ -112,6 +126,7 @@ class AppSettings {
     'handsFree': handsFree,
     'pause': pause.name,
     'voice': voice.name,
+    'interfaceLanguage': interfaceLanguage,
   };
 
   @override
@@ -123,7 +138,8 @@ class AppSettings {
       other.speechSpeed == speechSpeed &&
       other.handsFree == handsFree &&
       other.pause == pause &&
-      other.voice == voice;
+      other.voice == voice &&
+      other.interfaceLanguage == interfaceLanguage;
 
   @override
   int get hashCode => Object.hash(
@@ -134,6 +150,7 @@ class AppSettings {
     handsFree,
     pause,
     voice,
+    interfaceLanguage,
   );
 
   @override
