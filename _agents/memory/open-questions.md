@@ -27,9 +27,17 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   stated) and TEDxSK ("Creative Commons 3.0", variant not given); the punctuation model used News
   Crawl and OpenSubtitles; Opus-MT used OPUS. The owner decides whether a publisher's model licence
   is enough ([decision 0027](../decisions/0027-licences-of-the-models-and-native-libraries.md)).
-- **Licence files in our own releases (2026-12-12).** `models-2`, `asr-1` and `punct-1` state their
-  licence only in the release notes; Apache-2.0 and CC BY ask a redistributor to give the licence
-  text or a link with the files. Rationale for leaving them out: not documented.
+- **Licence files in our own releases: prepared, not yet uploaded (2026-12-12).** The licence
+  texts and a `NOTICE.md` per release are in `tool/licences/`, and
+  `tool/upload_release_licences.sh --upload` attaches them to `models-2`, `asr-1` and `punct-1`
+  (see DEVELOP.md, "Licence files of our releases"); until that is run, these releases state their
+  licence only in the release notes. Rationale for leaving them out at first: not documented.
+- **Revisions and notices of the originals of our own exports (2026-12-12).** The revision of the
+  Helsinki-NLP models behind `models-2` and of the `.nemo` file behind `asr-1` was not recorded
+  (only the punctuation model's is, in decision 0018), so the `NOTICE.md` files say "not recorded".
+  The model cards' own copyright lines and any `NOTICE` file of the originals were not read for
+  them; CC BY 4.0 asks to keep a copyright notice the creator supplies, and Apache-2.0 to carry on
+  an original's `NOTICE`.
 - **Notices of code inside the native libraries (2026-12-12).** The licences page shows ONNX
   Runtime's MIT notice, but not its `ThirdPartyNotices`, nor those of the code sherpa-onnx links
   statically (Kaldi feature and decoder code, OpenFst and others); not checked one by one.
