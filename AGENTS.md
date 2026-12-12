@@ -160,6 +160,7 @@ Index: [`README.md`](_agents/workflows/README.md).
 - [`README.md`](README.md): what the app does, language packs, build, licence.
 - [`DEVELOP.md`](DEVELOP.md): toolchain, running, tests (including model tests), definition of done.
 - [`ARCHITECTURE.md`](ARCHITECTURE.md): pipeline, isolates, memory budget, code layout.
+- [`ROADMAP.md`](ROADMAP.md): the steps to monetization and which are done.
 
 ## Working rules
 
@@ -170,7 +171,7 @@ Index: [`README.md`](_agents/workflows/README.md).
    ([workflow](_agents/workflows/deliver-a-change-by-pull-request.md)).
 3. **Record every significant decision** in `_agents/decisions/` before the change is delivered.
 4. **Update project memory** in `_agents/` (and `ARCHITECTURE.md`, `README.md`) in the same change
-   that makes it outdated.
+   that makes it outdated, and tick a step in [`ROADMAP.md`](ROADMAP.md) in the change that completes it.
 5. **PRDs are historical snapshots**: they live only in `_agents/prds/`, are never edited except for
    typos, and are never referenced from code, tests, scripts, configuration or comments.
 6. **No new dependency** without superseding [decision 0003](_agents/decisions/0003-minimal-dependencies-own-platform-code.md).
