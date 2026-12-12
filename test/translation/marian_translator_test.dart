@@ -8,7 +8,8 @@ import 'package:tradai/pipeline/translation/translator.dart';
 /// Source text and the greedy translation produced by the Python reference
 /// (`tool/opus_mt/reference.py`: transformers' `MarianTokenizer` with ONNX
 /// Runtime) for each model. The tiny models came from subtitles and sometimes
-/// start a line with a dialogue dash, as in en-es.
+/// start a line with a dialogue dash, as in en-es and en-it. The base en-uk
+/// model sometimes answers in Russian, as in its last case (decision 0033).
 const Map<String, List<(String, String)>> _cases = {
   'en-es': [
     ('Hello, how are you today?', 'Hola, ¿cómo estás hoy?'),
@@ -18,22 +19,6 @@ const Map<String, List<(String, String)>> _cases = {
     ),
     ('I don\'t understand.', '- No lo entiendo.'),
   ],
-  'en-de': [
-    ('Hello, how are you today?', 'Hallo, wie geht\'s dir heute?'),
-    (
-      'The train to Barcelona leaves at 5 pm.',
-      'Der Zug nach Barcelona fährt um 17 Uhr.',
-    ),
-    ('I don\'t understand.', 'Ich verstehe nicht.'),
-  ],
-  'en-fr': [
-    ('Hello, how are you today?', 'Bonjour, comment allez-vous aujourd\'hui ?'),
-    (
-      'The train to Barcelona leaves at 5 pm.',
-      'Le train pour Barcelone part à 17h.',
-    ),
-    ('I don\'t understand.', 'Je ne comprends pas.'),
-  ],
   'es-en': [
     ('¿Dónde está la estación de tren?', 'Where\'s the train station?'),
     (
@@ -41,19 +26,6 @@ const Map<String, List<(String, String)>> _cases = {
       'I\'d like a coffee with milk, please.',
     ),
     ('No entiendo.', 'I don\'t understand.'),
-  ],
-  'de-en': [
-    ('Wie spät ist es?', 'What time is it?'),
-    ('Ich verstehe nicht.', 'I don\'t understand.'),
-    (
-      'Der Zug nach Berlin fährt um fünf Uhr ab.',
-      'The train to Berlin leaves at 5 o\'clock.',
-    ),
-  ],
-  'fr-en': [
-    ('Où est la gare ?', 'Where\'s the station?'),
-    ('Je ne comprends pas.', 'I don\'t understand.'),
-    ('Je voudrais un café, s\'il vous plaît.', 'I\'d like a coffee, please.'),
   ],
   'en-ca': [
     ('Hello, how are you today?', 'Hola, com estàs avui?'),
@@ -117,6 +89,185 @@ const Map<String, List<(String, String)>> _cases = {
     ('Nerozumiem.', 'No entiendo.'),
     ('Poprosím si kávu s mliekom.', 'Café con leche, por favor.'),
     ('Dobrý deň, ako sa máte dnes?', 'Hola, ¿cómo estás hoy?'),
+  ],
+  'en-fr': [
+    ('Hello, how are you today?', 'Bonjour, comment êtes-vous aujourd\'hui ?'),
+    (
+      'The train to Barcelona leaves at 5 pm.',
+      'Le train jusqu\'à Barcelone part à 17h.',
+    ),
+    ('I don\'t understand.', 'Je ne comprends pas.'),
+  ],
+  'fr-en': [
+    ('Où est la gare ?', 'Where is the station?'),
+    ('Je ne comprends pas.', 'I don\'t understand.'),
+    (
+      'Je voudrais un café, s\'il vous plaît.',
+      'I would like a coffee, please.',
+    ),
+  ],
+  'en-de': [
+    ('Hello, how are you today?', 'Hallo, wie geht es dir heute?'),
+    (
+      'The train to Barcelona leaves at 5 pm.',
+      'Der Zug nach Barcelona fährt um 17 Uhr.',
+    ),
+    ('I don\'t understand.', 'Ich verstehe es nicht.'),
+  ],
+  'de-en': [
+    ('Wie spät ist es?', 'What time is it?'),
+    ('Ich verstehe nicht.', 'I don\'t understand.'),
+    (
+      'Der Zug nach Berlin fährt um fünf Uhr ab.',
+      'The train to Berlin departs at five o\'clock.',
+    ),
+  ],
+  'en-it': [
+    ('Hello, how are you today?', 'Salve, come stai oggi?'),
+    (
+      'The train to Barcelona leaves at 5 pm.',
+      'Il treno per Barcellona parte alle 17:00.',
+    ),
+    ('I don\'t understand.', '- Non capisco.'),
+  ],
+  'it-en': [
+    ('Dov\'è la stazione dei treni?', 'Where\'s the train station?'),
+    ('Non capisco.', 'I don\'t understand.'),
+    (
+      'Vorrei un caffè con latte, per favore.',
+      'I would like coffee with milk, please.',
+    ),
+  ],
+  'en-nl': [
+    ('Hello, how are you today?', 'Hallo, hoe gaat het vandaag?'),
+    (
+      'The train to Barcelona leaves at 5 pm.',
+      'De trein naar Barcelona vertrekt om 17.00 uur.',
+    ),
+    ('I don\'t understand.', 'Ik snap het niet.'),
+  ],
+  'nl-en': [
+    ('Waar is het treinstation?', 'Where is the train station?'),
+    ('Ik begrijp het niet.', 'I don\'t understand.'),
+    (
+      'Ik wil graag een koffie met melk, alstublieft.',
+      'I\'d like a coffee with milk, please.',
+    ),
+  ],
+  'en-ru': [
+    ('Hello, how are you today?', 'Привет, как ты сегодня?'),
+    (
+      'The train to Barcelona leaves at 5 pm.',
+      'Поезд в Барселону отправляется в 17:00.',
+    ),
+    ('I don\'t understand.', 'Я не понимаю.'),
+  ],
+  'ru-en': [
+    ('Где железнодорожный вокзал?', 'Where is the train station?'),
+    ('Я не понимаю.', 'I don\'t understand.'),
+    (
+      'Я бы хотел кофе с молоком, пожалуйста.',
+      'I\'d like coffee with milk, please.',
+    ),
+  ],
+  'en-uk': [
+    ('Hello, how are you today?', 'Привіт, як справи?'),
+    // Long sentences decode slightly differently with the app's ONNX Runtime
+    // (1.28) than with the reference's (1.32), as for en-sk.
+    ('Good morning.', 'Доброго ранку.'),
+    ('What time is it?', 'Котра година?'),
+    ('I don\'t understand.', 'Я не понимаю.'),
+  ],
+  'uk-en': [
+    ('Де залізничний вокзал?', 'Where\'s the train station?'),
+    ('Я не розумію.', 'I don\'t understand.'),
+    (
+      'Я б хотів каву з молоком, будь ласка.',
+      'I\'d like coffee with milk, please.',
+    ),
+  ],
+  // The direct pairs of decision 0033.
+  'sk-fr': [
+    ('Kde je vlaková stanica?', 'Où est la gare ?'),
+    ('Nerozumiem.', 'Je ne comprends pas.'),
+    ('Poprosím si kávu s mliekom.', 'Je vais prendre un café au lait.'),
+  ],
+  'fr-sk': [
+    ('Où est la gare ?', 'Kde je stanica?'),
+    ('Je ne comprends pas.', 'Nerozumiem.'),
+    ('Je voudrais un café, s\'il vous plaît.', '- Chcel by som kávu, prosím.'),
+  ],
+  'uk-es': [
+    ('Де залізничний вокзал?', '¿Dónde está la estación de trenes?'),
+    ('Я не розумію.', 'No entiendo.'),
+    (
+      'Я б хотів каву з молоком, будь ласка.',
+      'Me gustaría un café con leche, por favor.',
+    ),
+  ],
+  'es-uk': [
+    ('¿Dónde está la estación de tren?', 'Де залізнична станція?'),
+    ('No entiendo.', 'Я не розумію.'),
+    (
+      'Me gustaría un café con leche, por favor.',
+      'Я б хотів каву з молоком, будь ласка.',
+    ),
+  ],
+  'uk-ru': [
+    ('Де залізничний вокзал?', 'Где железнодорожная станция?'),
+    ('Я не розумію.', 'Я не понимаю.'),
+    (
+      'Я б хотів каву з молоком, будь ласка.',
+      'Я бы хотел кофе с молоком, пожалуйста.',
+    ),
+  ],
+  'ru-uk': [
+    ('Где железнодорожный вокзал?', 'Де залізничний вокзал?'),
+    ('Я не понимаю.', 'Я не розумію.'),
+    (
+      'Я бы хотел кофе с молоком, пожалуйста.',
+      'Я б хотів кави з молоком, будь ласка.',
+    ),
+  ],
+  'uk-de': [
+    ('Де залізничний вокзал?', 'Wo ist der Bahnhof?'),
+    ('Я не розумію.', 'Ich verstehe nicht.'),
+    (
+      'Я б хотів каву з молоком, будь ласка.',
+      'Ich hätte gern einen Kaffee mit Milch, bitte.',
+    ),
+  ],
+  'de-uk': [
+    ('Wie spät ist es?', 'Наскільки пізно?'),
+    ('Ich verstehe nicht.', 'Я не розумію.'),
+    (
+      'Der Zug nach Berlin fährt um fünf Uhr ab.',
+      'Поїзд до Берліна їде о п\'ятій ранку.',
+    ),
+  ],
+  'uk-it': [
+    ('Де залізничний вокзал?', 'Dov\'è la stazione ferroviaria?'),
+    ('Я не розумію.', 'Non capisco.'),
+    (
+      'Я б хотів каву з молоком, будь ласка.',
+      'Vorrei un caffe\' con latte, per favore.',
+    ),
+  ],
+  'uk-nl': [
+    ('Де залізничний вокзал?', 'Waar is het station?'),
+    ('Я не розумію.', 'Ik begrijp het niet.'),
+    (
+      'Я б хотів каву з молоком, будь ласка.',
+      'Ik wil koffie met melk, alsjeblieft.',
+    ),
+  ],
+  'nl-uk': [
+    ('Waar is het treinstation?', 'Де залізнична станція?'),
+    ('Ik begrijp het niet.', 'Я не розумію.'),
+    (
+      'Ik wil graag een koffie met melk, alstublieft.',
+      'Я хочу кави з молоком, будь ласка.',
+    ),
   ],
 };
 

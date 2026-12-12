@@ -8,15 +8,14 @@ import 'package:tradai/catalog/pack_store.dart';
 /// offers, from running `Catalog.packs.keys` on each revision of
 /// `lib/catalog/catalog.dart` (git history, 2026-12-12). Decision 0026 names
 /// the voices; the rest come from dropping Chinese and Russian (decision
-/// 0013) and from replacing the English and Catalan recognizers.
+/// 0013) and from replacing the English and Catalan recognizers. Russian's
+/// `asr-ru`, `mt-en-ru` and `mt-ru-en` are offered again (decision 0033): a
+/// phone that kept the old ones updates them like any outdated pack.
 const legacyPackIds = [
   'asr-en',
   'asr-omnilingual',
-  'asr-ru',
   'asr-zh',
-  'mt-en-ru',
   'mt-en-zh',
-  'mt-ru-en',
   'mt-zh-en',
   'voice-ca',
   'voice-ca-2',

@@ -82,14 +82,24 @@ void main() {
     });
 
     test('keeps the larger direction before the second recognizer', () {
-      // French and German translate through English: one direction is
-      // 277 MB, which leaves 4 MB too little for both recognizers.
-      final p = plan('fr', 'de');
-      final direction = Catalog.directionNeed('fr', 'de');
+      // Catalan and Ukrainian translate through English, and Catalan's
+      // recognizer brings its punctuation model: Catalan → Ukrainian (a tiny
+      // and a base model and the Ukrainian voice) leaves too little for both
+      // recognizers. French and German fit since their tiny models
+      // (decision 0033).
+      final p = plan('ca', 'uk');
+      final direction = Catalog.directionNeed('ca', 'uk');
       expect(p.speak, direction);
       expect(
         p.listen,
-        lessThan(Catalog.memoryNeeds('fr', 'de', useNemotron: false).listen),
+        lessThan(Catalog.memoryNeeds('ca', 'uk', useNemotron: false).listen),
+      );
+      final frDe = plan('fr', 'de');
+      expect(
+        frDe.listen,
+        greaterThanOrEqualTo(
+          Catalog.memoryNeeds('fr', 'de', useNemotron: false).listen,
+        ),
       );
     });
 
