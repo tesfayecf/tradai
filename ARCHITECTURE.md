@@ -189,7 +189,7 @@ punctuation model to the 142 MB recognizer.
 
 | Path | Contents |
 | --- | --- |
-| `lib/main.dart`, `lib/app/` | Entry point, `MaterialApp`, theme, startup, `AppServices` (device tier, budgets, stores), what the licences screen adds to the Dart packages (`licences.dart`) |
+| `lib/main.dart`, `lib/app/` | Entry point, `MaterialApp`, theme, startup, `AppServices` (device tier, budgets, stores), what the licences screen adds to the Dart packages (`licences.dart`; `sherpa_onnx_notices.dart` for the code inside sherpa-onnx; ONNX Runtime's notices are the asset `assets/licences/onnxruntime-third-party-notices.txt`) |
 | `lib/conversation/` | `ConversationController`, turns, and the ports it depends on (`AudioPort`, `ListenEngine`, `SpeakEngine`, `PartnerLink` for the other phone) with adapters to the workers; the cross-talk guard |
 | `lib/link/` | The link between two phones: `LinkService`, `LinkConnection`, handshake, frames, session messages, the discovery port, addresses, and `crypto/` (SHA-256, HKDF, X25519, ChaCha20-Poly1305) |
 | `lib/core/platform/` | `NativeBridge`: method channel `tradai/native`, event channels `tradai/mic`, `tradai/import`, `tradai/link` and `tradai/route` |

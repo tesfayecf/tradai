@@ -30,9 +30,14 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **Licence files in our own releases (2026-12-12).** `models-2`, `asr-1` and `punct-1` state their
   licence only in the release notes; Apache-2.0 and CC BY ask a redistributor to give the licence
   text or a link with the files. Rationale for leaving them out: not documented.
-- **Notices of code inside the native libraries (2026-12-12).** The licences page shows ONNX
-  Runtime's MIT notice, but not its `ThirdPartyNotices`, nor those of the code sherpa-onnx links
-  statically (Kaldi feature and decoder code, OpenFst and others); not checked one by one.
+- **Notices of the native libraries: what could not be verified (2026-12-12).** The licences page
+  now shows ONNX Runtime's whole `ThirdPartyNotices.txt` and a notice for each library sherpa-onnx
+  links ([decision 0028](../decisions/0028-notices-of-the-code-inside-the-native-libraries.md)).
+  Not known: which of the 67 ONNX Runtime components `csukuangfj/onnxruntime-libs` compiled into
+  its build (so none is dropped); whether `armeabi-v7a`, `x86` and `x86_64` are built from the same
+  sources (only the arm64 libraries were opened); the exact Eigen and KISS FFT versions in the
+  stripped library (taken from sherpa-onnx's `cmake` files). A new `sherpa_onnx` version needs the
+  audit redone; a test fails until then.
 - **GPL and ad SDKs (2026-12-12).** Bundling a proprietary SDK (AdMob) in a GPL-3.0 app is a
   licence conflict, and the phonemizer's authors cannot be asked for an exception. Monetizing with
   ads needs a phonemizer that is not GPL; none covers Catalan, Slovak or German (checked
