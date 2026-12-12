@@ -1,11 +1,14 @@
-"""Exports a NeMo RNNT (Conformer-Transducer) .nemo model to the sherpa-onnx offline NeMo transducer layout.
+"""Exports a NeMo RNNT .nemo model to the sherpa-onnx offline NeMo transducer layout.
 
-Writes encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx and tokens.txt (and the float models,
-which the app does not use) into OUT_DIR. Adapted from sherpa-onnx
+The model is a Conformer-Transducer or the transducer branch of a hybrid (transducer and CTC)
+FastConformer. Writes encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx and tokens.txt (and the
+float models, which the app does not use) into OUT_DIR. SOURCE_URL, the model's page, goes into the
+encoder's metadata. Adapted from sherpa-onnx
 scripts/nemo/fast-conformer-hybrid-transducer-ctc/export-onnx-transducer-non-streaming.py. See
-DEVELOP.md, "Exporting the Catalan recognizer".
+DEVELOP.md, "Exporting the Catalan and French recognizers".
 
-    python -I tool/nemo/export_transducer.py stt_ca-es_conformer_transducer_large.nemo OUT_DIR
+    python -I tool/nemo/export_transducer.py stt_ca-es_conformer_transducer_large.nemo OUT_DIR \
+        https://huggingface.co/projecte-aina/stt_ca-es_conformer_transducer_large
 """
 import os
 import sys
@@ -28,10 +31,14 @@ def add_meta_data(filename, meta_data):
 
 
 @torch.no_grad()
-def main(nemo_file, out):
+def main(nemo_file, out, url):
     os.makedirs(out, exist_ok=True)
     os.chdir(out)
     model = nemo_asr.models.ASRModel.restore_from(nemo_file, map_location="cpu")
+    hybrid = isinstance(model, nemo_asr.models.EncDecHybridRNNTCTCBPEModel)
+    if hybrid:  # export only the transducer branch
+        model.change_decoding_strategy(decoder_type="rnnt")
+        model.set_export_config({"decoder_type": "rnnt"})
     model.eval()
     with open("tokens.txt", "w", encoding="utf-8") as f:
         for i, s in enumerate(model.joint.vocabulary):
@@ -51,11 +58,12 @@ def main(nemo_file, out):
         "pred_hidden": model.decoder.pred_hidden,
         "subsampling_factor": cfg.encoder.subsampling_factor,
         "feat_dim": cfg.preprocessor.features,
-        "model_type": "EncDecRNNTBPEModel",
+        "model_type": "EncDecHybridRNNTCTCBPEModel" if hybrid else "EncDecRNNTBPEModel",
         "version": "1",
         "model_author": "NeMo",
-        "url": "https://huggingface.co/projecte-aina/stt_ca-es_conformer_transducer_large",
-        "comment": "Exported with tool/nemo/export_transducer.py",
+        "url": url,
+        "comment": "Exported with tool/nemo/export_transducer.py"
+        + (", transducer branch only" if hybrid else ""),
     }
     add_meta_data("encoder.onnx", meta_data)
     for m in ["encoder", "decoder", "joiner"]:
@@ -66,4 +74,4 @@ def main(nemo_file, out):
 
 
 if __name__ == "__main__":
-    main(os.path.abspath(sys.argv[1]), sys.argv[2])
+    main(os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3])
