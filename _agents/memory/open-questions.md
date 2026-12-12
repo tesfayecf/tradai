@@ -13,15 +13,18 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   measured, on the development machine. Catalan's voice is x_low (16 kHz); the retrained medium
   one read back worse. Slovak and the retrained voices of Spanish, French and German need a
   listening test and an ARM measurement.
-- **Kroko recognizers are not licensed for commercial use (2026-12-12).** `asr-es`, `asr-fr` and
-  `asr-de` are Kroko `.onnx` models offered "free for non-commercial use", with no licence
-  published; only Kroko's later `.data` models are CC BY-SA, in a container sherpa-onnx does not
-  read. This conflicts with the non-goal in [project context](project-context.md) and blocks any
-  monetization ([decision 0027](../decisions/0027-licences-of-the-models-and-native-libraries.md)).
-  Candidates whose card states a commercial licence (2026-12-12), all offline recognizers in
-  sherpa-onnx's `asr-models` release: `nvidia/canary-180m-flash` (en, de, es, fr; CC BY 4.0; 153 MB
-  int8), `nvidia/parakeet-tdt-0.6b-v3` (CC BY 4.0; 487 MB int8), `facebook/omniASR-CTC-300M`
-  (Apache-2.0; 292 MB int8). None measured for word errors, timing or memory yet.
+- **Spanish captions without accents (2026-12-12).** The Spanish FastConformer often leaves out
+  accents ("volveria", "reunion", "mas") and writes old contractions ("desta", "deste"): about 0.6
+  of its 0.7 points of extra word errors against Kroko. The translations are as good as Kroko's, but
+  the captions show them. A table of accented forms from the Spanish Opus-MT SentencePiece model's
+  frequencies would fix common words, not rarer verb forms; not built
+  ([decision 0032](../decisions/0032-nvidia-fastconformer-replaces-kroko.md)). French drops some
+  too ("plait").
+- **French–German reloads a recognizer on the standard tier (2026-12-12).** Its larger direction
+  (French → English → German and the voice, 277 MB) leaves 268 MB for two 136 MB recognizers, so
+  each change of speaker loads one (about 0.4 s on x86, unmeasured on ARM). Every other pair keeps
+  both ([decision 0032](../decisions/0032-nvidia-fastconformer-replaces-kroko.md)). A pair that
+  does not fit now reloads a translation model or a voice per turn instead, while the person talks.
 - **Training data of the Slovak recognizer, unverified (2026-12-12).** The owner accepted a
   publisher's model licence as enough ([decision 0031](../decisions/0031-a-publishers-model-licence-is-enough.md)),
   but the licence of the scraped Greenie audiobooks is still not stated, the variant of the TEDxSK
@@ -88,11 +91,12 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   `ACCESS_LOCAL_NETWORK` (nearby devices group) to find and reach the other phone; the app targets
   36 and does not ask for it.
 
-- **Offline recognizers on a phone (2026-12-06, updated 2026-12-08).** English (Parakeet) and Catalan
-  re-decode the buffer for captions (every 0.75 s) and decode once for the final text; English decodes
-  utterances over 8 s in windows that shrink on a slow device
-  ([decisions 0019](../decisions/0019-final-text-without-waiting.md) and
-  [0021](../decisions/0021-decode-long-english-utterances-in-windows.md)). On the development machine
+- **Offline recognizers on a phone (2026-12-06, updated 2026-12-12).** English (Parakeet), Spanish,
+  French, German (FastConformers) and Catalan re-decode the buffer for captions (every 0.75 s) and decode
+  once for the final text; all but Catalan decode utterances over 8 s in windows that shrink on a slow device
+  ([decisions 0019](../decisions/0019-final-text-without-waiting.md),
+  [0021](../decisions/0021-decode-long-english-utterances-in-windows.md) and
+  [0032](../decisions/0032-nvidia-fastconformer-replaces-kroko.md)). On the development machine
   the final text is ready as the detector ends the utterance, because it is decoded during the pause.
   **Nothing is measured on an ARM phone.** A simulation that slows every processing time
   (`tool/bench/final_latency.dart`, the slowdown argument; it assumes the work scales linearly) says: Catalan
@@ -100,8 +104,9 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   on sentences and up to 16 times slower on short turns, and 11 % more on sentences at 16 times (501
   against 452 ms), with a p90 above the old one from 8 times. Measure the real factor (seconds of
   Parakeet decoding per second of audio: 0.011 on the development machine) and the wait. If English
-  is slower on a phone than the old Kroko was: lower the windows' floor (0.5 now) or the caption share,
-  more decoder threads (4 are 10 % faster than 2 on x86) or Kroko English for the standard tier.
+  is slower on a phone than the old Kroko was: lower the windows' floor (0.5 now), the caption share
+  or more decoder threads (4 are 10 % faster than 2 on x86); Kroko English is not an option, it is
+  not licensed ([decision 0027](../decisions/0027-licences-of-the-models-and-native-libraries.md)).
 - **Anticipating the end in a noisy room (2026-12-08).** The segmenter calls a pause quiet when a frame's
   RMS is below 12 % of the utterance's loudest frame and below 0.02 ([decision 0019](../decisions/0019-final-text-without-waiting.md)).
   In a room with white noise at 0.02 RMS no pause qualifies and the English final text waits its whole

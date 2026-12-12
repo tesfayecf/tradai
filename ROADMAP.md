@@ -24,10 +24,11 @@ release. Details belong in the linked decision records and in
 - [x] **3. Attributions and the source code in the app** (Blocker, S): every pack's licence and source
   page, the licence texts, the ONNX Runtime notice and the source code address on the licences page.
   Done 2026-12-12: [PR #12](https://github.com/tesfayecf/tradai/pull/12).
-- [ ] **3a. Replace the Kroko recognizers** for Spanish, French and German (Blocker, M–L). They are
-  offered for non-commercial use only and no licence has been published for them. Candidates with
-  verified licences: Canary 180M Flash (CC BY 4.0), Parakeet 0.6B v3 (CC BY 4.0), Omnilingual 300M
-  (Apache-2.0); measure accuracy, speed and memory before choosing.
+- [x] **3a. Replace the Kroko recognizers** for Spanish, French and German (Blocker, M–L). They were
+  offered for non-commercial use only and no licence had been published for them. Done 2026-12-12:
+  NVIDIA's FastConformers (CC BY 4.0), measured against Kroko for word errors, translation, the wait
+  and memory ([decision 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md));
+  French and German recognize better, Spanish translates as well but its captions lack some accents.
 - [x] **3b. Licence files in our own releases** `models-2`, `asr-1` and `punct-1` (High, S). Done
   2026-12-12 ([PR #13](https://github.com/tesfayecf/tradai/pull/13)): the licence text and a `NOTICE.md` are attached to each release
   (`tool/upload_release_licences.sh`, [DEVELOP.md](DEVELOP.md#licence-files-of-our-releases)).

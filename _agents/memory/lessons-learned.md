@@ -102,3 +102,9 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
 - **`ensureVisible` moves a list on the next frame (2026-12-08).** `scrollUntilVisible` does not
   drag when the target is already built in the list's cache extent, off screen, and the jump it
   ends with shows only after a frame: pump before tapping the target.
+- **Judge a recognizer by its translation too (2026-12-12).** The Spanish FastConformer made 0.7
+  points more word errors than Kroko over the whole FLEURS test set, a significant gap, yet the
+  app's translator turned both into equally good English (chrF 52.32 against 52.45). Most of the gap
+  was missing accents, which word errors count and the translator ignores. FLEURS sentences are the
+  same in every language, so a recognizer's text can be translated and scored against another
+  language's references ([decision 0032](../decisions/0032-nvidia-fastconformer-replaces-kroko.md)).
