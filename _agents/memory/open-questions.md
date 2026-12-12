@@ -155,6 +155,14 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   gRPC `streamAudio` peaks around -27 dBFS (about -40 dBFS RMS) at any media volume. Not checked on
   a phone whether the app's playback level is low.
 
+- **The emulator's microphone stops after the first playback (2026-12-12).** In the end-to-end
+  test of 0.2.0 the audio HAL logged `pcm_readi failed ... I/O error` from the moment the first
+  translation stopped playing, and every later turn heard nothing (en→es and ca→sk passed, es→en and
+  sk→ca failed). The 0.1.8 APK failed the same way on the same emulator (9 failures against 6), and
+  nothing in the audio code changed between them, so it looks like the emulator, not the app. Not
+  found: why, or whether a phone's microphone ever does the same. The device test, which skips the
+  microphone, passed.
+
 - **Turn-taking thresholds (2026-12-06).** Hands-free turn-taking and its thresholds
   ([decision 0011](../decisions/0011-hands-free-turn-taking-and-one-button-per-moment.md)) are
   not tried with real users:

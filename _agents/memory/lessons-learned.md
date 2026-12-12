@@ -108,3 +108,9 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
   was missing accents, which word errors count and the translator ignores. FLEURS sentences are the
   same in every language, so a recognizer's text can be translated and scored against another
   language's references ([decision 0032](../decisions/0032-nvidia-fastconformer-replaces-kroko.md)).
+- **Give the end-to-end test only the packs it needs (2026-12-12).** `tool/e2e/run.sh` pushes every
+  pack in the folder it is given, so a working folder of several GB filled the emulator's data disk
+  and the import failed with `ENOSPC`. Hard-link the listed packs into a folder of their own
+  (`cp -al`). A packs folder left on the emulator by an earlier install belongs to that install's
+  user id; the new install cannot list it and the app does not start ("Permission denied"), so
+  delete it as root after an uninstall that did not clean it.
