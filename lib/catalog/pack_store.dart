@@ -4,6 +4,18 @@ import '../core/download/downloader.dart';
 import 'catalog.dart';
 import 'pack_installer.dart';
 
+/// A pack folder on disk that the catalog no longer offers.
+class ObsoletePack {
+  /// Creates an [ObsoletePack].
+  const ObsoletePack(this.id, this.bytes);
+
+  /// Name of the folder in the packs folder, the id the pack once had.
+  final String id;
+
+  /// Bytes used on disk.
+  final int bytes;
+}
+
 /// Installed packs and running installations, for the UI.
 ///
 /// Wraps a [PackInstaller]. Listeners are told about every state change at
@@ -15,6 +27,7 @@ class PackStore extends ChangeNotifier {
 
   final PackInstaller _installer;
   final Set<String> _installed = {};
+  List<ObsoletePack> _obsolete = const [];
   final Map<String, InstallProgress> _progress = {};
   final Map<String, String> _errors = {};
   final Map<String, CancelSignal> _running = {};
@@ -31,8 +44,21 @@ class PackStore extends ChangeNotifier {
     _installed
       ..clear()
       ..addAll(found);
+    _obsolete = [
+      for (final name in _installer.installedFolderNames())
+        if (!Catalog.packs.containsKey(name))
+          ObsoletePack(name, _installer.diskUsage(name)),
+    ];
     _notify();
   }
+
+  /// Installed pack folders that are not in [Catalog.packs]: packs an earlier
+  /// version offered and a later one replaced or dropped. Nothing uses them;
+  /// the user decides whether to delete them ([removeObsolete]).
+  List<ObsoletePack> get obsolete => _obsolete;
+
+  /// Bytes the [obsolete] packs use together.
+  int get obsoleteBytes => _obsolete.fold(0, (sum, p) => sum + p.bytes);
 
   /// Whether the pack [id] is installed.
   bool isInstalled(String id) => _installed.contains(id);
@@ -82,6 +108,27 @@ class PackStore extends ChangeNotifier {
     _progress.remove(id);
     _errors.remove(id);
     _notify();
+  }
+
+  /// Deletes the obsolete pack [id]. Does nothing for an id that is not in
+  /// [obsolete] or that the catalog offers, so a current pack is never
+  /// deleted through this method.
+  Future<void> removeObsolete(String id) async {
+    if (Catalog.packs.containsKey(id)) return;
+    if (!_obsolete.any((p) => p.id == id)) return;
+    await _installer.remove(id);
+    _obsolete = [
+      for (final p in _obsolete)
+        if (p.id != id) p,
+    ];
+    _notify();
+  }
+
+  /// Deletes every obsolete pack.
+  Future<void> removeAllObsolete() async {
+    for (final pack in List.of(_obsolete)) {
+      await removeObsolete(pack.id);
+    }
   }
 
   /// Returns whether the pack is installed afterwards.
