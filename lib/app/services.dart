@@ -172,12 +172,12 @@ class AppServices {
 
 bool _licencesRegistered = false;
 
-/// Adds the model packs, the licences they name and ONNX Runtime to the
-/// licences page ([appLicenceEntries]). Does nothing after the first call.
+/// Adds the model packs, the licences they name and the native libraries to
+/// the licences page ([allLicenceEntries]). Does nothing after the first call.
 void registerModelLicences() {
   if (_licencesRegistered) return;
   _licencesRegistered = true;
-  LicenseRegistry.addLicense(() => Stream.fromIterable(appLicenceEntries()));
+  LicenseRegistry.addLicense(allLicenceEntries);
 }
 
 /// Gives widgets access to the [AppServices].

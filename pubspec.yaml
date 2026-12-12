@@ -24,3 +24,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # ONNX Runtime's ThirdPartyNotices.txt (licences page; not a model).
+    - assets/licences/onnxruntime-third-party-notices.txt
