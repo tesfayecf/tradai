@@ -10,7 +10,7 @@ iOS can follow ([decision 0004](_agents/decisions/0004-android-first-ios-later.m
 A cascade of small specialist models, one stage after another:
 
 ```
-mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Nemotron, offline Parakeet and Conformer)
+mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer and Conformer, streaming Zipformer / Nemotron)
         ▲                                            │ partial text ─► live caption
         │ muted while speaking                       ▼ final text at end of utterance
                                                      (Catalan: + punctuation and capitals)
@@ -22,12 +22,14 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   (a 0.6 s pre-roll is fed to the recognizer so the first word is not cut) and when the utterance
   ends (0.8 s of silence by default; 0.5 or 1.3 s in the settings). A streaming recognizer then gets 0.8 s of silence padding (1.1 s with the
   0.5 s pause) so the last syllables are decoded, and a fresh stream is created for the next utterance.
-- **Speech recognition:** sherpa-onnx `OnlineRecognizer`, one streaming transducer per language
-  (Zipformer) for Spanish, French and German, decoded with `modified_beam_search` (8 active paths;
-  Nemotron, which the beam hurt, uses greedy search,
-  [decision 0017](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)).
-  English uses the offline NeMo Parakeet-TDT 110M, which writes capitals and punctuation, through
-  the same buffered path as Catalan. On devices with at least 6 GB of RAM, the multilingual Nemotron 3.5 streaming model can
+- **Speech recognition:** English, Spanish, French and German use offline NeMo FastConformer
+  transducers of about 110 M parameters, which write capitals and punctuation: Parakeet-TDT 110M for English
+  ([decision 0017](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)) and
+  NVIDIA's `stt_<language>_fastconformer_hybrid_large_pc` for the other three, of which only the
+  transducer branch is used ([decision 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)).
+  They run through the same buffered path as Catalan. Streaming transducers (sherpa-onnx
+  `OnlineRecognizer`) are decoded with `modified_beam_search` (8 active paths; Nemotron, which the
+  beam hurt, uses greedy search). On devices with at least 6 GB of RAM, the multilingual Nemotron 3.5 streaming model can
   replace them (not for Catalan, which Nemotron lacks, nor Slovak, where it is less accurate); the language is set per stream with the
   `language` option ([decision 0005](_agents/decisions/0005-speech-models-and-tiers.md)).
   Slovak has its own streaming Zipformer2 from Hugging Face
@@ -36,9 +38,10 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (streaming Zipformer / Ne
   `nemo_transducer`, [decision 0016](_agents/decisions/0016-a-faster-recognizer-for-catalan.md)): `OfflineBufferedRecognizer` implements the same `StreamingRecognizer`
   interface by buffering the utterance's audio, re-decoding the buffer for a live caption at
   most once per 0.75 s of new audio and only while captions have taken less than a share of the time
-  heard so far (a sixth for English, a tenth for Catalan), and decoding it once more at the end (or
-  earlier, see below). English, whose word errors were measured not to rise with it, decodes an
-  utterance longer than 8 s in windows: the tokens with 4 s of audio after them are committed, the
+  heard so far (a sixth for English, Spanish, French and German, a tenth for Catalan), and decoding it
+  once more at the end (or earlier, see below). English, Spanish, French and German decode an
+  utterance longer than 8 s in windows (English loses no words with them, the other three 0.1 to 0.3
+  points, Catalan too many to use them): the tokens with 4 s of audio after them are committed, the
   buffer is cut 3 s before the first token that is not, and later decodes cover only that window;
   on a device that decodes such a window in more than the 0.6 s the pause leaves, the three numbers
   shrink in proportion, to half at the most
@@ -180,10 +183,14 @@ speak isolate. Loading a model that does not fit evicts the least recently used 
 larger than the whole budget is still loaded alone: only Nemotron (about 680 MB) is, and it is
 offered only on the high tier. The split is a default: `DeviceTier.budgetsFor` gives the listen
 isolate what the chosen pair's recognizers and punctuation model need (`Catalog.memoryNeeds`) as long
-as the translators and voices still fit in the rest of the tier's budget, and the controller sends
-the result with `setBudget` to both workers when the pair changes. Example: English (Parakeet,
-131 MB) and Spanish (streaming) together exceed 234 MB, and a Catalan pair adds the 36 MB
-punctuation model to the 142 MB recognizer.
+as the speak isolate keeps room for the larger of its two directions (`Catalog.directionNeed`: the
+route's translation models and the target's voice), and the controller sends the result with
+`setBudget` to both workers when the pair changes. The recognizers come first because nothing can load
+one ahead of the speech it must hear, while the speak isolate loads a direction's models while its
+speaker talks ([decision 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)).
+Example: two FastConformers (136 MB each) exceed the 245 MB share, and a Catalan pair adds the 36 MB
+punctuation model to the 142 MB recognizer. On the standard tier only French–German, whose larger
+direction goes through English, still cannot keep both recognizers.
 
 ## Code layout
 

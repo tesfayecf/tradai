@@ -34,7 +34,7 @@ void main() {
         standard.budgetsFor(a, b, useNemotron: false);
 
     test('keeps the fixed shares when the recognizers fit', () {
-      for (final (a, b) in [('en', 'sk'), ('ca', 'sk'), ('es', 'sk')]) {
+      for (final (a, b) in [('en', 'sk'), ('es', 'sk'), ('fr', 'sk')]) {
         final p = plan(a, b);
         expect(p.listen, standard.listenBudgetBytes, reason: '$a $b');
         expect(p.speak, standard.speakBudgetBytes, reason: '$a $b');
@@ -49,6 +49,48 @@ void main() {
         expect(p.speak, greaterThanOrEqualTo(need.speak), reason: '$a $b');
         expect(p.listen + p.speak, standard.budgetBytes);
       }
+    });
+
+    test('keeps both recognizers loaded when the speak side can hold its '
+        'larger direction (decision 0032)', () {
+      // Two offline recognizers (272 MB) against a 245 MB share, with a
+      // speak side that needs more than the rest: it keeps one direction and
+      // loads the other while its speaker talks.
+      for (final (a, b) in [
+        ('en', 'fr'),
+        ('en', 'de'),
+        ('es', 'fr'),
+        ('es', 'de'),
+        ('fr', 'ca'),
+        ('ca', 'sk'),
+      ]) {
+        final need = Catalog.memoryNeeds(a, b, useNemotron: false);
+        final p = plan(a, b);
+        expect(p.listen, greaterThanOrEqualTo(need.listen), reason: '$a $b');
+        expect(
+          p.speak,
+          greaterThanOrEqualTo(Catalog.directionNeed(a, b)),
+          reason: '$a $b',
+        );
+        expect(
+          p.speak,
+          greaterThanOrEqualTo(Catalog.directionNeed(b, a)),
+          reason: '$a $b',
+        );
+        expect(p.listen + p.speak, standard.budgetBytes);
+      }
+    });
+
+    test('keeps the larger direction before the second recognizer', () {
+      // French and German translate through English: one direction is
+      // 277 MB, which leaves 4 MB too little for both recognizers.
+      final p = plan('fr', 'de');
+      final direction = Catalog.directionNeed('fr', 'de');
+      expect(p.speak, direction);
+      expect(
+        p.listen,
+        lessThan(Catalog.memoryNeeds('fr', 'de', useNemotron: false).listen),
+      );
     });
 
     test('never takes the listen share below the fixed one', () {
