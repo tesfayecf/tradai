@@ -38,6 +38,9 @@ silently removes the protection).
   English uses the offline Parakeet, streaming recognizers use beam search (Nemotron greedy), Catalan text gets punctuation
   from a small model, and the listen and speak memory budgets follow the pair
   ([decisions 0017 and 0018](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)).
+  Spanish, French and German use NVIDIA's offline FastConformers (CC BY 4.0; French is our own export),
+  decoded in windows like English, and the memory plan keeps both recognizers of a pair first
+  ([decision 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)).
 - Piper voices need phonemes from `piper_phonemize`; sherpa-onnx 2.0 ignores `dataDir`
   ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)). The app is GPL-3.0-or-later.
 - The toolchain is self-contained in `.sdk/` (Flutter, Android SDK, JDK, pub cache, Gradle home):
@@ -142,6 +145,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0029 large downloads and unused packs](_agents/decisions/0029-advice-before-large-downloads-and-removing-unused-packs.md) | Changing the Wi-Fi advice, the size threshold, or how packs the catalog dropped are listed and deleted |
 | [0030 the interface in the languages of the app](_agents/decisions/0030-the-interface-in-the-languages-of-the-app.md) | Adding or changing any text the person reads, the interface language setting, or adding a language |
 | [0031 a publisher's licence is enough](_agents/decisions/0031-a-publishers-model-licence-is-enough.md) | Judging a model by the data it was trained on, or adding a model whose card names unclear data |
+| [0032 FastConformer replaces Kroko](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md) | Changing the Spanish, French or German recognizer, the windows of an offline recognizer, or how the memory plan splits a pair that does not fit |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

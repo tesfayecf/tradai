@@ -36,8 +36,9 @@ other directly and encrypted; nothing goes through the internet
 
 ## How it works
 
-Voice detection (Silero VAD) → speech recognition (streaming Zipformer, or Nemotron 3.5 on phones
-with 6 GB of RAM or more; offline Parakeet for English and an offline Conformer with punctuation for Catalan) → translation
+Voice detection (Silero VAD) → speech recognition (NVIDIA's offline FastConformers for English,
+Spanish, French and German, an offline Conformer with punctuation for Catalan, a streaming Zipformer
+for Slovak, or Nemotron 3.5 on phones with 6 GB of RAM or more) → translation
 (Opus-MT) → speech synthesis (Piper voices). The app mutes
 the microphone while it speaks, except on a linked phone with headphones. Details:
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
@@ -45,7 +46,7 @@ the microphone while it speaks, except on a linked phone with headphones. Detail
 ## Language packs
 
 Models are not in the app; they are downloaded once per language from the packs screen (about
-440 MB for English and Spanish, up to 700 MB for the largest pair; the Nemotron recognizer that phones
+390 MB for English and Spanish, up to 840 MB for the largest pair; the Nemotron recognizer that phones
 with 6 GB of RAM or more can use is another 475 MB). A download of 50 MB or more on mobile data asks for
 confirmation first and recommends Wi-Fi; packs an older version left on the phone, which nothing uses
 any more, are listed under "No longer used" on the packs screen and can be deleted there. On a phone without internet, prepare them on a computer, copy the
@@ -77,8 +78,8 @@ GPL-3.0-or-later ([`LICENSE`](LICENSE)), because the phonemizer it uses (piper-p
 espeak-ng) is GPL-3.0. The language models have their own licences, listed in the app under
 Settings → Licences. Opus-MT models are Apache-2.0 by the University of Helsinki (Helsinki-NLP),
 except `en-de`, which is CC-BY-4.0, according to their Hugging Face model cards. The recognizers are
-CC BY 4.0 (Parakeet, the Catalan and Slovak models) or OpenMDW-1.1 (Nemotron); the Spanish, French
-and German ones are Kroko models offered for non-commercial use only, with no licence published.
+CC BY 4.0 (NVIDIA's Parakeet and FastConformers, the Catalan and Slovak models) or OpenMDW-1.1
+(Nemotron) ([decision 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)).
 Voice detection is MIT (Silero) and Catalan punctuation Apache-2.0
 ([decision 0027](_agents/decisions/0027-licences-of-the-models-and-native-libraries.md)). The same
 page shows the notices of ONNX Runtime and of the code inside the speech libraries

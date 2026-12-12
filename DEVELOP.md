@@ -62,7 +62,7 @@ ONNX Runtime and piper-phonemize from the pub cache. Install the packs once, the
 the helper, which sets the `TRADAI_*` environment variables the tests read:
 
 ```bash
-dart run tool/fetch_packs.dart models/tradai-packs vad-silero-v5 asr-en-2 asr-es voice-en-3 voice-en-male-2 voice-es-3 voice-fr-2 voice-fr-male-2 voice-de-2 voice-de-female-2 voice-ca-male \
+dart run tool/fetch_packs.dart models/tradai-packs vad-silero-v5 asr-en-2 asr-es-2 asr-fr-2 asr-de-2 voice-en-3 voice-en-male-2 voice-es-3 voice-fr-2 voice-fr-male-2 voice-de-2 voice-de-female-2 voice-ca-male \
   mt-en-es mt-es-en mt-en-fr mt-fr-en mt-en-de mt-de-en \
   asr-ca asr-sk punct-romance voice-ca-3 voice-sk-2 mt-en-ca mt-ca-en mt-es-ca mt-ca-es mt-en-sk mt-sk-en mt-sk-es
 dart run tool/fetch_packs.dart models/tradai-packs asr-nemotron-3.5-streaming   # optional, 475 MB
@@ -74,8 +74,9 @@ What they check:
 
 - Translation: tokens and output text equal what Hugging Face's `MarianTokenizer` and a Python
   ONNX Runtime greedy decode produce, for all ten directions.
-- Speech: a sentence synthesized by a Piper voice is recognized again (English, Spanish, Nemotron,
-  Catalan through its offline Conformer, Slovak through its streaming Zipformer), and a
+- Speech: a sentence synthesized by a Piper voice is recognized again (English, Spanish, French and
+  German through their offline NeMo models, Nemotron, Catalan through its offline Conformer, Slovak
+  through its streaming Zipformer), and a
   Spanish → French request
   goes through translation and synthesis in the speak isolate.
 
@@ -102,8 +103,8 @@ take the same FLEURS folder as `models/fleurs-sk` ([decision 0025](_agents/decis
 `noise_wer.py` also needs the denoisers of the sherpa-onnx `speech-enhancement-models` release in
 `models/denoise`.
 
-`asr_bench.py` compares recognizer packs (streaming transducers, offline NeMo transducers,
-Omnilingual) on FLEURS: word error rate, compute per second of audio and the wait for the final text
+`asr_bench.py` compares recognizer packs (streaming transducers, offline NeMo transducers, NeMo
+Canary, Omnilingual) on FLEURS: word error rate, compute per second of audio and the wait for the final text
 ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md) used the first 79
 utterances of the Slovak test archive). FLEURS is public on Hugging Face:
 
@@ -247,27 +248,35 @@ Check a new voice with `tool/bench/tts_synth.dart` and `tts_score.py` (round-tri
 voices model test also measures pitch, which labels female and male). Spanish's Sharvard and French's UPMC
 hold two speakers: `speaker_id_map` in the `.onnx.json` says which is which.
 
-### Exporting the Catalan recognizer
+### Exporting the Catalan and French recognizers
 
-The Catalan recognizer is `projecte-aina/stt_ca-es_conformer_transducer_large`, which exists only
-as a NeMo `.nemo` file, so we convert it to the sherpa-onnx layout
-([decision 0016](_agents/decisions/0016-a-faster-recognizer-for-catalan.md)). The export needs
-NeMo, about 5 GB of Python packages (`tool/nemo/requirements.txt`), installed into `.sdk/nemo-venv`:
+The Catalan recognizer is `projecte-aina/stt_ca-es_conformer_transducer_large`
+([decision 0016](_agents/decisions/0016-a-faster-recognizer-for-catalan.md)) and the French one
+NVIDIA's `stt_fr_fastconformer_hybrid_large_pc`
+([decision 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)). Both exist only as
+NeMo `.nemo` files, so we convert them to the sherpa-onnx layout; of the French hybrid model only the
+transducer branch is exported. The export needs NeMo, about 5 GB of Python packages
+(`tool/nemo/requirements.txt`), installed into `.sdk/nemo-venv`:
 
 ```bash
 uv venv --python 3.12 .sdk/nemo-venv
 VIRTUAL_ENV=.sdk/nemo-venv uv pip install --index-strategy unsafe-best-match -r tool/nemo/requirements.txt
 curl -L -O https://huggingface.co/projecte-aina/stt_ca-es_conformer_transducer_large/resolve/main/stt_ca-es_conformer_transducer_large.nemo
-.sdk/nemo-venv/bin/python -I tool/nemo/export_transducer.py stt_ca-es_conformer_transducer_large.nemo out/asr-ca   # about 10 minutes
+.sdk/nemo-venv/bin/python -I tool/nemo/export_transducer.py stt_ca-es_conformer_transducer_large.nemo out/asr-ca \
+    https://huggingface.co/projecte-aina/stt_ca-es_conformer_transducer_large   # about 10 minutes
+curl -L -O https://huggingface.co/nvidia/stt_fr_fastconformer_hybrid_large_pc/resolve/c33feae0b85396ede1545f8aac5b3e78fa4371f0/stt_fr_fastconformer_hybrid_large_pc.nemo
+.sdk/nemo-venv/bin/python -I tool/nemo/export_transducer.py stt_fr_fastconformer_hybrid_large_pc.nemo out/asr-fr \
+    https://huggingface.co/nvidia/stt_fr_fastconformer_hybrid_large_pc
 ```
 
-It writes `encoder.int8.onnx` (137 MB), `decoder.int8.onnx`, `joiner.int8.onnx` and `tokens.txt` (the
-float models next to them are not used). Put the four files in `models/tradai-packs/asr-ca/` with an empty
-`.installed` file to run the model tests, compare it with the benchmark
-(`asr_bench.py FLEURS_DIR 80 nemo=out/asr-ca ...`, on the Catalan FLEURS archive
-`data/ca_es/audio/test.tar.gz`), and upload the files as assets of the release `asr-1`, each named
-`asr-ca.<file>`, which is what the catalog downloads; put their sizes in the catalog. A release's
-assets never change once an app version uses them.
+Each writes `encoder.int8.onnx` (131 to 137 MB), `decoder.int8.onnx`, `joiner.int8.onnx` and
+`tokens.txt` (the float models next to them are not used). Put the four files in
+`models/tradai-packs/asr-ca/` (or `asr-fr-2/`) with an empty `.installed` file to run the model tests,
+compare them with the benchmark (`asr_bench.py FLEURS_DIR 80 nemo=out/asr-ca ...`, on the FLEURS
+archive of the language, such as `data/ca_es/audio/test.tar.gz`), and upload the files as assets of
+their release, each named `asr-<language>.<file>`: Catalan in `asr-1`, French in `asr-2`. That is
+what the catalog downloads; put their sizes in the catalog. A release's assets never change once an
+app version uses them, so a new export goes into a new release.
 Attach the licence files to the release too (see "Licence files of our releases").
 
 ### Licence files of our releases
@@ -277,7 +286,7 @@ the files, and to say what was modified. Each release of our own exports therefo
 model files, `LICENSE-<name>.txt` (the verbatim licence text) and `NOTICE.md` (the original model, its
 author, source, revision and licence, and what we changed). The files are in `tool/licences/`, kept
 with the export scripts because they describe what those scripts do: the two licence texts at the top
-(`LICENSE-Apache-2.0.txt` for `models-2` and `punct-1`, `LICENSE-CC-BY-4.0.txt` for `asr-1`, with
+(`LICENSE-Apache-2.0.txt` for `models-2` and `punct-1`, `LICENSE-CC-BY-4.0.txt` for `asr-1` and `asr-2`, with
 `SHA256SUMS`) and a `NOTICE.md` in a folder named after each release. Change a `NOTICE.md` when an
 export script changes what it does, and add one for every new release of our own exports.
 
@@ -286,7 +295,7 @@ export script changes what it does, and add one for every new release of our own
 and needs `gh` logged in:
 
 ```bash
-tool/upload_release_licences.sh                    # dry run for models-2, asr-1 and punct-1
+tool/upload_release_licences.sh                    # dry run for models-2, asr-1, asr-2 and punct-1
 tool/upload_release_licences.sh --upload punct-1   # attach to one release
 ```
 

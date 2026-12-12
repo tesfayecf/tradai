@@ -2,7 +2,7 @@
 
 A streaming model gets the audio in 100 ms chunks and 1.5 s of silence padding at the end (greedy
 search, or a beam of 8 hypotheses for `streaming-beam`, which the app uses); an
-offline model (Omnilingual CTC, NeMo transducer) re-decodes the buffered audio every 1.2 s of new
+offline model (Omnilingual CTC, NeMo transducer, NeMo Canary) re-decodes the buffered audio every 1.2 s of new
 audio for the live caption and once more at the end, like OfflineBufferedRecognizer. All use 2
 threads. It prints the word error rate (lower case, punctuation removed), the compute per second of
 audio and the wait for the final text after the end of speech. See DEVELOP.md, "Benchmarks".
@@ -10,8 +10,9 @@ audio and the wait for the final text after the end of speech. See DEVELOP.md, "
     python -I tool/bench/asr_bench.py FLEURS_DIR [LIMIT] KIND=PACK_DIR ...
 
 KIND is `streaming` or `streaming-beam` (a streaming transducer; `streaming:sk=DIR` sets the
-`language` option of a multilingual model such as Nemotron), `omnilingual` or `nemo` (an offline
-NeMo transducer in the sherpa-onnx layout). FLEURS_DIR holds a FLEURS test.tsv and the .wav files of its audio archive (any
+`language` option of a multilingual model such as Nemotron), `omnilingual`, `nemo` (an offline
+NeMo transducer in the sherpa-onnx layout) or `canary:es=DIR` (an offline NeMo Canary model; the
+option is the language it hears and writes). FLEURS_DIR holds a FLEURS test.tsv and the .wav files of its audio archive (any
 subfolder); LIMIT, a number, uses only the first LIMIT utterances in file name order.
 """
 import csv
@@ -43,10 +44,16 @@ def edits(a, b):
     return d[len(b)]
 
 
+def onnx(model_dir, name):
+    """The int8 file of [name] if the pack has one (most do), else the plain one (Kroko)."""
+    int8 = Path(model_dir) / f"{name}.int8.onnx"
+    return str(int8 if int8.exists() else Path(model_dir) / f"{name}.onnx")
+
+
 def streaming(model_dir, language=None, beam=False):
     r = sherpa_onnx.OnlineRecognizer.from_transducer(
-        tokens=f"{model_dir}/tokens.txt", encoder=f"{model_dir}/encoder.int8.onnx",
-        decoder=f"{model_dir}/decoder.int8.onnx", joiner=f"{model_dir}/joiner.int8.onnx",
+        tokens=f"{model_dir}/tokens.txt", encoder=onnx(model_dir, "encoder"),
+        decoder=onnx(model_dir, "decoder"), joiner=onnx(model_dir, "joiner"),
         num_threads=2, decoding_method="modified_beam_search" if beam else "greedy_search",
         max_active_paths=8, enable_endpoint_detection=False)
 
@@ -105,6 +112,12 @@ def omnilingual(model_dir):
         model=f"{model_dir}/model.int8.onnx", tokens=f"{model_dir}/tokens.txt", num_threads=2))
 
 
+def canary(model_dir, language):
+    return offline(sherpa_onnx.OfflineRecognizer.from_nemo_canary(
+        encoder=onnx(model_dir, "encoder"), decoder=onnx(model_dir, "decoder"),
+        tokens=f"{model_dir}/tokens.txt", src_lang=language, tgt_lang=language, num_threads=2))
+
+
 def nemo(model_dir):
     return offline(sherpa_onnx.OfflineRecognizer.from_transducer(
         encoder=f"{model_dir}/encoder.int8.onnx", decoder=f"{model_dir}/decoder.int8.onnx",
@@ -117,6 +130,7 @@ def system(spec):
     kind, _, language = kind.partition(":")
     factory = {"streaming": lambda d: streaming(d, language or None),
                "streaming-beam": lambda d: streaming(d, language or None, beam=True),
+               "canary": lambda d: canary(d, language),
                "omnilingual": omnilingual, "nemo": nemo}[kind]
     return f"{kind} {Path(model_dir).name}", factory(model_dir)
 

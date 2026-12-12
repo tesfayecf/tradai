@@ -276,7 +276,7 @@ void main() {
     }
   }
 
-  group('round trip: TTS, VAD and streaming ASR', () {
+  group('round trip: TTS, VAD and ASR', () {
     test(
       'English',
       () {
@@ -297,8 +297,36 @@ void main() {
         roundTrip(
           language: 'es',
           text: '¿Dónde está la estación de tren?',
-          asrModel: Catalog.recognizers['asr-es']!,
+          asrModel: Catalog.recognizers[spanishAsrPackId]!,
           expected: ['estación'],
+        );
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+
+    test(
+      'French',
+      () {
+        roundTrip(
+          language: 'fr',
+          text: 'Où est la gare, s\'il vous plaît ?',
+          asrModel: Catalog.recognizers[frenchAsrPackId]!,
+          expected: ['gare'],
+        );
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+
+    test(
+      'German',
+      () {
+        roundTrip(
+          language: 'de',
+          text: 'Wo ist der Bahnhof, bitte?',
+          asrModel: Catalog.recognizers[germanAsrPackId]!,
+          expected: ['bahnhof'],
         );
       },
       skip: skip,

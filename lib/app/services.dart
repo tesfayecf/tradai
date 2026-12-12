@@ -49,10 +49,13 @@ enum DeviceTier {
   /// a conversation between [a] and [b].
   ///
   /// The fixed shares ([listenBudgetBytes], [speakBudgetBytes]) hold when the
-  /// recognizers fit in the listen share. When they do not (English and
-  /// Spanish together take 293 MB against 234 MB), the listen isolate gets
-  /// what it needs, as far as the speak isolate's models still fit in the
-  /// rest: switching speakers must not reload a recognizer on every turn.
+  /// recognizers fit in the listen share. When they do not (two of the offline
+  /// recognizers take 272 MB against 245 MB), the listen isolate gets what it
+  /// needs, as far as the speak isolate keeps room for the larger of the two
+  /// directions (its translation models and voice): switching speakers must
+  /// not reload a recognizer on every turn, which nothing can load ahead of
+  /// the speech, while the speak isolate loads a direction's models while
+  /// its speaker talks (decision 0032).
   ({int listen, int speak}) budgetsFor(
     String a,
     String b, {
@@ -61,9 +64,13 @@ enum DeviceTier {
     final need = Catalog.memoryNeeds(a, b, useNemotron: useNemotron);
     var listen = listenBudgetBytes;
     if (need.listen > listen) {
+      final direction = math.max(
+        Catalog.directionNeed(a, b),
+        Catalog.directionNeed(b, a),
+      );
       listen = math.max(
         listen,
-        math.min(need.listen, budgetBytes - need.speak),
+        math.min(need.listen, budgetBytes - math.min(need.speak, direction)),
       );
     }
     return (listen: listen, speak: budgetBytes - listen);
