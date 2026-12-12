@@ -334,6 +334,65 @@ void main() {
     );
 
     test(
+      'Italian',
+      () {
+        roundTrip(
+          language: 'it',
+          text: "Dov'è la stazione dei treni, per favore?",
+          asrModel: Catalog.recognizers['asr-it']!,
+          expected: ['stazione'],
+        );
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+
+    test(
+      'Dutch',
+      () {
+        roundTrip(
+          language: 'nl',
+          text: 'Waar is het treinstation, alstublieft?',
+          asrModel: Catalog.recognizers['asr-nl']!,
+          // "treinstation" is sometimes heard as "reinstation".
+          expected: ['station'],
+        );
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+
+    test(
+      'Russian',
+      () {
+        roundTrip(
+          language: 'ru',
+          text: 'Где находится железнодорожный вокзал?',
+          asrModel: Catalog.recognizers['asr-ru']!,
+          expected: ['вокзал'],
+        );
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+
+    test(
+      'Ukrainian',
+      () {
+        roundTrip(
+          language: 'uk',
+          text: 'Де знаходиться залізничний вокзал?',
+          asrModel: Catalog.recognizers['asr-uk']!,
+          // The Ukrainian voice is the hardest to understand (decision 0033):
+          // the last word comes back as "вокзо" or "вобзол" from run to run.
+          expected: ['залізничн'],
+        );
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+
+    test(
       'Nemotron English',
       () {
         roundTrip(
@@ -856,6 +915,7 @@ void main() {
       'de':
           'Guten Morgen, wie geht es Ihnen heute? Ich hätte gern einen Kaffee.',
       'ca': 'Bon dia, com estàs avui? Voldria un cafè, si us plau.',
+      'nl': 'Goedemorgen, hoe gaat het vandaag? Ik wil graag een koffie.',
     };
     // The model cards do not say which voice is male: this keeps the
     // catalog's labels honest by measuring them (decision 0023).
@@ -884,10 +944,56 @@ void main() {
             'pitch $language: female ${pitch[VoiceGender.female]!.round()} Hz, '
             'male ${pitch[VoiceGender.male]!.round()} Hz',
           );
+          // Dutch's Nathalie speaks low for a woman: 152 Hz against Pim's
+          // 139 Hz (decision 0033); the others are 50 Hz apart or more.
           expect(
             pitch[VoiceGender.female]!,
-            greaterThan(pitch[VoiceGender.male]! + 30),
+            greaterThan(
+              pitch[VoiceGender.male]! + (language == 'nl' ? 10 : 30),
+            ),
           );
+        },
+        skip: skip,
+        timeout: const Timeout(Duration(minutes: 3)),
+      );
+    }
+
+    // A language with one voice: its pitch is in the range of the gender the
+    // catalog gives it (decision 0033).
+    const single = {
+      'it': (
+        'Buongiorno, come stai oggi? Vorrei un caffè, per favore.',
+        VoiceGender.female,
+      ),
+      'uk': (
+        'Доброго ранку, як ваші справи? Я б хотіла каву.',
+        VoiceGender.female,
+      ),
+      'ru': ('Доброе утро, как у вас дела? Я бы хотел кофе.', VoiceGender.male),
+      'sk': ('Dobré ráno, ako sa máte? Poprosím si kávu.', VoiceGender.female),
+    };
+    for (final MapEntry(key: language, value: (text, gender))
+        in single.entries) {
+      test(
+        'the only voice of $language is ${gender.name}',
+        () {
+          final voice = Catalog.voiceFor(language, gender);
+          expect(Catalog.language(language).hasVoice(gender), isTrue);
+          _requirePacks([voice.packId]);
+          final tts = Synthesizer(voice, _packDir(voice.packId));
+          try {
+            final median = _medianPitch(tts.synthesize(text), tts.sampleRate);
+            expect(median, isNotNull, reason: language);
+            _report('pitch $language: ${gender.name} ${median!.round()} Hz');
+            expect(
+              median,
+              // Russian's Denis measures 153 Hz, above the other male voices
+              // (95 to 139 Hz) but well below the female ones (178 Hz and up).
+              gender == VoiceGender.female ? greaterThan(165) : lessThan(160),
+            );
+          } finally {
+            tts.free();
+          }
         },
         skip: skip,
         timeout: const Timeout(Duration(minutes: 3)),

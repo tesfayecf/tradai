@@ -30,11 +30,12 @@ void main() {
           contains(language.asrPackId),
           reason: language.code,
         );
-        expect(Catalog.packs, contains(language.femaleVoicePackId));
+        final voice = language.voicePackIdFor(VoiceGender.female);
+        expect(Catalog.packs, contains(voice));
         expect(Catalog.recognizers, contains(language.asrPackId));
-        expect(Catalog.voices, contains(language.femaleVoicePackId));
+        expect(Catalog.voices, contains(voice));
         expect(Catalog.pack(language.asrPackId).kind, PackKind.asr);
-        expect(Catalog.pack(language.femaleVoicePackId).kind, PackKind.voice);
+        expect(Catalog.pack(voice).kind, PackKind.voice);
         if (language.code == pivotLanguage) continue;
         expect(
           Catalog.hasDirectTranslation(language.code, pivotLanguage),
@@ -53,12 +54,19 @@ void main() {
       }
     });
 
-    test('every language but Slovak has a female and a male voice', () {
+    test('every language has a female and a male voice, except Slovak, '
+        'Italian and Ukrainian (female only) and Russian (male only)', () {
+      const femaleOnly = {'sk', 'it', 'uk'};
+      const maleOnly = {'ru'};
       for (final language in Catalog.languages) {
-        expect(language.hasVoice(VoiceGender.female), isTrue);
+        expect(
+          language.hasVoice(VoiceGender.female),
+          !maleOnly.contains(language.code),
+          reason: language.code,
+        );
         expect(
           language.hasVoice(VoiceGender.male),
-          language.code != 'sk',
+          !femaleOnly.contains(language.code),
           reason: language.code,
         );
         for (final gender in VoiceGender.values) {
@@ -67,7 +75,8 @@ void main() {
           expect(Catalog.packs, contains(voice.packId));
           expect(Catalog.pack(voice.packId).kind, PackKind.voice);
         }
-        if (language.code != 'sk') {
+        if (!femaleOnly.contains(language.code) &&
+            !maleOnly.contains(language.code)) {
           // Two different voices, or two speakers of one voice.
           final female = language.voicePackIdFor(VoiceGender.female);
           final male = language.voicePackIdFor(VoiceGender.male);
@@ -102,9 +111,18 @@ void main() {
       },
     );
 
-    test('Slovak speaks with its only voice whatever is chosen', () {
-      expect(Catalog.voiceFor('sk', VoiceGender.male).packId, 'voice-sk-2');
-      expect(Catalog.speakerFor('sk', VoiceGender.male), 0);
+    test('a language with one voice speaks with it whatever is chosen', () {
+      for (final (code, voice) in const [
+        ('sk', 'voice-sk-2'),
+        ('it', 'voice-it'),
+        ('uk', 'voice-uk'),
+        ('ru', 'voice-ru-male'),
+      ]) {
+        for (final gender in VoiceGender.values) {
+          expect(Catalog.voiceFor(code, gender).packId, voice, reason: code);
+          expect(Catalog.speakerFor(code, gender), 0, reason: code);
+        }
+      }
     });
 
     test('requiredPacks follow the chosen voice', () {
@@ -297,6 +315,42 @@ void main() {
       }
     });
 
+    test('Italian, Dutch, Russian and Ukrainian use NVIDIA\'s FastConformer, '
+        'exported by this project (decision 0033)', () {
+      expect(fastConformerLanguages, ['it', 'nl', 'ru', 'uk']);
+      for (final code in fastConformerLanguages) {
+        final id = 'asr-$code';
+        expect(Catalog.language(code).asrPackId, id);
+        final model = Catalog.recognizerFor(code, useNemotron: false);
+        expect(model.packId, id);
+        expect(model.kind, AsrKind.offlineNemoTransducer);
+        expect(model.languages, {code});
+        expect(model.windowed, isTrue);
+        final pack = Catalog.pack(id);
+        expect(pack.kind, PackKind.asr);
+        expect(pack.highTierOnly, isFalse);
+        expect(pack.licence, contains('NVIDIA'));
+        expect(pack.licence, contains('CC BY 4.0'));
+        expect([
+          for (final s in pack.sources) (s as FileSource).path,
+        ], model.files);
+        for (final source in pack.sources) {
+          expect(
+            source.url,
+            'https://github.com/tesfayecf/tradai/releases/download/asr-3/'
+            'asr-$code.${(source as FileSource).path}',
+          );
+        }
+        expect(
+          pack.memoryBytes,
+          pack.sources[0].bytes + pack.sources[1].bytes + pack.sources[2].bytes,
+        );
+        // The same size class as French: a pair with a core language fits.
+        expect(pack.memoryBytes, lessThan(140 * 1000 * 1000));
+        expect(Catalog.voiceFor(code).espeakVoice, code);
+      }
+    });
+
     test('only the offline recognizers have a caption share, and all but '
         'Catalan decode in windows', () {
       for (final model in Catalog.recognizers.values) {
@@ -315,6 +369,7 @@ void main() {
         spanishAsrPackId,
         frenchAsrPackId,
         germanAsrPackId,
+        for (final code in fastConformerLanguages) 'asr-$code',
       ]) {
         expect(Catalog.recognizers[id]!.windowed, isTrue, reason: id);
       }
@@ -351,10 +406,12 @@ void main() {
         Catalog.recognizers[nemotronPackId]!.languages,
         isNot(contains('sk')),
       );
+      // Nor Russian, whose FastConformer makes fewer errors (decision 0033).
+      expect(Catalog.recognizerFor('ru', useNemotron: true).packId, 'asr-ru');
     });
 
     test('Nemotron still serves the languages with their own recognizers', () {
-      for (final code in ['en', 'es', 'fr', 'de']) {
+      for (final code in ['en', 'es', 'fr', 'de', 'it', 'nl', 'uk']) {
         expect(
           Catalog.recognizerFor(code, useNemotron: true).packId,
           nemotronPackId,
@@ -445,7 +502,24 @@ void main() {
         expect(route('es', 'ca'), ['mt-es-ca']);
         expect(route('sk', 'es'), ['mt-sk-es']);
         expect(route('es', 'sk'), ['mt-es-en', 'mt-en-sk']);
-        expect(route('fr', 'sk'), ['mt-fr-en', 'mt-en-sk']);
+        expect(route('fr', 'sk'), ['mt-fr-sk']);
+        expect(route('sk', 'fr'), ['mt-sk-fr']);
+        expect(route('de', 'sk'), ['mt-de-en', 'mt-en-sk']);
+        // Ukrainian: direct where the direct model loses at most 2.5 chrF
+        // points, else through English (decision 0033).
+        for (final code in ['es', 'ru', 'de', 'it', 'nl']) {
+          expect(route('uk', code), ['mt-uk-$code']);
+          if (code != 'it') expect(route(code, 'uk'), ['mt-$code-uk']);
+        }
+        expect(route('it', 'uk'), ['mt-it-en', 'mt-en-uk']);
+        for (final code in ['fr', 'ca', 'sk']) {
+          expect(route('uk', code), ['mt-uk-en', 'mt-en-$code']);
+          expect(route(code, 'uk'), ['mt-$code-en', 'mt-en-uk']);
+        }
+        // Between two languages with tiny models, two tiny models are
+        // faster and smaller than a direct base model.
+        expect(route('it', 'es'), ['mt-it-en', 'mt-en-es']);
+        expect(route('ru', 'nl'), ['mt-ru-en', 'mt-en-nl']);
         expect(route('en', 'ca'), ['mt-en-ca']);
         expect(route('sk', 'en'), ['mt-sk-en']);
         expect(Catalog.hasDirectTranslation('ca', 'sk'), isFalse);
@@ -461,39 +535,38 @@ void main() {
         'encoder_model_quantized.onnx',
         'decoder_model_merged_quantized.onnx',
       ];
-      for (final pair in [
-        'en-es',
-        'es-en',
-        'en-ca',
-        'ca-en',
-        'es-ca',
-        'ca-es',
-        'en-sk',
-        'sk-en',
-        'sk-es',
-      ]) {
-        final pack = Catalog.pack('mt-$pair');
+      const models2 = {
+        'en-es', 'es-en', 'en-ca', 'ca-en', 'es-ca', 'ca-es', //
+        'en-sk', 'sk-en', 'sk-es',
+      };
+      for (final model in Catalog.translations.values) {
+        final pair = '${model.from}-${model.to}';
+        final release = models2.contains(pair) ? 'models-2' : 'models-3';
+        final pack = Catalog.pack(model.packId);
         expect(pack.kind, PackKind.translation);
         expect([for (final s in pack.sources) (s as FileSource).path], files);
         for (final source in pack.sources) {
           expect(
             source.url,
-            'https://github.com/tesfayecf/tradai/releases/download/models-2/'
+            'https://github.com/tesfayecf/tradai/releases/download/$release/'
             'opus-mt-$pair.${(source as FileSource).path}',
           );
         }
         expect(pack.memoryBytes, pack.sources[4].bytes + pack.sources[5].bytes);
       }
-      // French and German come from Xenova, at a fixed revision.
-      expect(
-        (Catalog.pack('mt-en-fr').sources[5] as FileSource).url,
-        'https://huggingface.co/Xenova/opus-mt-en-fr/resolve/'
-        '28726206f80896b90035bd99cccd5cc1e151f916/onnx/'
-        'decoder_model_merged_quantized.onnx',
-      );
-      for (final pair in ['en-fr', 'fr-en', 'en-de', 'de-en']) {
-        for (final source in Catalog.pack('mt-$pair').sources) {
-          expect(source.url, isNot(contains('/resolve/main/')));
+      // French and German use the tiny models now, like Italian, Dutch and
+      // Russian (decision 0033); no translation model comes from Xenova.
+      for (final code in ['fr', 'de', 'it', 'nl', 'ru']) {
+        for (final id in [
+          translationPackId('en', code),
+          translationPackId(code, 'en'),
+        ]) {
+          expect(
+            Catalog.pack(id).source,
+            contains('opus-mt_tiny_'),
+            reason: id,
+          );
+          expect(Catalog.pack(id).memoryBytes, lessThan(40 * 1000 * 1000));
         }
       }
     });
@@ -663,7 +736,10 @@ void main() {
         final ours = pack.sources.whereType<FileSource>();
         if (ours.isNotEmpty) {
           expect(ours.map((f) => f.path), contains('MODEL_CARD'));
-          expect(ours.map((f) => f.url), everyElement(contains('/voices-1/')));
+          expect(
+            ours.map((f) => f.url),
+            everyElement(anyOf(contains('/voices-1/'), contains('/voices-2/'))),
+          );
         }
       }
     });
@@ -704,7 +780,15 @@ void main() {
       );
       expect(
         source(translationPackId('en', 'de')),
-        'https://huggingface.co/Helsinki-NLP/opus-mt-en-de',
+        'https://huggingface.co/Helsinki-NLP/opus-mt_tiny_eng-deu',
+      );
+      expect(
+        source(translationPackId('uk', 'en')),
+        'https://huggingface.co/Helsinki-NLP/opus-mt-uk-en',
+      );
+      expect(
+        source('asr-uk'),
+        'https://huggingface.co/nvidia/stt_ua_fastconformer_hybrid_large_pc',
       );
     });
 

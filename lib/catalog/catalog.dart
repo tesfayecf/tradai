@@ -283,12 +283,15 @@ class Language {
     required this.englishName,
     required this.nativeName,
     required this.asrPackId,
-    required this.femaleVoicePackId,
+    this.femaleVoicePackId,
     this.maleVoicePackId,
     this.femaleSpeaker = 0,
     this.maleSpeaker = 0,
     this.punctuationPackId,
-  });
+  }) : assert(
+         femaleVoicePackId != null || maleVoicePackId != null,
+         'a language needs a voice',
+       );
 
   /// ISO 639-1 code.
   final String code;
@@ -302,10 +305,11 @@ class Language {
   /// Recognizer pack used on the standard tier.
   final String asrPackId;
 
-  /// Pack of the female voice.
-  final String femaleVoicePackId;
+  /// Pack of the female voice; null when the language has none (Russian).
+  final String? femaleVoicePackId;
 
-  /// Pack of the male voice; null when the language has none (Slovak).
+  /// Pack of the male voice; null when the language has none (Slovak,
+  /// Italian, Ukrainian).
   final String? maleVoicePackId;
 
   /// Speaker of the female voice inside its pack (0 unless the pack holds
@@ -317,17 +321,22 @@ class Language {
 
   /// Whether the language has a voice of [gender].
   bool hasVoice(VoiceGender gender) =>
-      gender == VoiceGender.female || maleVoicePackId != null;
+      (gender == VoiceGender.female ? femaleVoicePackId : maleVoicePackId) !=
+      null;
 
-  /// The voice pack for [gender]; the female one when there is no male one.
+  /// The voice pack for [gender]; the other one when the language has no
+  /// voice of [gender].
   String voicePackIdFor(VoiceGender gender) => gender == VoiceGender.male
-      ? (maleVoicePackId ?? femaleVoicePackId)
-      : femaleVoicePackId;
+      ? (maleVoicePackId ?? femaleVoicePackId!)
+      : (femaleVoicePackId ?? maleVoicePackId!);
 
   /// The speaker inside [voicePackIdFor] for [gender].
-  int speakerFor(VoiceGender gender) => gender == VoiceGender.male
-      ? (maleVoicePackId != null ? maleSpeaker : femaleSpeaker)
-      : femaleSpeaker;
+  int speakerFor(VoiceGender gender) {
+    final male = gender == VoiceGender.male
+        ? maleVoicePackId != null
+        : femaleVoicePackId == null;
+    return male ? maleSpeaker : femaleSpeaker;
+  }
 
   /// Pack of the punctuation model run on the recognized text, for a language
   /// whose recognizer writes lower-case text without punctuation; null for
@@ -339,7 +348,6 @@ const _sherpaAsr =
     'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models';
 const _sherpaTts =
     'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models';
-const _hf = 'https://huggingface.co/Xenova';
 
 /// The Slovak streaming Zipformer on Hugging Face, at a fixed revision so the
 /// files cannot change under the app.
@@ -353,6 +361,13 @@ const _slovakAsr =
 const _ownModels =
     'https://github.com/tesfayecf/tradai/releases/download/models-2';
 
+/// The release of the exports added with Italian, Dutch, Russian and
+/// Ukrainian, in the same layout: the tiny models of French, German, Italian,
+/// Dutch and Russian, Ukrainian's base models and the direct pairs
+/// (decision 0033).
+const _ownModels3 =
+    'https://github.com/tesfayecf/tradai/releases/download/models-3';
+
 /// GitHub release holding our export of the punctuation model, one asset per
 /// file named `punct-romance.<file>` (see DEVELOP.md, "Exporting the
 /// punctuation model").
@@ -360,16 +375,23 @@ const _ownPunctuation =
     'https://github.com/tesfayecf/tradai/releases/download/punct-1';
 
 /// GitHub releases holding our own speech recognizer exports, one asset per
-/// file named `asr-<language>.<file>` (see DEVELOP.md, "Exporting the Catalan
-/// and French recognizers"): Catalan in `asr-1`, French in `asr-2`.
+/// file named `asr-<language>.<file>` (see DEVELOP.md, "Exporting the
+/// recognizers"): Catalan in `asr-1`, French in `asr-2`, Italian, Dutch,
+/// Russian and Ukrainian in `asr-3`.
 const _ownAsr = 'https://github.com/tesfayecf/tradai/releases/download/asr-1';
 const _ownAsr2 = 'https://github.com/tesfayecf/tradai/releases/download/asr-2';
+const _ownAsr3 = 'https://github.com/tesfayecf/tradai/releases/download/asr-3';
 
 /// GitHub release holding our exports of the Piper voices retrained by the
 /// Piper project (decision 0026), one asset per file named
 /// `voice-<voice>.<file>` (see DEVELOP.md, "Exporting the voices").
 const _ownVoices =
     'https://github.com/tesfayecf/tradai/releases/download/voices-1';
+
+/// The release of the voices of Italian, Dutch, Russian and Ukrainian, in
+/// the same layout (decision 0033).
+const _ownVoices2 =
+    'https://github.com/tesfayecf/tradai/releases/download/voices-2';
 
 /// Where the Opus-MT models come from: the Helsinki-NLP model cards.
 const _helsinki = 'https://huggingface.co/Helsinki-NLP';
@@ -401,15 +423,6 @@ const licenceLinks = {
   'OpenMDW-1.1': 'https://openmdw.ai/license/1-1/',
 };
 
-/// Revisions of the Xenova Opus-MT exports, so the files cannot change under
-/// the app.
-const _xenovaRevisions = {
-  'en-fr': '28726206f80896b90035bd99cccd5cc1e151f916',
-  'fr-en': '6b166a182780e118c997879d0ad5be4b53671644',
-  'en-de': '1ca130c44c4c5441ef16d48aae521a424ab644f7',
-  'de-en': '399dfd68706739fffd503f876093e455ae268a06',
-};
-
 /// Language code of the pivot language for translation.
 const pivotLanguage = 'en';
 
@@ -436,6 +449,11 @@ const frenchAsrPackId = 'asr-fr-2';
 
 /// Pack id of the offline German recognizer (decision 0032).
 const germanAsrPackId = 'asr-de-2';
+
+/// The languages whose recognizer is NVIDIA's FastConformer exported by this
+/// project into the release `asr-3` (decision 0033); the pack of each is
+/// `asr-<code>`.
+const fastConformerLanguages = ['it', 'nl', 'ru', 'uk'];
 
 /// Pack id of the translation direction [from] → [to].
 String translationPackId(String from, String to) => 'mt-$from-$to';
@@ -497,6 +515,35 @@ class Catalog {
       asrPackId: 'asr-sk',
       femaleVoicePackId: 'voice-sk-2',
     ),
+    Language(
+      code: 'it',
+      englishName: 'Italian',
+      nativeName: 'Italiano',
+      asrPackId: 'asr-it',
+      femaleVoicePackId: 'voice-it',
+    ),
+    Language(
+      code: 'nl',
+      englishName: 'Dutch',
+      nativeName: 'Nederlands',
+      asrPackId: 'asr-nl',
+      femaleVoicePackId: 'voice-nl',
+      maleVoicePackId: 'voice-nl-male',
+    ),
+    Language(
+      code: 'ru',
+      englishName: 'Russian',
+      nativeName: 'Русский',
+      asrPackId: 'asr-ru',
+      maleVoicePackId: 'voice-ru-male',
+    ),
+    Language(
+      code: 'uk',
+      englishName: 'Ukrainian',
+      nativeName: 'Українська',
+      asrPackId: 'asr-uk',
+      femaleVoicePackId: 'voice-uk',
+    ),
   ];
 
   /// The voice activity detector.
@@ -506,7 +553,7 @@ class Catalog {
   );
 
   /// Recognizers by pack id.
-  static const Map<String, AsrModel> recognizers = {
+  static final Map<String, AsrModel> recognizers = {
     englishAsrPackId: AsrModel.nemoTransducer(
       packId: englishAsrPackId,
       encoder: 'encoder.int8.onnx',
@@ -543,6 +590,16 @@ class Catalog {
       languages: {'de'},
       windowed: true,
     ),
+    for (final code in fastConformerLanguages)
+      'asr-$code': AsrModel.nemoTransducer(
+        packId: 'asr-$code',
+        encoder: 'encoder.int8.onnx',
+        decoder: 'decoder.int8.onnx',
+        joiner: 'joiner.int8.onnx',
+        tokens: 'tokens.txt',
+        languages: {code},
+        windowed: true,
+      ),
     'asr-sk': AsrModel(
       packId: 'asr-sk',
       encoder: 'encoder.int8.onnx',
@@ -557,10 +614,14 @@ class Catalog {
       decoder: 'decoder.int8.onnx',
       joiner: 'joiner.int8.onnx',
       tokens: 'tokens.txt',
-      // Nemotron also knows Slovak, but makes far more errors on it than
-      // Slovak's own recognizer (decision 0014), so it is not offered for it.
-      languages: {'en', 'es', 'fr', 'de'},
-      languageOptions: {'en': 'en', 'es': 'es', 'fr': 'fr', 'de': 'de'},
+      // Nemotron also knows Slovak and Russian, but makes more errors on them
+      // than their own recognizers (decisions 0014 and 0033), so it is not
+      // offered for them.
+      languages: {'en', 'es', 'fr', 'de', 'it', 'nl', 'uk'},
+      languageOptions: {
+        for (final code in ['en', 'es', 'fr', 'de', 'it', 'nl', 'uk'])
+          code: code,
+      },
       beamSearch: false,
     ),
     catalanAsrPackId: AsrModel.nemoTransducer(
@@ -656,19 +717,65 @@ class Catalog {
       language: 'sk',
       espeakVoice: 'sk',
     ),
+    'voice-it': VoiceModel(
+      packId: 'voice-it',
+      model: 'it_IT-paola-medium.onnx',
+      modelConfig: 'it_IT-paola-medium.onnx.json',
+      tokens: 'tokens.txt',
+      language: 'it',
+      espeakVoice: 'it',
+    ),
+    'voice-nl': VoiceModel(
+      packId: 'voice-nl',
+      model: 'nl_BE-nathalie-medium.onnx',
+      modelConfig: 'nl_BE-nathalie-medium.onnx.json',
+      tokens: 'tokens.txt',
+      language: 'nl',
+      espeakVoice: 'nl',
+    ),
+    'voice-nl-male': VoiceModel(
+      packId: 'voice-nl-male',
+      model: 'nl_NL-pim-medium.onnx',
+      modelConfig: 'nl_NL-pim-medium.onnx.json',
+      tokens: 'tokens.txt',
+      language: 'nl',
+      espeakVoice: 'nl',
+    ),
+    'voice-ru-male': VoiceModel(
+      packId: 'voice-ru-male',
+      model: 'ru_RU-denis-medium.onnx',
+      modelConfig: 'ru_RU-denis-medium.onnx.json',
+      tokens: 'tokens.txt',
+      language: 'ru',
+      espeakVoice: 'ru',
+    ),
+    'voice-uk': VoiceModel(
+      packId: 'voice-uk',
+      model: 'uk_UA-lada-medium.onnx',
+      modelConfig: 'uk_UA-lada-medium.onnx.json',
+      tokens: 'tokens.txt',
+      language: 'uk',
+      espeakVoice: 'uk',
+    ),
   };
 
   /// Translation directions by pack id: to and from English for every
-  /// language, plus the direct directions between other languages.
+  /// language, plus the direct directions between other languages
+  /// ([directPairs]).
   static final Map<String, TranslationModel> translations = {
     for (final (from, to) in [
-      for (final code in ['es', 'fr', 'de', 'ca', 'sk']) ...[
-        ('en', code),
-        (code, 'en'),
-      ],
-      ('ca', 'es'),
-      ('es', 'ca'),
-      ('sk', 'es'),
+      for (final code in [
+        'es',
+        'fr',
+        'de',
+        'ca',
+        'sk',
+        'it',
+        'nl',
+        'ru',
+        'uk',
+      ]) ...[('en', code), (code, 'en')],
+      ...directPairs,
     ])
       translationPackId(from, to): TranslationModel(
         packId: translationPackId(from, to),
@@ -676,6 +783,28 @@ class Catalog {
         to: to,
       ),
   };
+
+  /// The directions translated by one model instead of through English: a
+  /// direct model is used where it is faster and smaller than the route
+  /// through English, even if it translates slightly worse (decisions 0015
+  /// and 0033).
+  ///
+  /// Only Catalan ↔ Spanish has tiny models; the others are base models
+  /// between a language without tiny models (Slovak, Ukrainian) and another,
+  /// kept where they lose at most 2.5 chrF points against the route through
+  /// English on FLORES and do not fail on everyday phrases (decision 0033).
+  /// Ukrainian ↔ French and Catalan lose more, and Italian → Ukrainian
+  /// repeats itself on a request as common as a coffee: they go through
+  /// English.
+  static final List<(String, String)> directPairs = [
+    ('ca', 'es'),
+    ('es', 'ca'),
+    ('sk', 'es'),
+    ('sk', 'fr'),
+    ('fr', 'sk'),
+    for (final code in ['es', 'ru', 'de', 'it', 'nl']) ('uk', code),
+    for (final code in ['es', 'ru', 'de', 'nl']) (code, 'uk'),
+  ];
 
   /// All packs by id.
   static final Map<String, ModelPack> packs = {for (final p in _packs) p.id: p};
@@ -804,14 +933,6 @@ class Catalog {
   }
 }
 
-const _opusMtLicence =
-    'Opus-MT by Helsinki-NLP (Apache-2.0), ONNX export by Xenova.';
-
-/// The model card of `Helsinki-NLP/opus-mt-en-de` says CC-BY-4.0, not
-/// Apache-2.0 (checked 2026-12-12, decision 0026); the other directions say
-/// Apache-2.0.
-const _opusMtEnDeLicence =
-    'Opus-MT en-de by Helsinki-NLP (CC BY 4.0), ONNX export by Xenova.';
 const _ownOpusMtLicence =
     'Opus-MT by Helsinki-NLP (Apache-2.0), ONNX export by this project.';
 const _piperLicence = 'Piper voice; see the MODEL_CARD in the pack.';
@@ -851,23 +972,55 @@ ModelPack _asrPack(
   highTierOnly: highTierOnly,
 );
 
+/// The pack `asr-<code>` of NVIDIA's FastConformer for [code], exported by
+/// this project into the release `asr-3` (decision 0033): [name] is the
+/// language in English, [nvidia] the code in the model's name (Ukrainian's
+/// is `ua`), [sizes] those of the encoder, decoder, joiner and tokens.
+ModelPack _ownAsrPack(
+  String code,
+  String name,
+  String nvidia,
+  List<int> sizes,
+) => ModelPack(
+  id: 'asr-$code',
+  kind: PackKind.asr,
+  title: 'Speech recognition $name',
+  sources: [
+    for (final (i, file) in const [
+      'encoder.int8.onnx',
+      'decoder.int8.onnx',
+      'joiner.int8.onnx',
+      'tokens.txt',
+    ].indexed)
+      FileSource(url: '$_ownAsr3/asr-$code.$file', bytes: sizes[i], path: file),
+  ],
+  memoryBytes: sizes[0] + sizes[1] + sizes[2],
+  licence:
+      'NVIDIA STT $name FastConformer Hybrid Large PC (CC BY 4.0); its '
+      'transducer branch exported to ONNX and quantized to int8 by this '
+      'project.',
+  source:
+      'https://huggingface.co/nvidia/stt_${nvidia}_fastconformer_hybrid_large_pc',
+);
+
 /// A retrained Piper voice exported by `tool/piper/export_voice.py`, from the
-/// release [_ownVoices]: [key] names its assets, [stem] is the voice's file
-/// name, [files] the size of each file.
+/// [release] (by default [_ownVoices]): [key] names its assets, [stem] is the
+/// voice's file name, [files] the size of each file.
 ModelPack _ownVoicePack(
   String id,
   String title,
   String key,
   String stem,
   Map<String, int> files,
-  String licence,
-) => ModelPack(
+  String licence, {
+  String release = _ownVoices,
+}) => ModelPack(
   id: id,
   kind: PackKind.voice,
   title: title,
   sources: [
     for (final MapEntry(key: file, value: bytes) in files.entries)
-      FileSource(url: '$_ownVoices/voice-$key.$file', bytes: bytes, path: file),
+      FileSource(url: '$release/voice-$key.$file', bytes: bytes, path: file),
   ],
   memoryBytes: files['$stem.onnx']!,
   licence:
@@ -901,34 +1054,22 @@ ModelPack _voicePack(
   ),
 );
 
-/// Sizes of one Opus-MT direction: config, vocab, source spm, target spm,
-/// encoder, decoder.
-ModelPack _mtPack(String from, String to, List<int> sizes) {
-  final repo =
-      '$_hf/opus-mt-$from-$to/resolve/${_xenovaRevisions['$from-$to']}';
-  return _mtPackFrom(
-    from,
-    to,
-    sizes,
-    url: (file) => file.endsWith('.onnx') ? '$repo/onnx/$file' : '$repo/$file',
-    licence: from == 'en' && to == 'de' ? _opusMtEnDeLicence : _opusMtLicence,
-    source: '$_helsinki/opus-mt-$from-$to',
-  );
-}
-
-/// Like [_mtPack] for a direction exported by this project (no Xenova export
-/// exists): each file is a release asset named `opus-mt-<from>-<to>.<file>`.
-/// [tiny] for an `opus-mt_tiny_*` model, whose name uses three-letter codes.
+/// An Opus-MT direction exported by this project: each file is an asset of
+/// the [release] (by default [_ownModels]) named `opus-mt-<from>-<to>.<file>`.
+/// [sizes] are those of config, vocab, source spm, target spm, encoder and
+/// decoder. [tiny] for an `opus-mt_tiny_*` model, whose name uses
+/// three-letter codes.
 ModelPack _ownMtPack(
   String from,
   String to,
   List<int> sizes, {
   bool tiny = false,
+  String release = _ownModels,
 }) => _mtPackFrom(
   from,
   to,
   sizes,
-  url: (file) => '$_ownModels/opus-mt-$from-$to.$file',
+  url: (file) => '$release/opus-mt-$from-$to.$file',
   licence: _ownOpusMtLicence,
   source: tiny
       ? '$_helsinki/opus-mt_tiny_${_iso3[from]}-${_iso3[to]}'
@@ -936,11 +1077,24 @@ ModelPack _ownMtPack(
 );
 
 /// [_ownMtPack] for a tiny Opus-MT model (`opus-mt_tiny_*`).
-ModelPack _tinyMtPack(String from, String to, List<int> sizes) =>
-    _ownMtPack(from, to, sizes, tiny: true);
+ModelPack _tinyMtPack(
+  String from,
+  String to,
+  List<int> sizes, {
+  String release = _ownModels,
+}) => _ownMtPack(from, to, sizes, tiny: true, release: release);
 
 /// Three-letter codes of the languages with a tiny Opus-MT model.
-const _iso3 = {'en': 'eng', 'es': 'spa', 'ca': 'cat'};
+const _iso3 = {
+  'en': 'eng',
+  'es': 'spa',
+  'ca': 'cat',
+  'fr': 'fra',
+  'de': 'deu',
+  'it': 'ita',
+  'nl': 'nld',
+  'ru': 'rus',
+};
 
 ModelPack _mtPackFrom(
   String from,
@@ -1235,10 +1389,81 @@ final List<ModelPack> _packs = [
     },
     'Piper voice lili; dataset CC0, $_hifiBase.',
   ),
-  _mtPack('en', 'fr', [1411, 1458196, 778395, 802397, 50090398, 57381512]),
-  _mtPack('fr', 'en', [1411, 1458196, 802397, 778395, 50090398, 57381512]),
-  _mtPack('en', 'de', [1411, 1389436, 768489, 796845, 49366942, 56652404]),
-  _mtPack('de', 'en', [1376, 1389436, 796845, 768489, 49366942, 56652404]),
+  // Italian, Dutch, Russian and Ukrainian (decision 0033).
+  _ownAsrPack('it', 'Italian', 'it', [131113043, 3628183, 1078454, 4365]),
+  _ownAsrPack('nl', 'Dutch', 'nl', [131113719, 3955863, 1408183, 10807]),
+  _ownAsrPack('ru', 'Russian', 'ru', [131113736, 3955863, 1408181, 14791]),
+  _ownAsrPack('uk', 'Ukrainian', 'ua', [131113745, 3628184, 1078454, 5544]),
+  _ownVoicePack(
+    'voice-it',
+    'Voice Italian (Paola, female)',
+    'it-paola',
+    'it_IT-paola-medium',
+    {
+      'it_IT-paola-medium.onnx': 63222112,
+      'it_IT-paola-medium.onnx.json': 6114,
+      'tokens.txt': 1008,
+      'MODEL_CARD': 638,
+    },
+    'Piper voice paola; dataset CC0, $_hifiBase.',
+    release: _ownVoices2,
+  ),
+  _ownVoicePack(
+    'voice-nl',
+    'Voice Dutch (Nathalie, female)',
+    'nl-nathalie',
+    'nl_BE-nathalie-medium',
+    {
+      'nl_BE-nathalie-medium.onnx': 63222110,
+      'nl_BE-nathalie-medium.onnx.json': 6251,
+      'tokens.txt': 1008,
+      'MODEL_CARD': 641,
+    },
+    'Piper voice nathalie; dataset CC0, $_hifiBase.',
+    release: _ownVoices2,
+  ),
+  _ownVoicePack(
+    'voice-nl-male',
+    'Voice Dutch (Pim, male)',
+    'nl-pim',
+    'nl_NL-pim-medium',
+    {
+      'nl_NL-pim-medium.onnx': 63222110,
+      'nl_NL-pim-medium.onnx.json': 6288,
+      'tokens.txt': 1008,
+      'MODEL_CARD': 606,
+    },
+    'Piper voice pim; dataset CC0, $_rdhBase.',
+    release: _ownVoices2,
+  ),
+  _ownVoicePack(
+    'voice-ru-male',
+    'Voice Russian (Denis, male)',
+    'ru-denis',
+    'ru_RU-denis-medium',
+    {
+      'ru_RU-denis-medium.onnx': 63222112,
+      'ru_RU-denis-medium.onnx.json': 6196,
+      'tokens.txt': 1008,
+      'MODEL_CARD': 604,
+    },
+    'Piper voice denis; dataset CC0, $_rdhBase.',
+    release: _ownVoices2,
+  ),
+  _ownVoicePack(
+    'voice-uk',
+    'Voice Ukrainian (Lada, female)',
+    'uk-lada',
+    'uk_UA-lada-medium',
+    {
+      'uk_UA-lada-medium.onnx': 63222114,
+      'uk_UA-lada-medium.onnx.json': 6159,
+      'tokens.txt': 1008,
+      'MODEL_CARD': 847,
+    },
+    'Piper voice lada; dataset Apache-2.0 (opentts-lada), $_hifiBase.',
+    release: _ownVoices2,
+  ),
   // The tiny Opus-MT models (opus-mt_tiny_*): English, Spanish and Catalan.
   _tinyMtPack('en', 'es', [957, 788996, 819637, 819637, 14894312, 19750311]),
   _tinyMtPack('es', 'en', [957, 788609, 819359, 819359, 14894312, 19750311]),
@@ -1250,4 +1475,192 @@ final List<ModelPack> _packs = [
   _ownMtPack('en', 'sk', [1381, 1461131, 789505, 829895, 50337069, 88638054]),
   _ownMtPack('sk', 'en', [1381, 1461131, 829895, 789505, 50337070, 88638055]),
   _ownMtPack('sk', 'es', [1381, 1436382, 827489, 813993, 49524014, 86997651]),
+  // The tiny models of French, German, Italian, Dutch and Russian (decision
+  // 0033).
+  _tinyMtPack('en', 'fr', [
+    963,
+    792468,
+    817703,
+    817703,
+    14894312,
+    19750311,
+  ], release: _ownModels3),
+  _tinyMtPack('fr', 'en', [
+    957,
+    792743,
+    817787,
+    817787,
+    14894311,
+    19750310,
+  ], release: _ownModels3),
+  _tinyMtPack('en', 'de', [
+    957,
+    774215,
+    813372,
+    813372,
+    14894312,
+    19750311,
+  ], release: _ownModels3),
+  _tinyMtPack('de', 'en', [
+    957,
+    774615,
+    813654,
+    813654,
+    14894312,
+    19750311,
+  ], release: _ownModels3),
+  _tinyMtPack('en', 'it', [
+    957,
+    775165,
+    817016,
+    817016,
+    14894311,
+    19750310,
+  ], release: _ownModels3),
+  _tinyMtPack('it', 'en', [
+    957,
+    775633,
+    817363,
+    817363,
+    14894312,
+    19750311,
+  ], release: _ownModels3),
+  _tinyMtPack('en', 'nl', [
+    957,
+    764526,
+    810466,
+    810466,
+    14894312,
+    19750311,
+  ], release: _ownModels3),
+  _tinyMtPack('nl', 'en', [
+    957,
+    765325,
+    810940,
+    810940,
+    14894311,
+    19750310,
+  ], release: _ownModels3),
+  _tinyMtPack('en', 'ru', [
+    957,
+    1457584,
+    956510,
+    956510,
+    14894311,
+    19750310,
+  ], release: _ownModels3),
+  _tinyMtPack('ru', 'en', [
+    957,
+    1455694,
+    956176,
+    956176,
+    14894311,
+    19750310,
+  ], release: _ownModels3),
+  // Ukrainian has no tiny model; the direct pairs of Slovak and Ukrainian
+  // (decision 0033).
+  _ownMtPack('en', 'uk', [
+    1381,
+    2367710,
+    808645,
+    1007605,
+    51136814,
+    90251601,
+  ], release: _ownModels3),
+  _ownMtPack('uk', 'en', [
+    1381,
+    2367710,
+    1007605,
+    808645,
+    51136814,
+    90251601,
+  ], release: _ownModels3),
+  _ownMtPack('sk', 'fr', [
+    1381,
+    1438888,
+    826642,
+    807362,
+    49586477,
+    87123676,
+  ], release: _ownModels3),
+  _ownMtPack('fr', 'sk', [
+    1381,
+    1438888,
+    807362,
+    826642,
+    49586477,
+    87123676,
+  ], release: _ownModels3),
+  _ownMtPack('uk', 'es', [
+    1381,
+    2423810,
+    1008282,
+    833438,
+    51316525,
+    90614183,
+  ], release: _ownModels3),
+  _ownMtPack('es', 'uk', [
+    1394,
+    2503645,
+    840419,
+    1027691,
+    51583790,
+    91153410,
+  ], release: _ownModels3),
+  _ownMtPack('uk', 'ru', [
+    1394,
+    3359419,
+    1031670,
+    1049819,
+    49186093,
+    86315870,
+  ], release: _ownModels3),
+  _ownMtPack('ru', 'uk', [
+    1394,
+    3359419,
+    1049819,
+    1031670,
+    49186093,
+    86315870,
+  ], release: _ownModels3),
+  _ownMtPack('uk', 'de', [
+    1394,
+    2510373,
+    1031063,
+    846351,
+    51616045,
+    91218488,
+  ], release: _ownModels3),
+  _ownMtPack('de', 'uk', [
+    1394,
+    2510373,
+    846351,
+    1031063,
+    51616046,
+    91218489,
+  ], release: _ownModels3),
+  _ownMtPack('uk', 'it', [
+    1394,
+    2488491,
+    1030728,
+    837542,
+    51586862,
+    91159608,
+  ], release: _ownModels3),
+  _ownMtPack('uk', 'nl', [
+    1394,
+    2485216,
+    1031004,
+    838009,
+    51629869,
+    91246379,
+  ], release: _ownModels3),
+  _ownMtPack('nl', 'uk', [
+    1394,
+    2485216,
+    838009,
+    1031004,
+    51629869,
+    91246379,
+  ], release: _ownModels3),
 ];

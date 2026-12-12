@@ -19,6 +19,10 @@ class SlovakStrings extends AppStrings {
     'de': 'nemčina',
     'ca': 'katalánčina',
     'sk': 'slovenčina',
+    'it': 'taliančina',
+    'nl': 'holandčina',
+    'ru': 'ruština',
+    'uk': 'ukrajinčina',
   };
 
   @override
@@ -130,7 +134,7 @@ class SlovakStrings extends AppStrings {
   String get voiceTitle => 'Hlas';
   @override
   String get voiceHint =>
-      'Slovenčina má iba ženský hlas a hovorí ním bez ohľadu na váš výber.';
+      'Jazyk, ktorý má iba jeden hlas, hovorí ním bez ohľadu na váš výber.';
   @override
   String get voiceFemale => 'Ženský';
   @override

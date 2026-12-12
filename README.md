@@ -7,17 +7,20 @@ first tap the conversation goes back and forth hands-free; a tap interrupts the 
 sentence early. Speech recognition, translation and speech synthesis
 all run on the phone; nothing is sent to a server.
 
-Languages: English, Spanish, Catalan and Slovak, plus French and German, in any pair
-(pairs without English are translated through English). English and Catalan use offline recognizers, which
+Languages: English, Spanish, Catalan and Slovak, plus French, German, Italian, Dutch, Russian and
+Ukrainian, in any pair (most pairs without English are translated through English; a few have a
+direct model, [decision 0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md)). Dutch
+and Ukrainian recognize speech less accurately than the others. English and Catalan use offline recognizers, which
 write the whole utterance again for each caption (about every 0.75 s), so earlier words can change as more is
 said ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md),
 [decision 0021](_agents/decisions/0021-decode-long-english-utterances-in-windows.md)); Slovak has
 a streaming recognizer of its own ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
 
-Settings let you choose a female or a male voice for the translations; Slovak has a female voice
-only ([decision 0023](_agents/decisions/0023-a-female-and-a-male-voice-for-each-language.md)).
+Settings let you choose a female or a male voice for the translations; Slovak, Italian and
+Ukrainian have a female voice only and Russian a male one
+([decision 0023](_agents/decisions/0023-a-female-and-a-male-voice-for-each-language.md)).
 
-The interface is in English, Spanish, French, German, Catalan or Slovak: it follows the phone's
+The interface is in every language of the app: it follows the phone's
 language, or the one chosen in Settings
 ([decision 0030](_agents/decisions/0030-the-interface-in-the-languages-of-the-app.md)).
 
@@ -37,7 +40,8 @@ other directly and encrypted; nothing goes through the internet
 ## How it works
 
 Voice detection (Silero VAD) → speech recognition (NVIDIA's offline FastConformers for English,
-Spanish, French and German, an offline Conformer with punctuation for Catalan, a streaming Zipformer
+Spanish, French, German, Italian, Dutch, Russian and Ukrainian, an offline Conformer with
+punctuation for Catalan, a streaming Zipformer
 for Slovak, or Nemotron 3.5 on phones with 6 GB of RAM or more) → translation
 (Opus-MT) → speech synthesis (Piper voices). The app mutes
 the microphone while it speaks, except on a linked phone with headphones. Details:
@@ -46,7 +50,7 @@ the microphone while it speaks, except on a linked phone with headphones. Detail
 ## Language packs
 
 Models are not in the app; they are downloaded once per language from the packs screen (about
-390 MB for English and Spanish, up to 840 MB for the largest pair; the Nemotron recognizer that phones
+390 MB for English and Spanish, up to 910 MB for the largest pair, Slovak and Ukrainian; the Nemotron recognizer that phones
 with 6 GB of RAM or more can use is another 475 MB). A download of 50 MB or more on mobile data asks for
 confirmation first and recommends Wi-Fi; packs an older version left on the phone, which nothing uses
 any more, are listed under "No longer used" on the packs screen and can be deleted there. On a phone without internet, prepare them on a computer, copy the
@@ -77,7 +81,7 @@ Developer setup, tests and conventions: [`DEVELOP.md`](DEVELOP.md). Agents start
 GPL-3.0-or-later ([`LICENSE`](LICENSE)), because the phonemizer it uses (piper-phonemize with
 espeak-ng) is GPL-3.0. The language models have their own licences, listed in the app under
 Settings → Licences. Opus-MT models are Apache-2.0 by the University of Helsinki (Helsinki-NLP),
-except `en-de`, which is CC-BY-4.0, according to their Hugging Face model cards. The recognizers are
+according to their Hugging Face model cards. The recognizers are
 CC BY 4.0 (NVIDIA's Parakeet and FastConformers, the Catalan and Slovak models) or OpenMDW-1.1
 (Nemotron) ([decision 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)).
 Voice detection is MIT (Silero) and Catalan punctuation Apache-2.0

@@ -11,8 +11,8 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   what the screen looks like with real leftovers. The 50 MB threshold is a choice, not a measurement.
 - **The new voices were not listened to (2026-12-12).** Only round-trip word errors and pitch were
   measured, on the development machine. Catalan's voice is x_low (16 kHz); the retrained medium
-  one read back worse. Slovak and the retrained voices of Spanish, French and German need a
-  listening test and an ARM measurement.
+  one read back worse. Slovak, the retrained voices of Spanish, French and German, and the voices of
+  Italian, Dutch, Russian and Ukrainian need a listening test and an ARM measurement.
 - **Spanish captions without accents (2026-12-12).** The Spanish FastConformer often leaves out
   accents ("volveria", "reunion", "mas") and writes old contractions ("desta", "deste"): about 0.6
   of its 0.7 points of extra word errors against Kroko. The translations are as good as Kroko's, but
@@ -20,11 +20,11 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   frequencies would fix common words, not rarer verb forms; not built
   ([decision 0032](../decisions/0032-nvidia-fastconformer-replaces-kroko.md)). French drops some
   too ("plait").
-- **French–German reloads a recognizer on the standard tier (2026-12-12).** Its larger direction
-  (French → English → German and the voice, 277 MB) leaves 268 MB for two 136 MB recognizers, so
-  each change of speaker loads one (about 0.4 s on x86, unmeasured on ARM). Every other pair keeps
-  both ([decision 0032](../decisions/0032-nvidia-fastconformer-replaces-kroko.md)). A pair that
-  does not fit now reloads a translation model or a voice per turn instead, while the person talks.
+- **Catalan–Ukrainian reloads a recognizer on the standard tier (2026-12-12).** Its larger direction
+  (Catalan → English → Ukrainian, a tiny and a base model and the voice) leaves too little for
+  Catalan's recognizer with its punctuation model and Ukrainian's, so each change of speaker loads
+  one (about 0.4 s on x86, unmeasured on ARM). Every other pair keeps both; French–German fits
+  since its tiny models ([decision 0033](../decisions/0033-italian-dutch-russian-and-ukrainian.md)).
 - **Training data of the Slovak recognizer, unverified (2026-12-12).** The owner accepted a
   publisher's model licence as enough ([decision 0031](../decisions/0031-a-publishers-model-licence-is-enough.md)),
   but the licence of the scraped Greenie audiobooks is still not stated, the variant of the TEDxSK
@@ -184,9 +184,20 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   and fp32 voices may not be faster than int8 there. Measure on a phone; the fix would be int8
   voices again (the old packs) or the caption interval of the Catalan note above.
 - **Punctuation for other languages (2026-12-08).** Only Catalan text gets the punctuation model.
-  Spanish, Slovak, French and German streaming recognizers were not measured with and without
-  restoration; the model's languages include Spanish, French, Italian, Portuguese, Romanian and
+  The other languages' recognizers were not measured with and without restoration (the
+  FastConformers write punctuation themselves); the model's languages include Spanish, French, Italian, Portuguese, Romanian and
   Catalan, not Slovak.
+- **Dutch and Ukrainian recognize less accurately (2026-12-12).** NVIDIA's FastConformers make
+  26.2 % (Dutch) and 27.4 % word errors (Ukrainian) on FLEURS against about 11 % for the other
+  languages; Nemotron, on 6 GB phones, makes 16.8 % and 21.3 %. No better model with a usable
+  licence was found ([decision 0033](../decisions/0033-italian-dutch-russian-and-ukrainian.md)).
+- **English → Ukrainian sometimes answers in Russian (2026-12-12).** The base `opus-mt-en-uk`
+  translates "I don't understand." as "Я не понимаю."; on FLORES it happened in 1 of 200
+  sentences. Short phrases seem more affected; not measured on conversation.
+- **Ukrainian voice, and voices for Italian and Russian (2026-12-12).** `uk_UA-lada` has a
+  round-trip word-error rate of 40.5 %, partly espeak's Ukrainian, and reads quote marks aloud.
+  Italian has no male voice and Russian no female one with a licence chain that can be walked
+  (decision 0033). Dutch's female `nathalie` speaks only about 14 Hz above the male `pim`.
 - **Slovak voice (2026-12-08).** Every Slovak voice tried (Piper `sk_SK-lili`, a Coqui VITS voice)
   has a round-trip word-error rate above 20 % and UTMOS around 2; a better Slovak voice is the
   largest remaining quality gap.

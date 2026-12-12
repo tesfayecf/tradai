@@ -256,7 +256,7 @@ void main() {
     });
 
     test('falls back to English for any other language', () {
-      for (final tag in ['ja', 'pt', 'ru', 'zh', 'und']) {
+      for (final tag in ['ja', 'pt', 'pl', 'zh', 'und']) {
         expect(
           resolveInterfaceLanguage(phoneInterfaceLanguage, Locale(tag)),
           'en',

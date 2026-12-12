@@ -20,9 +20,9 @@ die() { echo "upload_release_licences.sh: $*" >&2; exit 1; }
 # The licence text each release carries.
 licence_of() {
   case "$1" in
-    models-2 | punct-1) echo LICENSE-Apache-2.0.txt ;;
-    asr-1 | asr-2) echo LICENSE-CC-BY-4.0.txt ;;
-    *) die "unknown release '$1' (expected models-2, asr-1, asr-2 or punct-1)" ;;
+    models-2 | models-3 | punct-1) echo LICENSE-Apache-2.0.txt ;;
+    asr-1 | asr-2 | asr-3) echo LICENSE-CC-BY-4.0.txt ;;
+    *) die "unknown release '$1' (expected models-2, models-3, asr-1, asr-2, asr-3 or punct-1)" ;;
   esac
 }
 
@@ -37,7 +37,7 @@ for arg in "$@"; do
     *) tags+=("$arg") ;;
   esac
 done
-[ ${#tags[@]} -gt 0 ] || tags=(models-2 asr-1 asr-2 punct-1)
+[ ${#tags[@]} -gt 0 ] || tags=(models-2 models-3 asr-1 asr-2 asr-3 punct-1)
 
 command -v gh >/dev/null || die "gh is not installed"
 (cd "$DIR" && sha256sum --check --quiet SHA256SUMS) || die "a licence text differs from tool/licences/SHA256SUMS"

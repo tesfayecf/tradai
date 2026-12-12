@@ -5,7 +5,7 @@ FastConformer. Writes encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx and
 float models, which the app does not use) into OUT_DIR. SOURCE_URL, the model's page, goes into the
 encoder's metadata. Adapted from sherpa-onnx
 scripts/nemo/fast-conformer-hybrid-transducer-ctc/export-onnx-transducer-non-streaming.py. See
-DEVELOP.md, "Exporting the Catalan and French recognizers".
+DEVELOP.md, "Exporting the recognizers".
 
     python -I tool/nemo/export_transducer.py stt_ca-es_conformer_transducer_large.nemo OUT_DIR \
         https://huggingface.co/projecte-aina/stt_ca-es_conformer_transducer_large

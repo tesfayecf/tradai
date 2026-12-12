@@ -124,6 +124,17 @@ the app; it prints the word errors with and without windows. It needs a model's 
 .sdk/bench-venv/bin/python -I tool/bench/windowed_wer.py fleurs-en 100 models/tradai-packs/asr-en-2 8 4 3
 ```
 
+`mt_bench.dart` translates a file of sentences through a route of translation packs with the app's own
+translator and prints the load time and the time per sentence; score its output with chrF
+(`sacrebleu`). It compared the direct pairs with the route through English on FLORES-200 devtest
+([decision 0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md)):
+
+```bash
+dart run tool/bench/mt_bench.dart models/tradai-packs mt-uk-es flores/ukr_Cyrl.devtest out-direct.txt 200
+dart run tool/bench/mt_bench.dart models/tradai-packs mt-uk-en,mt-en-es flores/ukr_Cyrl.devtest out-pivot.txt 200
+.sdk/bench-venv/bin/sacrebleu flores/spa_Latn.devtest -i out-direct.txt -m chrf -b   # the first 200 lines of the reference
+```
+
 `tts_synth.dart` renders a file of sentences (one per line) to WAV files through the app's own
 phonemizer and `Synthesizer`, and prints the real-time factor; `tts_score.py` recognizes the files with
 a recognizer pack and prints the round-trip word errors; `tts_mos.py` predicts naturalness (UTMOS;
@@ -174,11 +185,12 @@ python -I tool/punct/reference.py out/punct-romance "on és l'estació de tren" 
 
 ### Exporting translation models
 
-We export most Opus-MT directions ourselves: the tiny models (`Helsinki-NLP/opus-mt_tiny_*`) for
-English, Spanish and Catalan, and `Helsinki-NLP/opus-mt-en-sk`, `-sk-en` and `-sk-es`, for which no
-smaller model exists ([decision 0015](_agents/decisions/0015-faster-translation.md)). French and German
-use the Xenova exports. The export needs Python 3.12 and the pinned versions in
-`tool/opus_mt/requirements.txt`, installed into `.sdk/venv`:
+We export every Opus-MT direction ourselves: the tiny models (`Helsinki-NLP/opus-mt_tiny_*`) for
+English, Spanish, Catalan, French, German, Italian, Dutch and Russian, and the base models where no
+tiny one exists: Slovak, Ukrainian and the direct pairs
+([decisions 0015](_agents/decisions/0015-faster-translation.md) and
+[0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md)). The export needs Python 3.12 and
+the pinned versions in `tool/opus_mt/requirements.txt`, installed into `.sdk/venv`:
 
 ```bash
 tool/setup_sdk.sh --with-python
@@ -188,6 +200,14 @@ for p in eng-spa:en-es spa-eng:es-en eng-cat:en-ca cat-eng:ca-en spa-cat:es-ca c
 done
 for p in en-sk sk-en sk-es; do
   py tool/opus_mt/export.py Helsinki-NLP/opus-mt-$p out/mt-$p                      # about 15 minutes each
+done
+# models-3 (decision 0033):
+for p in eng-fra:en-fr fra-eng:fr-en eng-deu:en-de deu-eng:de-en eng-ita:en-it ita-eng:it-en \
+         eng-nld:en-nl nld-eng:nl-en eng-rus:en-ru rus-eng:ru-en; do
+  py tool/opus_mt/export.py Helsinki-NLP/opus-mt_tiny_${p%%:*} out3/mt-${p##*:}
+done
+for p in en-uk uk-en sk-fr fr-sk uk-es es-uk uk-ru ru-uk uk-de de-uk uk-it uk-nl nl-uk; do
+  py tool/opus_mt/export.py Helsinki-NLP/opus-mt-$p out3/mt-$p
 done
 ```
 
@@ -208,8 +228,9 @@ tokenizer's ids in `sentencepiece_test.dart`, then run the model tests before pu
 py tool/opus_mt/reference.py out/mt-en-es "Hello, how are you today?"
 ```
 
-Upload the files as assets of the release `models-2`, each named `opus-mt-<pair>.<file>`, which is
-what `_ownMtPack` in `lib/catalog/catalog.dart` downloads, and put the file sizes in the catalog.
+Upload the files as assets of their release, each named `opus-mt-<pair>.<file>`, which is what
+`_ownMtPack` in `lib/catalog/catalog.dart` downloads (`models-2` for English, Spanish, Catalan and
+Slovak, `models-3` for the rest), and put the file sizes in the catalog.
 A release's assets never change once an app version uses them: new exports go into a new release.
 (`models-1`, used by version 0.1.2 and earlier, holds the first Catalan and Slovak exports.) The app
 downloads without a login, so the repository must stay public
@@ -244,18 +265,25 @@ mkdir -p stage && for d in out/*; do for f in "$d"/*; do cp "$f" "stage/voice-$(
 gh release create voices-1 --repo tesfayecf/tradai --title "Voices 1" --notes "Retrained Piper voices" stage/*
 ```
 
+The voices of Italian (`it/it_IT/paola/medium`), Dutch (`nl/nl_BE/nathalie/medium`,
+`nl/nl_NL/pim/medium`), Russian (`ru/ru_RU/denis/medium`) and Ukrainian (`uk/uk_UA/lada/medium`) are in
+the release `voices-2`, made the same way
+([decision 0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md)).
+
 Check a new voice with `tool/bench/tts_synth.dart` and `tts_score.py` (round-trip word errors; the
 voices model test also measures pitch, which labels female and male). Spanish's Sharvard and French's UPMC
 hold two speakers: `speaker_id_map` in the `.onnx.json` says which is which.
 
-### Exporting the Catalan and French recognizers
+### Exporting the recognizers
 
 The Catalan recognizer is `projecte-aina/stt_ca-es_conformer_transducer_large`
-([decision 0016](_agents/decisions/0016-a-faster-recognizer-for-catalan.md)) and the French one
+([decision 0016](_agents/decisions/0016-a-faster-recognizer-for-catalan.md)), the French one
 NVIDIA's `stt_fr_fastconformer_hybrid_large_pc`
-([decision 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)). Both exist only as
-NeMo `.nemo` files, so we convert them to the sherpa-onnx layout; of the French hybrid model only the
-transducer branch is exported. The export needs NeMo, about 5 GB of Python packages
+([decision 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)), and the Italian,
+Dutch, Russian and Ukrainian ones NVIDIA's `stt_{it,nl,ru,ua}_fastconformer_hybrid_large_pc`
+([decision 0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md), revisions in
+`tool/licences/asr-3/NOTICE.md`). They exist only as NeMo `.nemo` files, so we convert them to the
+sherpa-onnx layout; of a hybrid model only the transducer branch is exported (about a minute each). The export needs NeMo, about 5 GB of Python packages
 (`tool/nemo/requirements.txt`), installed into `.sdk/nemo-venv`:
 
 ```bash
@@ -271,10 +299,11 @@ curl -L -O https://huggingface.co/nvidia/stt_fr_fastconformer_hybrid_large_pc/re
 
 Each writes `encoder.int8.onnx` (131 to 137 MB), `decoder.int8.onnx`, `joiner.int8.onnx` and
 `tokens.txt` (the float models next to them are not used). Put the four files in
-`models/tradai-packs/asr-ca/` (or `asr-fr-2/`) with an empty `.installed` file to run the model tests,
+`models/tradai-packs/asr-ca/` (or `asr-fr-2/`, `asr-it/`, ...) with an empty `.installed` file to run the model tests,
 compare them with the benchmark (`asr_bench.py FLEURS_DIR 80 nemo=out/asr-ca ...`, on the FLEURS
 archive of the language, such as `data/ca_es/audio/test.tar.gz`), and upload the files as assets of
-their release, each named `asr-<language>.<file>`: Catalan in `asr-1`, French in `asr-2`. That is
+their release, each named `asr-<language>.<file>`: Catalan in `asr-1`, French in `asr-2`, Italian,
+Dutch, Russian and Ukrainian in `asr-3`. That is
 what the catalog downloads; put their sizes in the catalog. A release's assets never change once an
 app version uses them, so a new export goes into a new release.
 Attach the licence files to the release too (see "Licence files of our releases").

@@ -19,6 +19,10 @@ class SpanishStrings extends AppStrings {
     'de': 'alemán',
     'ca': 'catalán',
     'sk': 'eslovaco',
+    'it': 'italiano',
+    'nl': 'neerlandés',
+    'ru': 'ruso',
+    'uk': 'ucraniano',
   };
 
   @override
@@ -131,8 +135,7 @@ class SpanishStrings extends AppStrings {
   String get voiceTitle => 'Voz';
   @override
   String get voiceHint =>
-      'El eslovaco solo tiene voz femenina y habla con ella elijas lo que '
-      'elijas.';
+      'Un idioma con una sola voz habla con ella, elijas lo que elijas.';
   @override
   String get voiceFemale => 'Femenina';
   @override
