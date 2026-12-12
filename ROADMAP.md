@@ -28,15 +28,20 @@ release. Details belong in the linked decision records and in
   offered for non-commercial use only and no licence has been published for them. Candidates with
   verified licences: Canary 180M Flash (CC BY 4.0), Parakeet 0.6B v3 (CC BY 4.0), Omnilingual 300M
   (Apache-2.0); measure accuracy, speed and memory before choosing.
-- [ ] **3b. Licence files in our own releases** `models-2`, `asr-1` and `punct-1` (High, S).
-- [ ] **3c. Notices of the code inside the native libraries** (ONNX Runtime's third-party notices,
-  what sherpa-onnx links statically) on the licences page (High, S–M).
+- [x] **3b. Licence files in our own releases** `models-2`, `asr-1` and `punct-1` (High, S). Done
+  2026-12-12: the licence text and a `NOTICE.md` are attached to each release
+  (`tool/upload_release_licences.sh`, [DEVELOP.md](DEVELOP.md#licence-files-of-our-releases)).
+- [x] **3c. Notices of the code inside the native libraries** (ONNX Runtime's third-party notices,
+  what sherpa-onnx links statically) on the licences page (High, S–M). Done 2026-12-12:
+  [decision 0028](_agents/decisions/0028-notices-of-the-code-inside-the-native-libraries.md).
 - [ ] **3d. Decide whether training-data terms bind a model** (High, S): the owner's call, recorded
   in a decision.
 - [ ] **4. Test on a real 4 GB phone** (Blocker, L): speed, memory, battery, crashes, and a listening
   test of every voice. The app has never run on a physical phone.
-- [ ] **5. First-run polish** (High, M): show the download size and advise Wi-Fi, remove old packs,
-  translate the interface. Large downloads are the main risk of people giving up.
+- [x] **5. First-run polish** (High, M): show the download size and advise Wi-Fi, remove old packs,
+  translate the interface. Large downloads are the main risk of people giving up. Done 2026-12-12
+  in code, untried on a phone (step 4): [decision 0029](_agents/decisions/0029-advice-before-large-downloads-and-removing-unused-packs.md),
+  [decision 0030](_agents/decisions/0030-the-interface-in-the-languages-of-the-app.md).
 - [ ] **6. Play compliance** (Blocker, M):
   - [ ] Developer account. A new personal account needs a closed test with 12 testers for 14 days;
     an organisation account may avoid that.
