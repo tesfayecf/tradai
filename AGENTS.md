@@ -74,7 +74,8 @@ commands are in [`DEVELOP.md`](DEVELOP.md).
 | `lib/app/` | App widget, startup, `AppServices` and `AppScope` |
 | `lib/conversation/` | `ConversationController` and the ports it depends on (audio, listen, speak, the other phone); the cross-talk guard |
 | `lib/link/` | Link between two phones: discovery port, handshake, encrypted connection, `LinkService`, session messages, our own cryptography |
-| `lib/ui/` | Conversation screen, speaker panel, link screen, packs and settings screens, per-language hints |
+| `lib/ui/` | Conversation screen, speaker panel, link screen, packs and settings screens |
+| `lib/ui/strings/` | Every text of the interface in the six languages (`AppStrings`, one class per language), the interface language and its scope |
 | `lib/pipeline/punctuation/` | Punctuation, truecasing and sentence boundaries for Catalan text |
 | `lib/pipeline/` | Isolate workers, recognizer, synthesizer, segmenter, model cache, sentence splitter |
 | `lib/pipeline/translation/` | SentencePiece tokenizer, Marian translator (cached greedy decoding), pivot routing |
@@ -136,6 +137,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0025 Slovak without training](_agents/decisions/0025-slovak-and-catalan-without-training-what-worked.md) | Changing the text a voice reads, Slovak punctuation, or putting a denoiser or a level normalizer in front of a recognizer |
 | [0026 voices and their licences](_agents/decisions/0026-voices-whose-whole-licence-chain-allows-commercial-use.md) | Adding or changing a voice, or anything monetization or licensing depends on |
 | [0027 licences of the models and native libraries](_agents/decisions/0027-licences-of-the-models-and-native-libraries.md) | Adding or changing any model pack or native library, the licences page, or anything monetization depends on |
+| [0028 the interface in the languages of the app](_agents/decisions/0028-the-interface-in-the-languages-of-the-app.md) | Adding or changing any text the person reads, the interface language setting, or adding a language |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

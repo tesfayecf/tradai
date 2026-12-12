@@ -26,7 +26,10 @@ offline NeMo transducer serves the language (Catalan:
    target-language token support that
    [decision 0013](../decisions/0013-chinese-and-russian-are-no-longer-offered.md) removed. Add the
    language to Nemotron's `languages` and `languageOptions` only if its prompt dictionary has it.
-   Add the panel hints in `lib/ui/ui_strings.dart`.
+   Add the language's texts as a class of `AppStrings` in `lib/ui/strings/` (the panel hints and
+   the whole interface; the tests in `test/ui/strings_test.dart` fail without it), and a name for
+   it in `languageNames` of every other language
+   ([decision 0028](../decisions/0028-the-interface-in-the-languages-of-the-app.md)).
 4. Run the model tests for the new packs ([`DEVELOP.md`](../../DEVELOP.md#model-tests)): the
    translation reference check against the Python `MarianTokenizer`, recognition of a test WAV and
    synthesis of a sentence.

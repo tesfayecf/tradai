@@ -17,6 +17,10 @@ a streaming recognizer of its own ([decision 0014](_agents/decisions/0014-a-stre
 Settings let you choose a female or a male voice for the translations; Slovak has a female voice
 only ([decision 0023](_agents/decisions/0023-a-female-and-a-male-voice-for-each-language.md)).
 
+The interface is in English, Spanish, French, German, Catalan or Slovak: it follows the phone's
+language, or the one chosen in Settings
+([decision 0028](_agents/decisions/0028-the-interface-in-the-languages-of-the-app.md)).
+
 Each half has a speaker button next to its language: muted, that person still reads the
 translation of what the other says, but does not hear it.
 
