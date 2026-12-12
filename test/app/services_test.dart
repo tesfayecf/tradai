@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradai/app/services.dart';
 import 'package:tradai/catalog/catalog.dart';
-import 'package:tradai/ui/ui_strings.dart';
 
 void main() {
   const gib = 1024 * 1024 * 1024;
@@ -65,10 +64,5 @@ void main() {
       expect(p.listen, greaterThanOrEqualTo(DeviceTier.high.listenBudgetBytes));
       expect(p.speak, greaterThan(100 * mib));
     });
-  });
-
-  test('UiStrings falls back to English', () {
-    expect(UiStrings.of('de').tap, 'Zum Sprechen tippen');
-    expect(UiStrings.of('xx').tap, 'Tap to speak');
   });
 }

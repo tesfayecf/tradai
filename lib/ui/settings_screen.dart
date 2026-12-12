@@ -10,16 +10,11 @@ import '../catalog/catalog.dart';
 import '../conversation/turn.dart';
 import '../core/storage/settings_store.dart';
 import 'language_selection.dart';
+import 'strings/app_strings.dart';
 
 /// Minimum and maximum of the speech speed slider.
 const double _minSpeed = 0.7;
 const double _maxSpeed = 1.5;
-
-const Map<PauseLength, String> _pauseNames = {
-  PauseLength.short: 'Short',
-  PauseLength.normal: 'Normal',
-  PauseLength.long: 'Long',
-};
 
 /// The settings screen.
 class SettingsScreen extends StatefulWidget {
@@ -36,12 +31,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final services = AppScope.of(context);
+    final strings = AppStrings.of(context);
     final store = services.settings;
     final high = services.tier == DeviceTier.high;
     final ramGb = (services.totalRamBytes / (1024 * 1024 * 1024))
         .toStringAsFixed(1);
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: Text(strings.settings)),
       body: ListenableBuilder(
         listenable: store,
         builder: (context, _) {
@@ -53,36 +49,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
           return ListView(
             padding: const EdgeInsets.only(bottom: 24),
             children: [
-              const _SectionHeader('Languages'),
+              _SectionHeader(strings.languagesSection),
               _LanguageTile(
-                title: 'Top language',
+                title: strings.interfaceLanguage,
+                code: settings.interfaceLanguage,
+                phoneChoice: strings.phoneLanguage,
+                onSelected: (c) =>
+                    store.update(settings.copyWith(interfaceLanguage: c)),
+              ),
+              _LanguageTile(
+                title: strings.topLanguage,
                 code: settings.topLanguage,
                 onSelected: (c) => selectLanguage(store, Side.top, c),
               ),
               _LanguageTile(
-                title: 'Bottom language',
+                title: strings.bottomLanguage,
                 code: settings.bottomLanguage,
                 onSelected: (c) => selectLanguage(store, Side.bottom, c),
               ),
-              const _SectionHeader('Conversation'),
+              _SectionHeader(strings.conversationSection),
               SwitchListTile(
-                title: const Text('Hands-free turn-taking'),
-                subtitle: const Text(
-                  'After a translation is spoken, listen to the other '
-                  'person without a tap.',
-                ),
+                title: Text(strings.handsFree),
+                subtitle: Text(strings.handsFreeHint),
                 value: settings.handsFree,
                 onChanged: (on) =>
                     store.update(settings.copyWith(handsFree: on)),
               ),
               ListTile(
-                title: const Text('Pause before translating'),
-                subtitle: const Text(
-                  'A longer pause lets people stop to think in the middle '
-                  'of a sentence.',
-                ),
+                title: Text(strings.pauseTitle),
+                subtitle: Text(strings.pauseHint),
                 trailing: Text(
-                  '${settings.pause.seconds.toStringAsFixed(1)} s',
+                  strings.seconds(settings.pause.seconds),
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
               ),
@@ -96,7 +93,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       for (final pause in PauseLength.values)
                         ButtonSegment(
                           value: pause,
-                          label: Text(_pauseNames[pause]!),
+                          label: Text(switch (pause) {
+                            PauseLength.short => strings.pauseShort,
+                            PauseLength.normal => strings.pauseNormal,
+                            PauseLength.long => strings.pauseLong,
+                          }),
                         ),
                     ],
                     selected: {settings.pause},
@@ -106,11 +107,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               ListTile(
-                title: const Text('Voice'),
-                subtitle: Text(
-                  'Slovak has a female voice only, and speaks with it '
-                  'whatever you choose.',
-                ),
+                title: Text(strings.voiceTitle),
+                subtitle: Text(strings.voiceHint),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -118,14 +116,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   width: double.infinity,
                   child: SegmentedButton<VoiceGender>(
                     showSelectedIcon: false,
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: VoiceGender.female,
-                        label: Text('Female'),
+                        label: Text(strings.voiceFemale),
                       ),
                       ButtonSegment(
                         value: VoiceGender.male,
-                        label: Text('Male'),
+                        label: Text(strings.voiceMale),
                       ),
                     ],
                     selected: {settings.voice},
@@ -135,9 +133,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               ListTile(
-                title: const Text('Speech speed'),
+                title: Text(strings.speechSpeed),
                 trailing: Text(
-                  '${speed.toStringAsFixed(1)}×',
+                  strings.speed(speed),
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
               ),
@@ -148,7 +146,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   max: _maxSpeed,
                   divisions: 8,
                   value: speed,
-                  label: '${speed.toStringAsFixed(1)}×',
+                  label: strings.speed(speed),
                   onChanged: (v) => setState(() => _dragSpeed = v),
                   onChangeEnd: (v) {
                     setState(() => _dragSpeed = null);
@@ -156,21 +154,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
               ),
-              const _SectionHeader('Recognition'),
+              _SectionHeader(strings.recognitionSection),
               SwitchListTile(
-                title: const Text('High-accuracy recognition (Nemotron)'),
+                title: Text(strings.nemotronTitle),
                 subtitle: Text(
-                  '$ramGb GB RAM, ${services.tier.name} tier'
-                  '${high ? '' : ': needs a phone with 6 GB or more'}',
+                  high
+                      ? strings.nemotronHigh(ramGb)
+                      : strings.nemotronStandard(ramGb),
                 ),
                 value: high && settings.useNemotron,
                 onChanged: high
                     ? (on) => store.update(settings.copyWith(useNemotron: on))
                     : null,
               ),
-              const _SectionHeader('About'),
+              _SectionHeader(strings.aboutSection),
               ListTile(
-                title: const Text('Licences'),
+                title: Text(strings.licences),
                 leading: const Icon(Icons.description_outlined),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => showLicensePage(
@@ -180,7 +179,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               ListTile(
-                title: const Text('Source code'),
+                title: Text(strings.sourceCode),
                 subtitle: const Text(sourceCodeUrl),
                 leading: const Icon(Icons.code),
                 trailing: const Icon(Icons.copy),
@@ -192,7 +191,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ScaffoldMessenger.of(context)
                     ..hideCurrentSnackBar()
                     ..showSnackBar(
-                      const SnackBar(content: Text('Address copied')),
+                      SnackBar(content: Text(strings.addressCopied)),
                     );
                 },
               ),
@@ -231,17 +230,26 @@ class _LanguageTile extends StatelessWidget {
     required this.title,
     required this.code,
     required this.onSelected,
+    this.phoneChoice,
   });
 
   final String title;
   final String code;
   final ValueChanged<String> onSelected;
 
+  /// The label of the choice that follows the phone, whose code is
+  /// [phoneInterfaceLanguage]; null when there is no such choice.
+  final String? phoneChoice;
+
   @override
   Widget build(BuildContext context) {
     return ListTile(
       title: Text(title),
-      subtitle: Text(Catalog.language(code).nativeName),
+      subtitle: Text(
+        code == phoneInterfaceLanguage
+            ? phoneChoice!
+            : Catalog.language(code).nativeName,
+      ),
       trailing: const Icon(Icons.chevron_right),
       onTap: () async {
         final chosen = await showDialog<String>(
@@ -249,17 +257,20 @@ class _LanguageTile extends StatelessWidget {
           builder: (context) => SimpleDialog(
             title: Text(title),
             children: [
-              for (final language in Catalog.languages)
+              for (final (choice, label) in [
+                if (phoneChoice != null) (phoneInterfaceLanguage, phoneChoice!),
+                for (final l in Catalog.languages) (l.code, l.nativeName),
+              ])
                 SimpleDialogOption(
-                  onPressed: () => Navigator.of(context).pop(language.code),
+                  onPressed: () => Navigator.of(context).pop(choice),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 24,
                     vertical: 12,
                   ),
                   child: Row(
                     children: [
-                      Expanded(child: Text(language.nativeName)),
-                      if (language.code == code)
+                      Expanded(child: Text(label)),
+                      if (choice == code)
                         Icon(
                           Icons.check,
                           color: Theme.of(context).colorScheme.primary,

@@ -5,6 +5,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../conversation/conversation_controller.dart';
+import 'strings/app_strings.dart';
 
 /// The turns and the live caption as chat bubbles, newest at the bottom:
 /// what this person said on the right, what the other said (translated) on
@@ -169,10 +170,11 @@ class TurnTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final strings = AppStrings.of(context);
     final own = turn.speaker == side;
     final failed = turn.status == TurnStatus.failed;
     final translation = failed
-        ? (turn.error ?? 'Translation failed')
+        ? (turn.error ?? strings.translationFailed)
         : turn.translation.isEmpty
         ? '…'
         : turn.translation;
@@ -226,7 +228,7 @@ class TurnTile extends StatelessWidget {
                 IconButton(
                   icon: const Icon(Icons.replay, size: 20),
                   color: onBubble,
-                  tooltip: 'Play again',
+                  tooltip: strings.playAgain,
                   visualDensity: VisualDensity.compact,
                   onPressed: replay,
                 ),

@@ -13,7 +13,7 @@ import 'conversation_view.dart';
 import 'language_selection.dart';
 import 'mic_button.dart';
 import 'packs_screen.dart' show PacksScreen, megabytes;
-import 'ui_strings.dart';
+import 'strings/app_strings.dart';
 
 /// The panel of one person: language selector, conversation, microphone.
 class SpeakerPanel extends StatefulWidget {
@@ -75,7 +75,7 @@ class _SpeakerPanelState extends State<SpeakerPanel> {
         final controller = services.controller;
         final code = controller.language(_side);
         final ready = controller.ready;
-        final strings = UiStrings.of(code);
+        final strings = AppStrings.forLanguage(code);
         final problem = controller.problem;
         final active =
             controller.activeSide == _side &&
@@ -210,6 +210,7 @@ class _Header extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final language = Catalog.language(code);
+    final strings = AppStrings.of(context);
     // Inline choices instead of a popup menu: popups are not rotated with
     // the half and would be upside down for the other person.
     final muted = this.muted;
@@ -247,8 +248,8 @@ class _Header extends StatelessWidget {
               icon: Icon(muted ? Icons.volume_off : Icons.volume_up_outlined),
               color: muted ? scheme.error : scheme.onSurfaceVariant,
               tooltip: muted
-                  ? 'Unmute ${language.nativeName}'
-                  : 'Mute ${language.nativeName}',
+                  ? strings.unmuteLanguage(language.nativeName)
+                  : strings.muteLanguage(language.nativeName),
               isSelected: muted,
               onPressed: onMute,
             ),
@@ -379,7 +380,7 @@ class _MicSection extends StatelessWidget {
 
   final Side side;
   final ConversationController controller;
-  final UiStrings strings;
+  final AppStrings strings;
 
   @override
   Widget build(BuildContext context) {

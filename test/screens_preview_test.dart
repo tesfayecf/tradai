@@ -23,11 +23,20 @@ import 'package:tradai/ui/conversation_screen.dart';
 import 'package:tradai/ui/link_screen.dart';
 import 'package:tradai/ui/packs_screen.dart';
 import 'package:tradai/ui/settings_screen.dart';
+import 'package:tradai/ui/strings/app_strings.dart';
+import 'package:tradai/ui/strings/strings_scope.dart';
 
 import 'conversation/fakes.dart';
 import 'ui/fake_link.dart';
 
 final _out = Platform.environment['SHOTS'];
+
+/// The interface language of the screenshots (SHOTS_LANGUAGE, a language
+/// code); the phone's, which is English in a test, when unset.
+final _language = Platform.environment['SHOTS_LANGUAGE'];
+
+/// The texts the screenshots look for.
+final _texts = AppStrings.forLanguage(_language ?? 'en');
 
 const _galaxy = LinkIdentity(
   id: 'fedcba9876543210',
@@ -83,6 +92,12 @@ void main() {
         dir = Directory.systemTemp.createTempSync('tradai_shots');
         addTearDown(() => dir.deleteSync(recursive: true));
         final settings = await settingsStoreIn(dir.path);
+        final language = _language;
+        if (language != null) {
+          await settings.update(
+            settings.value.copyWith(interfaceLanguage: language),
+          );
+        }
         final PackStore packs = installed
             ? await installedPackStore('${dir.path}/packs')
             : PackStore('${dir.path}/packs');
@@ -117,8 +132,10 @@ void main() {
       MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: tradaiTheme(),
-        builder: (context, child) =>
-            AppScope(services: services, child: child!),
+        builder: (context, child) => StringsScope(
+          settings: services.settings,
+          child: AppScope(services: services, child: child!),
+        ),
         home: RepaintBoundary(key: const ValueKey('shot'), child: home),
       ),
     );
@@ -293,7 +310,7 @@ void main() {
     await setUp(tester);
     await show(tester, const SettingsScreen());
     await shot(tester, '09-settings');
-    await tester.scrollUntilVisible(find.text('Source code'), 200);
+    await tester.scrollUntilVisible(find.text(_texts.sourceCode), 200);
     await shot(tester, '09b-settings-about');
   }, skip: skip);
 
@@ -331,11 +348,13 @@ void main() {
   testWidgets('link: help', (tester) async {
     await setUp(tester);
     await show(tester, const LinkScreen(addresses: _addresses));
-    await tester.ensureVisible(find.text('The phones do not find each other?'));
+    await tester.ensureVisible(find.text(_texts.notFindingTitle));
     await tester.pump();
-    await tester.tap(find.text('The phones do not find each other?'));
+    await tester.tap(find.text(_texts.notFindingTitle));
     await settle(tester);
-    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Connect'));
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, _texts.connect),
+    );
     await tester.pump();
     await shot(tester, '11-link-help');
     await leave(tester);

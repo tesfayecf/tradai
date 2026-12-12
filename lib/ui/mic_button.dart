@@ -6,6 +6,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'strings/app_strings.dart';
+
 /// What the microphone button shows.
 enum MicState {
   /// Not listening: a tap starts.
@@ -97,6 +99,7 @@ class _MicButtonState extends State<MicButton>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final strings = AppStrings.of(context);
     final state = widget.state;
     final listening = state == MicState.waiting || state == MicState.hearing;
     final ringColor = state == MicState.speaking
@@ -122,11 +125,11 @@ class _MicButtonState extends State<MicButton>
     return Semantics(
       button: true,
       label: switch (state) {
-        MicState.idle => 'Start listening',
-        MicState.preparing => 'Loading',
-        MicState.waiting => 'Stop listening',
-        MicState.hearing => 'Finish speaking',
-        MicState.speaking => 'Stop speaking',
+        MicState.idle => strings.micStart,
+        MicState.preparing => strings.micLoading,
+        MicState.waiting => strings.micStop,
+        MicState.hearing => strings.micFinish,
+        MicState.speaking => strings.micStopSpeaking,
       },
       excludeSemantics: true,
       child: SizedBox(

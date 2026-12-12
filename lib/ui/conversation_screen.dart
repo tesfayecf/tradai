@@ -9,6 +9,7 @@ import 'link_screen.dart';
 import 'packs_screen.dart';
 import 'settings_screen.dart';
 import 'speaker_panel.dart';
+import 'strings/app_strings.dart';
 
 /// Split screen with one [SpeakerPanel] per person.
 ///
@@ -79,6 +80,7 @@ class _MiddleBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final services = AppScope.of(context);
     final theme = Theme.of(context);
+    final strings = AppStrings.of(context);
     // A small pill between the two halves, out of the way of both people.
     return SizedBox(
       height: 56,
@@ -100,7 +102,7 @@ class _MiddleBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    tooltip: 'Swap languages',
+                    tooltip: strings.swapLanguages,
                     icon: const Icon(Icons.swap_vert),
                     onPressed: () => settings.update(
                       settings.value.copyWith(
@@ -110,11 +112,11 @@ class _MiddleBar extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Language packs',
+                    tooltip: strings.languagePacks,
                     icon: Semantics(
                       label: missing > 0
-                          ? 'Language packs, $missing missing'
-                          : 'Language packs',
+                          ? strings.languagePacksMissing(missing)
+                          : strings.languagePacks,
                       excludeSemantics: true,
                       child: Badge(
                         isLabelVisible: missing > 0,
@@ -129,7 +131,7 @@ class _MiddleBar extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Connect to another phone',
+                    tooltip: strings.connectToPhone,
                     icon: const Icon(Icons.connect_without_contact),
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -138,7 +140,7 @@ class _MiddleBar extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Settings',
+                    tooltip: strings.settings,
                     icon: const Icon(Icons.settings_outlined),
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
