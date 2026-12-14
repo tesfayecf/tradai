@@ -150,6 +150,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0031 a publisher's licence is enough](_agents/decisions/0031-a-publishers-model-licence-is-enough.md) | Judging a model by the data it was trained on, or adding a model whose card names unclear data |
 | [0032 FastConformer replaces Kroko](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md) | Changing the Spanish, French or German recognizer, the windows of an offline recognizer, or how the memory plan splits a pair that does not fit |
 | [0033 Italian, Dutch, Russian and Ukrainian](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md) | Adding a language, a direct translation pair or a language with one voice, or changing the French and German translation models |
+| [0034 a price on Google Play](_agents/decisions/0034-a-price-on-google-play-first-ads-perhaps-later.md) | Changing the price, adding ads, an in-app purchase or donations, or anything about how the app is sold or tested on Play |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

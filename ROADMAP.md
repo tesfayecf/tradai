@@ -9,10 +9,8 @@ release. Details belong in the linked decision records and in
 
 ## Steps
 
-- [ ] **0. Decide the revenue model** (Blocker, S). Write a decision record. The recommendation is no
-  ads: a Play purchase, a supporter purchase or donations. Ads need a proprietary SDK, which conflicts
-  with the GPL while `piper_phonemize` is in the app, and no non-GPL phonemizer covers Catalan, Slovak
-  or German (see "GPL and ad SDKs" in open questions).
+- [x] **0. Decide the revenue model** (Blocker, S). Done 2026-12-14: a price on Google Play, with
+  ads perhaps later ([decision 0034](_agents/decisions/0034-a-price-on-google-play-first-ads-perhaps-later.md)).
 - [x] **1. Upload the `voices-1` release and merge the voice fix** (Blocker, S). Done 2026-12-11:
   release [`voices-1`](https://github.com/tesfayecf/tradai/releases/tag/voices-1),
   [PR #11](https://github.com/tesfayecf/tradai/pull/11),
@@ -48,24 +46,28 @@ release. Details belong in the linked decision records and in
   [decision 0030](_agents/decisions/0030-the-interface-in-the-languages-of-the-app.md).
 - [ ] **6. Play compliance** (Blocker, M):
   - [ ] Developer account. A new personal account needs a closed test with 12 testers for 14 days;
-    an organisation account may avoid that.
+    an organisation account may avoid that. Testers on a closed track have to buy a paid app.
+  - [ ] A payments profile and the app's price, set before its first release on any track: Play
+    never lets a free app become paid ([decision 0034](_agents/decisions/0034-a-price-on-google-play-first-ads-perhaps-later.md)).
   - [ ] App bundle with Play App Signing instead of the per-ABI APKs.
   - [ ] Target API level, the microphone foreground-service declaration, and 16 KB page-size support
     in the native libraries (not verified yet).
   - [ ] Store listing: Data Safety form, privacy policy, content rating, screenshots.
 - [ ] **7. Closed test, then open beta, and measure retention** (High, M, 4–8 weeks). Tells whether
-  monetizing is worth it.
-- [ ] **8. Implement the revenue model** chosen in step 0 (High, M), only after step 7 shows people
-  stay. Options: paid on Play and free elsewhere (the GPL lets anyone rebuild it, so the price buys
-  convenience and support); free with an optional supporter purchase through Play Billing (check its
-  client library's licence); donations linked from the store listing and website; organisations such
-  as clinics, NGOs and schools.
+  monetizing is worth it. Testers on both tracks have to buy the paid app; internal testing is free.
+- [ ] **8. Settle the price** (High, S) once step 7 shows whether people stay. The app is paid from
+  its first release (step 6), and a paid app's price can change at any time. Still to decide:
+  whether the APKs stay free on the GitHub releases, and whether to offer the app to organisations
+  such as clinics, NGOs and schools
+  ([decision 0034](_agents/decisions/0034-a-price-on-google-play-first-ads-perhaps-later.md)).
 - [ ] **9. More languages** (Medium, L per language), only after retention is proven. The first
   wave, Italian, Dutch, Russian and Ukrainian, was added ahead of the gate at the owner's request
   (2026-12-12), with the tiny translation models for French and German
   ([decision 0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md)). Chinese, Arabic,
   Polish and Portuguese wait for the gate.
-- [ ] **10. Ads, by replacing the phonemizer** (Low, XL), only if revenue justifies it.
+- [ ] **10. Ads, by replacing the phonemizer** (Low, XL), only if revenue justifies it. On Play,
+  ads mean making the paid app free for good or a second, free app
+  ([decision 0034](_agents/decisions/0034-a-price-on-google-play-first-ads-perhaps-later.md)).
 - [ ] **11. iOS** (Low, L).
 
 ## Gates

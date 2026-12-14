@@ -44,3 +44,4 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0031](0031-a-publishers-model-licence-is-enough.md) | A publisher's model licence is enough; training-data terms do not bind the app | Accepted | 2026-12-12 |
 | [0032](0032-nvidia-fastconformer-replaces-kroko.md) | NVIDIA's FastConformer replaces Kroko for Spanish, French and German | Accepted | 2026-12-12 |
 | [0033](0033-italian-dutch-russian-and-ukrainian.md) | Italian, Dutch, Russian and Ukrainian, tiny models for French and German, and direct pairs | Accepted | 2026-12-12 |
+| [0034](0034-a-price-on-google-play-first-ads-perhaps-later.md) | A price on Google Play first; ads perhaps later | Accepted | 2026-12-14 |

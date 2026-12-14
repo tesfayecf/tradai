@@ -50,7 +50,14 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **GPL and ad SDKs (2026-12-12).** Bundling a proprietary SDK (AdMob) in a GPL-3.0 app is a
   licence conflict, and the phonemizer's authors cannot be asked for an exception. Monetizing with
   ads needs a phonemizer that is not GPL; none covers Catalan, Slovak or German (checked
-  2026-12-12). Rationale for choosing ads or not: not decided.
+  2026-12-12). The owner chose a price on Play first and may add ads later
+  ([decision 0034](../decisions/0034-a-price-on-google-play-first-ads-perhaps-later.md)).
+- **A paid app on Play: open points (2026-12-14).** Why a price rather than a supporter purchase
+  or donations: rationale not documented. Not decided: whether the APKs stay free on the GitHub
+  releases, and whether ads would come by making the paid app free (for good) or as a second, free
+  app. Not checked: whether promotion codes can give the testers of the closed test and the open
+  beta the app for free, since testers on those tracks have to buy a paid app
+  ([decision 0034](../decisions/0034-a-price-on-google-play-first-ads-perhaps-later.md)).
 - **iOS (2026-12-06).** Swift implementation of the `tradai/native` and `tradai/mic` channels,
   `AVAudioSession` (`playAndRecord`, `defaultToSpeaker`), `NSMicrophoneUsageDescription`, CocoaPods
   setup, and loading ONNX Runtime with `DynamicLibrary.process()`
