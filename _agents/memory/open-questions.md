@@ -146,11 +146,12 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **Slovak recognizer on a phone (2026-12-07).** The streaming Zipformer was measured on FLEURS
   recordings on the development machine, not with a phone's microphone or on an ARM CPU.
 
-- **Behaviour on a physical phone (2026-12-06).** Verified on a 4 GB Android 15 x86_64 emulator:
-  startup, in-app download and extraction, folder import, the microphone foreground service, model
-  loading (about 435 MB PSS with English and Spanish loaded) and the device test. Not verified:
-  a real microphone and speaker (half-duplex and echo in a room), ARM performance on a budget phone,
-  and armeabi-v7a devices.
+- **Behaviour on a physical phone (2026-12-06, updated 2026-12-14).** The owner ran the app on
+  their own 4 GB phone and it works correctly (2026-12-14, roadmap step 4); no figures were
+  recorded. Before that it was verified on a 4 GB Android 15 x86_64 emulator: startup, in-app
+  download and extraction, folder import, the microphone foreground service, model loading (about
+  435 MB PSS with English and Spanish loaded) and the device test. Not measured: speed, memory and
+  battery on an ARM phone, and armeabi-v7a devices.
 - **Quiet speaker stream in the emulator (2026-12-06).** Speech recorded through the emulator's
   gRPC `streamAudio` peaks around -27 dBFS (about -40 dBFS RMS) at any media volume. Not checked on
   a phone whether the app's playback level is low.

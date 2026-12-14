@@ -32,7 +32,8 @@ hears the other in headphones in their own language
   ([decision 0026](../decisions/0026-voices-whose-whole-licence-chain-allows-commercial-use.md)). Chinese was
   dropped ([decision 0013](../decisions/0013-chinese-and-russian-are-no-longer-offered.md));
   Russian came back with a tiny single-target model (decision 0033).
-- Tested on the development machine and on an Android emulator, not yet on a physical phone; see
+- Tested on the development machine, on an Android emulator and, by the owner, on a 4 GB phone,
+  where it works correctly (2026-12-14); nothing was measured on the phone, see
   [open questions](open-questions.md). Linking two phones is tested on the development machine
   only.
 

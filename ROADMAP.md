@@ -38,8 +38,10 @@ release. Details belong in the linked decision records and in
 - [x] **3d. Decide whether training-data terms bind a model** (High, S): the owner's call, recorded
   in a decision. Done 2026-12-12: the publisher's licence is enough, for every model
   ([decision 0031](_agents/decisions/0031-a-publishers-model-licence-is-enough.md)).
-- [ ] **4. Test on a real 4 GB phone** (Blocker, L): speed, memory, battery, crashes, and a listening
-  test of every voice. The app has never run on a physical phone.
+- [x] **4. Test on a real 4 GB phone** (Blocker, L): speed, memory, battery, crashes, and a listening
+  test of every voice. Done 2026-12-14: the owner ran the app on their own 4 GB phone and it works
+  correctly. No figures were recorded, so the ARM measurements in
+  [open questions](_agents/memory/open-questions.md) stay open.
 - [x] **5. First-run polish** (High, M): show the download size and advise Wi-Fi, remove old packs,
   translate the interface. Large downloads are the main risk of people giving up. Done 2026-12-12
   in code ([PR #13](https://github.com/tesfayecf/tradai/pull/13)), untried on a phone (step 4): [decision 0029](_agents/decisions/0029-advice-before-large-downloads-and-removing-unused-packs.md),
