@@ -1,6 +1,6 @@
 # 0032: NVIDIA's FastConformer replaces Kroko for Spanish, French and German
 
-- **Status:** Accepted
+- **Status:** Accepted; the split of a pair whose recognizers do not fit amended by [0035](0035-quality-over-speed-for-recognizers-and-translation.md)
 - **Date:** 2026-12-12
 
 ## Context

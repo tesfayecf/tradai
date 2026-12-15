@@ -29,7 +29,10 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
   NVIDIA's `stt_<language>_fastconformer_hybrid_large_pc` for the others, of which only the
   transducer branch is used ([decisions 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)
   and [0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md)).
-  They run through the same buffered path as Catalan. Streaming transducers (sherpa-onnx
+  They run through the same buffered path as Catalan. Their weights are 8-bit; in the encoders of
+  English, French, Dutch and Catalan the depthwise convolutions stay in float, which removes up to
+  1.7 points of word errors and decodes faster
+  ([decision 0035](_agents/decisions/0035-quality-over-speed-for-recognizers-and-translation.md)). Streaming transducers (sherpa-onnx
   `OnlineRecognizer`) are decoded with `modified_beam_search` (8 active paths; Nemotron, which the
   beam hurt, uses greedy search). On devices with at least 6 GB of RAM, the multilingual Nemotron 3.5 streaming model can
   replace them (not for Catalan, which Nemotron lacks, nor Slovak and Russian, where it is less accurate); the language is set per stream with the
@@ -45,9 +48,10 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
   utterance longer than 8 s in windows (English loses no words with them, the others a few tenths of a
   point, Catalan too many to use them): the tokens with 4 s of audio after them are committed, the
   buffer is cut 3 s before the first token that is not, and later decodes cover only that window;
-  on a device that decodes such a window in more than the 0.6 s the pause leaves, the three numbers
-  shrink in proportion, to half at the most
-  ([decision 0021](_agents/decisions/0021-decode-long-english-utterances-in-windows.md)). The segmenter ends
+  on a device that decodes such a window in more than 1.2 s (the 0.6 s the pause leaves and 0.6 s
+  after it), the three numbers shrink in proportion, to half at the most
+  ([decisions 0021](_agents/decisions/0021-decode-long-english-utterances-in-windows.md) and
+  [0035](_agents/decisions/0035-quality-over-speed-for-recognizers-and-translation.md)). The segmenter ends
   utterances at 20 s
   ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md)).
   When the utterance has been quiet for 0.2 s (the detector still waits out its 0.8 s pause), the
@@ -69,9 +73,11 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
   stops when the output starts repeating a phrase, a known failure of greedy decoding on short
   inputs. English, Spanish, Catalan, French, German, Italian, Dutch and Russian use the tiny Opus-MT
   models (35 MB per direction), Slovak, Ukrainian and the direct pairs other than Catalan ↔ Spanish
-  the base ones (about 139 MB), all exported by us and hosted as GitHub release assets
-  ([decisions 0015](_agents/decisions/0015-faster-translation.md) and
-  [0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md)).
+  the base ones (about 139 MB), and so do Spanish → English and English ↔ German, which translate
+  2.3 to 3.2 chrF points better with them; all are exported by us and hosted as GitHub release assets
+  ([decisions 0015](_agents/decisions/0015-faster-translation.md),
+  [0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md) and
+  [0035](_agents/decisions/0035-quality-over-speed-for-recognizers-and-translation.md)).
 - **Speech synthesis:** sherpa-onnx `OfflineTts` with Piper VITS voices (fp32 files for English,
   Spanish and Catalan, [decision 0017](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)); text is converted to phonemes
   with `piper_phonemize` (espeak-ng)
@@ -193,10 +199,16 @@ as the speak isolate keeps room for the larger of its two directions (`Catalog.d
 route's translation models and the target's voice), and the controller sends the result with
 `setBudget` to both workers when the pair changes. The recognizers come first because nothing can load
 one ahead of the speech it must hear, while the speak isolate loads a direction's models while its
-speaker talks ([decision 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)).
+speaker talks ([decision 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)). The
+larger direction always fits, even when that takes the listen isolate below its fixed share: a
+direction that did not fit would load its models for every sentence
+([decision 0035](_agents/decisions/0035-quality-over-speed-for-recognizers-and-translation.md)).
 Example: two FastConformers (136 MB each) exceed the 245 MB share, and a Catalan pair adds the 36 MB
-punctuation model to the 142 MB recognizer. On the standard tier only French–German, whose larger
-direction goes through English, still cannot keep both recognizers.
+punctuation model to the 142 MB recognizer. On the standard tier six pairs cannot keep both
+recognizers and load one at a change of speaker, because their larger direction needs two base
+models, or a base model and a large voice: Catalan–Ukrainian, Spanish–German, Spanish–Slovak,
+German–Catalan, German–Slovak and Slovak–Ukrainian. 29 of the 45 pairs, English–Spanish and
+English–German among them, keep one translation direction at a time.
 
 ## Code layout
 

@@ -1,6 +1,6 @@
 # 0021: Long English utterances are decoded in windows, and offline captions cost less
 
-- **Status:** Accepted; the windows are extended to Spanish, French and German by [0032](0032-nvidia-fastconformer-replaces-kroko.md)
+- **Status:** Accepted; the windows are extended to Spanish, French and German by [0032](0032-nvidia-fastconformer-replaces-kroko.md), their decode budget raised to 1.2 s by [0035](0035-quality-over-speed-for-recognizers-and-translation.md)
 - **Date:** 2026-12-08
 
 ## Context

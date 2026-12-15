@@ -25,13 +25,13 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0012](0012-the-repository-is-public.md) | The repository is public | Accepted | 2026-12-07 |
 | [0013](0013-chinese-and-russian-are-no-longer-offered.md) | Chinese and Russian are no longer offered | Accepted; Russian offered again by 0033 | 2026-12-07 |
 | [0014](0014-a-streaming-recognizer-for-slovak.md) | A streaming recognizer for Slovak | Accepted | 2026-12-07 |
-| [0015](0015-faster-translation.md) | Faster translation: a key/value cache, tiny models and direct pairs | Accepted; the Xenova models of point 4 superseded by 0033 | 2026-12-07 |
+| [0015](0015-faster-translation.md) | Faster translation: a key/value cache, tiny models and direct pairs | Accepted; the Xenova models of point 4 superseded by 0033, Spanish → English's tiny model by a base model in 0035 | 2026-12-07 |
 | [0016](0016-a-faster-recognizer-for-catalan.md) | A faster recognizer for Catalan | Accepted | 2026-12-07 |
 | [0017](0017-quality-pass-recognizers-voices-and-memory-plan.md) | A quality pass: beam search, Parakeet for English, better voices, a memory plan | Accepted | 2026-12-08 |
 | [0018](0018-punctuation-for-catalan.md) | Punctuation and capitals for Catalan text before translation | Accepted | 2026-12-08 |
 | [0019](0019-final-text-without-waiting.md) | The final text without waiting: decode in the pause, shorter padding, adaptive captions | Accepted | 2026-12-08 |
 | [0020](0020-two-phones-linked-on-the-local-network.md) | Two phones linked on the local network | Accepted | 2026-12-08 |
-| [0021](0021-decode-long-english-utterances-in-windows.md) | Long English utterances are decoded in windows, and offline captions cost less | Accepted; windows extended to Spanish, French and German by 0032 | 2026-12-08 |
+| [0021](0021-decode-long-english-utterances-in-windows.md) | Long English utterances are decoded in windows, and offline captions cost less | Accepted; windows extended to Spanish, French and German by 0032, their decode budget raised by 0035 | 2026-12-08 |
 | [0022](0022-a-listening-mode-for-many-voices-and-languages.md) | A listening mode for many voices and languages | Proposed | 2026-12-10 |
 | [0023](0023-a-female-and-a-male-voice-for-each-language.md) | A female and a male voice for each language | Accepted; the voices superseded by 0026, one voice per language allowed by 0033 | 2026-12-10 |
 | [0024](0024-xnnpack-and-quantization-of-the-translation-models.md) | XNNPACK is not available, and the translation models stay as they are | Accepted | 2026-12-11 |
@@ -42,6 +42,7 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0029](0029-advice-before-large-downloads-and-removing-unused-packs.md) | Advice before large downloads, and removing packs nothing uses | Accepted | 2026-12-12 |
 | [0030](0030-the-interface-in-the-languages-of-the-app.md) | The interface in the languages of the app | Accepted; extended to ten languages by 0033 | 2026-12-12 |
 | [0031](0031-a-publishers-model-licence-is-enough.md) | A publisher's model licence is enough; training-data terms do not bind the app | Accepted | 2026-12-12 |
-| [0032](0032-nvidia-fastconformer-replaces-kroko.md) | NVIDIA's FastConformer replaces Kroko for Spanish, French and German | Accepted | 2026-12-12 |
-| [0033](0033-italian-dutch-russian-and-ukrainian.md) | Italian, Dutch, Russian and Ukrainian, tiny models for French and German, and direct pairs | Accepted | 2026-12-12 |
+| [0032](0032-nvidia-fastconformer-replaces-kroko.md) | NVIDIA's FastConformer replaces Kroko for Spanish, French and German | Accepted; the split of a pair whose recognizers do not fit amended by 0035 | 2026-12-12 |
+| [0033](0033-italian-dutch-russian-and-ukrainian.md) | Italian, Dutch, Russian and Ukrainian, tiny models for French and German, and direct pairs | Accepted; German's tiny models replaced by base models in 0035 | 2026-12-12 |
 | [0034](0034-a-price-on-google-play-first-ads-perhaps-later.md) | A price on Google Play first; ads perhaps later | Accepted | 2026-12-14 |
+| [0035](0035-quality-over-speed-for-recognizers-and-translation.md) | Quality over speed: recognizer encoders with float depthwise convolutions, base translation models for Spanish → English and English ↔ German, and full windows on slower phones | Accepted | 2026-12-15 |

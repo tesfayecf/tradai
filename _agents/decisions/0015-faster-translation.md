@@ -1,6 +1,6 @@
 # 0015: Faster translation: a key/value cache, tiny models and direct pairs
 
-- **Status:** Accepted; the Xenova models of point 4 superseded by [0033](0033-italian-dutch-russian-and-ukrainian.md)
+- **Status:** Accepted; the Xenova models of point 4 superseded by [0033](0033-italian-dutch-russian-and-ukrainian.md), Spanish → English's tiny model replaced by a base model in [0035](0035-quality-over-speed-for-recognizers-and-translation.md)
 - **Date:** 2026-12-07
 
 ## Context

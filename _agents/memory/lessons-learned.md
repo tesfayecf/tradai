@@ -114,3 +114,19 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
   (`cp -al`). A packs folder left on the emulator by an earlier install belongs to that install's
   user id; the new install cannot list it and the app does not start ("Permission denied"), so
   delete it as root after an uninstall that did not clean it.
+- **Quantize the depthwise convolutions of a Conformer last, if at all (2026-12-15).** Dynamic
+  quantization of everything, as `quantize_dynamic` does by default, turns each depthwise
+  convolution into an 8-bit `ConvInteger` with one scale for the whole tensor. In NVIDIA's
+  FastConformers that cost up to 1.7 points of word errors (Dutch), and on x86 ONNX Runtime ran it
+  slower than the float convolution; keeping them in float costs 0.2 MB. Per-channel scales for all
+  the weights won back only 0.35 of the 1.7 points. Find such a culprit by excluding one kind of node at a time and scoring each variant on
+  the same utterances ([decision 0035](../decisions/0035-quality-over-speed-for-recognizers-and-translation.md)).
+- **Fewer word errors may not reach the translation (2026-12-15).** Removing 0.7 and 1.7 points of
+  word errors from French and Dutch left the chrF of their text translated to English unchanged
+  (59.8 and 59.7, 45.2 and 45.8), far below the chrF of the reference transcript translated (65.4,
+  57.7). Measure both, as above; a better translation model moved chrF by 2 to 3 points
+  ([decision 0035](../decisions/0035-quality-over-speed-for-recognizers-and-translation.md)).
+- **Re-quantizing gives different bytes (2026-12-15).** The same float encoder quantized again
+  with another ONNX Runtime version gave the same size and different bytes, with word errors 0.13
+  points apart on 200 utterances: that is the noise of a re-quantization, so a smaller difference
+  between two quantizations means nothing.

@@ -20,11 +20,20 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   frequencies would fix common words, not rarer verb forms; not built
   ([decision 0032](../decisions/0032-nvidia-fastconformer-replaces-kroko.md)). French drops some
   too ("plait").
-- **Catalan–Ukrainian reloads a recognizer on the standard tier (2026-12-12).** Its larger direction
-  (Catalan → English → Ukrainian, a tiny and a base model and the voice) leaves too little for
-  Catalan's recognizer with its punctuation model and Ukrainian's, so each change of speaker loads
-  one (about 0.4 s on x86, unmeasured on ARM). Every other pair keeps both; French–German fits
-  since its tiny models ([decision 0033](../decisions/0033-italian-dutch-russian-and-ukrainian.md)).
+- **Six pairs reload a recognizer on the standard tier (2026-12-12, updated 2026-12-15).** Their
+  larger direction leaves too little for both recognizers, so each change of speaker loads one
+  (about 0.4 s on x86, unmeasured on ARM): Catalan–Ukrainian (a tiny and a base model and the voice,
+  [decision 0033](../decisions/0033-italian-dutch-russian-and-ukrainian.md)) and, since the base
+  models of [decision 0035](../decisions/0035-quality-over-speed-for-recognizers-and-translation.md), Spanish–German, Spanish–Slovak, German–Catalan, German–Slovak and Slovak–Ukrainian.
+  Slovak–Ukrainian loaded a translation model for every sentence before (its larger direction did
+  not fit the speak share). Direct base models between Spanish and German (`opus-mt-es-de`,
+  `opus-mt-de-es`), one model instead of two, might let Spanish–German fit; not measured.
+- **English–Spanish keeps one direction at a time on the standard tier (2026-12-15).** With the base
+  Spanish → English model ([decision 0035](../decisions/0035-quality-over-speed-for-recognizers-and-translation.md)) the pair needs 525 MiB against the tier's 520, so at a change of
+  speaker the speak isolate loads that speaker's direction while they talk; 29 of the 45 pairs do,
+  English–German too. A short turn ("Sí.") can end before the load does. The 520 MiB figure was
+  never measured on a phone; 526 MiB would keep English–Spanish whole. Measure the memory of the
+  app on a 4 GB phone with the pair loaded before raising it.
 - **Training data of the Slovak recognizer, unverified (2026-12-12).** The owner accepted a
   publisher's model licence as enough ([decision 0031](../decisions/0031-a-publishers-model-licence-is-enough.md)),
   but the licence of the scraped Greenie audiobooks is still not stated, the variant of the TEDxSK
@@ -109,7 +118,10 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   (`tool/bench/final_latency.dart`, the slowdown argument; it assumes the work scales linearly) says: Catalan
   waits less than before at 4 and 8 times slower; English waits less than before up to 8 times slower
   on sentences and up to 16 times slower on short turns, and 11 % more on sentences at 16 times (501
-  against 452 ms), with a p90 above the old one from 8 times. Measure the real factor (seconds of
+  against 452 ms), with a p90 above the old one from 8 times. Since the larger decode budget of
+  [decision 0035](../decisions/0035-quality-over-speed-for-recognizers-and-translation.md), English
+  waits 806 ms at 16 times against 588 before (p90 1545 against 1188), Dutch 381 against 268, and
+  neither loses words to smaller windows. Measure the real factor (seconds of
   Parakeet decoding per second of audio: 0.011 on the development machine) and the wait. If English
   is slower on a phone than the old Kroko was: lower the windows' floor (0.5 now), the caption share
   or more decoder threads (4 are 10 % faster than 2 on x86); Kroko English is not an option, it is
@@ -133,6 +145,14 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   passed alone and in the full run again, on this branch and on `master`.
 
 ## Unverified
+
+- **The quality pass of decision 0035 on a phone (2026-12-15).** Everything in [decision 0035](../decisions/0035-quality-over-speed-for-recognizers-and-translation.md) was measured on
+  the x86 development machine: the word errors and speed of the recognizers with float depthwise
+  convolutions, the base translation models (3.6 to 4.7 times slower per sentence than the tiny
+  ones), and the wait for the final text with the larger decode budget, whose slower devices are a
+  simulation (`final_latency.dart`, slowdown). On a phone, measure the time per sentence of the
+  base Spanish → English and English ↔ German models, the load of a direction at a change of
+  speaker, and whether the 0.6 s of grace after the pause is noticed.
 
 - **Two linked phones (2026-12-08).** The link ([decision 0020](../decisions/0020-two-phones-linked-on-the-local-network.md)) was tested on the
   development machine: two phones' controllers over real TCP on the loopback interface with fake
@@ -199,6 +219,10 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   26.2 % (Dutch) and 27.4 % word errors (Ukrainian) on FLEURS against about 11 % for the other
   languages; Nemotron, on 6 GB phones, makes 16.8 % and 21.3 %. No better model with a usable
   licence was found ([decision 0033](../decisions/0033-italian-dutch-russian-and-ukrainian.md)).
+  Keeping the depthwise convolutions of the Dutch encoder in float took 1.65 points off (24.68 to
+  23.03 % on the first 200 utterances); the float encoder would take 1.09 more, at 456 MB; for
+  Ukrainian the same change did nothing, the float encoder took 0.68 off
+  ([decision 0035](../decisions/0035-quality-over-speed-for-recognizers-and-translation.md)).
 - **English → Ukrainian sometimes answers in Russian (2026-12-12).** The base `opus-mt-en-uk`
   translates "I don't understand." as "Я не понимаю."; on FLORES it happened in 1 of 200
   sentences. Short phrases seem more affected; not measured on conversation.

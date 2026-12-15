@@ -209,6 +209,10 @@ done
 for p in en-uk uk-en sk-fr fr-sk uk-es es-uk uk-ru ru-uk uk-de de-uk uk-it uk-nl nl-uk; do
   py tool/opus_mt/export.py Helsinki-NLP/opus-mt-$p out3/mt-$p
 done
+# models-4, the base models that replaced tiny ones (decision 0035):
+for p in es-en en-de de-en; do
+  py tool/opus_mt/export.py Helsinki-NLP/opus-mt-$p out4/mt-$p
+done
 ```
 
 `export.py` converts the model with opset 14 into an encoder and a merged decoder (the first step
@@ -230,7 +234,8 @@ py tool/opus_mt/reference.py out/mt-en-es "Hello, how are you today?"
 
 Upload the files as assets of their release, each named `opus-mt-<pair>.<file>`, which is what
 `_ownMtPack` in `lib/catalog/catalog.dart` downloads (`models-2` for English, Spanish, Catalan and
-Slovak, `models-3` for the rest), and put the file sizes in the catalog.
+Slovak, `models-4` for the base Spanish → English and English ↔ German, `models-3` for the rest), and
+put the file sizes in the catalog.
 A release's assets never change once an app version uses them: new exports go into a new release.
 (`models-1`, used by version 0.1.2 and earlier, holds the first Catalan and Slovak exports.) The app
 downloads without a login, so the repository must stay public
@@ -297,13 +302,27 @@ curl -L -O https://huggingface.co/nvidia/stt_fr_fastconformer_hybrid_large_pc/re
     https://huggingface.co/nvidia/stt_fr_fastconformer_hybrid_large_pc
 ```
 
-Each writes `encoder.int8.onnx` (131 to 137 MB), `decoder.int8.onnx`, `joiner.int8.onnx` and
-`tokens.txt` (the float models next to them are not used). Put the four files in
+Each writes `encoder.int8.onnx` (131 to 138 MB), `decoder.int8.onnx`, `joiner.int8.onnx` and
+`tokens.txt` (the float models next to them are not used). The weights are quantized to 8 bits except
+the depthwise convolutions, which stay in float: quantized per tensor they cost up to 1.7 points of
+word errors ([decision 0035](_agents/decisions/0035-quality-over-speed-for-recognizers-and-translation.md)).
+`tool/nemo/quantize.py` does that alone, for a float encoder exported earlier or published by
+sherpa-onnx (the English one of `asr-4` came from sherpa-onnx's float Parakeet archive); it needs only
+`onnx` and `onnxruntime` of `tool/nemo/requirements.txt`:
+
+```bash
+.sdk/nemo-venv/bin/python -I tool/nemo/quantize.py out/asr-nl/encoder.onnx out/asr-nl/encoder.int8.onnx
+```
+
+The files of `asr-1`, `asr-2` and `asr-3` came from the export before it kept those convolutions in
+float; `asr-4` holds the encoders of English, French, Dutch and Catalan quantized again (the other
+languages did not change measurably), and the rest of the English model, copied from sherpa-onnx's
+int8 archive. Put the four files in
 `models/tradai-packs/asr-ca/` (or `asr-fr-2/`, `asr-it/`, ...) with an empty `.installed` file to run the model tests,
 compare them with the benchmark (`asr_bench.py FLEURS_DIR 80 nemo=out/asr-ca ...`, on the FLEURS
 archive of the language, such as `data/ca_es/audio/test.tar.gz`), and upload the files as assets of
 their release, each named `asr-<language>.<file>`: Catalan in `asr-1`, French in `asr-2`, Italian,
-Dutch, Russian and Ukrainian in `asr-3`. That is
+Dutch, Russian and Ukrainian in `asr-3`, the encoders quantized again in `asr-4`. That is
 what the catalog downloads; put their sizes in the catalog. A release's assets never change once an
 app version uses them, so a new export goes into a new release.
 Attach the licence files to the release too (see "Licence files of our releases").
@@ -315,8 +334,9 @@ the files, and to say what was modified. Each release of our own exports therefo
 model files, `LICENSE-<name>.txt` (the verbatim licence text) and `NOTICE.md` (the original model, its
 author, source, revision and licence, and what we changed). The files are in `tool/licences/`, kept
 with the export scripts because they describe what those scripts do: the two licence texts at the top
-(`LICENSE-Apache-2.0.txt` for `models-2` and `punct-1`, `LICENSE-CC-BY-4.0.txt` for `asr-1` and `asr-2`, with
-`SHA256SUMS`) and a `NOTICE.md` in a folder named after each release. Change a `NOTICE.md` when an
+(`LICENSE-Apache-2.0.txt` for `models-2`, `models-3` and `punct-1`, `LICENSE-CC-BY-4.0.txt` for `asr-1`
+to `asr-4`, both for `models-4`, whose `opus-mt-en-de` is CC BY 4.0, with `SHA256SUMS`) and a
+`NOTICE.md` in a folder named after each release. Change a `NOTICE.md` when an
 export script changes what it does, and add one for every new release of our own exports.
 
 `tool/upload_release_licences.sh` attaches them. It only prints what it would do unless you pass
@@ -324,13 +344,13 @@ export script changes what it does, and add one for every new release of our own
 and needs `gh` logged in:
 
 ```bash
-tool/upload_release_licences.sh                    # dry run for models-2, asr-1, asr-2 and punct-1
+tool/upload_release_licences.sh                    # dry run for every release
 tool/upload_release_licences.sh --upload punct-1   # attach to one release
 ```
 
 Adding a licence file does not change the model files, which never change once an app version uses
-them. A new release (such as a `models-3`) gets its files with the same command; add its `NOTICE.md`
-and its licence to the script first.
+them. A new release (such as a `models-5`) gets its files with the same command; add its `NOTICE.md`
+and its licences to the script first.
 
 ### Device test
 
