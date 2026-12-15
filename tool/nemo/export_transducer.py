@@ -2,7 +2,8 @@
 
 The model is a Conformer-Transducer or the transducer branch of a hybrid (transducer and CTC)
 FastConformer. Writes encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx and tokens.txt (and the
-float models, which the app does not use) into OUT_DIR. SOURCE_URL, the model's page, goes into the
+float models, which the app does not use) into OUT_DIR; the depthwise convolutions stay in float
+(quantize.py). SOURCE_URL, the model's page, goes into the
 encoder's metadata. Adapted from sherpa-onnx
 scripts/nemo/fast-conformer-hybrid-transducer-ctc/export-onnx-transducer-non-streaming.py. See
 DEVELOP.md, "Exporting the recognizers".
@@ -12,11 +13,14 @@ DEVELOP.md, "Exporting the recognizers".
 """
 import os
 import sys
+from pathlib import Path
 
 import nemo.collections.asr as nemo_asr
 import onnx
 import torch
-from onnxruntime.quantization import QuantType, quantize_dynamic
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from quantize import quantize  # noqa: E402
 
 
 def add_meta_data(filename, meta_data):
@@ -67,7 +71,7 @@ def main(nemo_file, out, url):
     }
     add_meta_data("encoder.onnx", meta_data)
     for m in ["encoder", "decoder", "joiner"]:
-        quantize_dynamic(model_input=f"{m}.onnx", model_output=f"{m}.int8.onnx", weight_type=QuantType.QUInt8)
+        quantize(f"{m}.onnx", f"{m}.int8.onnx")
     print(meta_data)
     for name in sorted(os.listdir(".")):
         print(os.path.getsize(name), name)
