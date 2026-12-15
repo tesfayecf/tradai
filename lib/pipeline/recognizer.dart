@@ -116,9 +116,17 @@ abstract interface class ListenRecognizer implements StreamingRecognizer {
     ),
   };
 
-  /// The decode that fits in the pause with the default settings: the
-  /// detector's 0.8 s less the 0.2 s of quiet before the end is anticipated.
-  static const double defaultDecodeBudgetSeconds = 0.6;
+  /// How long after the detector ends a long utterance its final text may
+  /// come, on a device too slow to decode a full window inside the pause.
+  /// The windows shrink only beyond that: at half size they make 0.6 to 2.3
+  /// points more word errors than the whole utterance decoded at once, at
+  /// full size at most 1.2 (decision 0035).
+  static const double finalTextGraceSeconds = 0.6;
+
+  /// The decode allowed for the final text with the default settings: the
+  /// detector's 0.8 s less the 0.2 s of quiet before the end is anticipated,
+  /// plus [finalTextGraceSeconds].
+  static const double defaultDecodeBudgetSeconds = 0.6 + finalTextGraceSeconds;
 }
 
 /// A [StreamingRecognizer] backed by a sherpa-onnx streaming transducer.
@@ -358,7 +366,8 @@ class SherpaOfflineDecoder implements OfflineDecoder {
 /// decodes take per second of audio and, when a window of [trigger] would take
 /// more than [budget], scales the three settings down in proportion, never
 /// below [floor] of what they are: it gives up some context to keep the wait
-/// for the final text near what it would be on a fast device.
+/// for the final text bounded. The budget includes a grace after the pause
+/// (decision 0035), because smaller windows make more word errors.
 class WindowedDecoding {
   /// Creates the settings; the defaults are the ones measured on FLEURS
   /// English (9.50 % word errors with and without windows on 300 utterances,
@@ -367,7 +376,7 @@ class WindowedDecoding {
     this.trigger = const Duration(seconds: 8),
     this.margin = const Duration(seconds: 4),
     this.context = const Duration(seconds: 3),
-    this.budget = const Duration(milliseconds: 600),
+    this.budget = const Duration(milliseconds: 1200),
     this.floor = 0.5,
   });
 
@@ -380,8 +389,9 @@ class WindowedDecoding {
   /// Audio before the first uncommitted token kept for the next decodes.
   final Duration context;
 
-  /// The decode that should fit in what the detector's pause leaves after the
-  /// recognizer is told to prepare the end (0.8 s less 0.2 s).
+  /// The decode allowed for the final text: what the detector's pause leaves
+  /// after the recognizer is told to prepare the end (0.8 s less 0.2 s), and
+  /// [ListenRecognizer.finalTextGraceSeconds] after it.
   final Duration budget;
 
   /// The smallest fraction of [trigger], [margin] and [context] used on a

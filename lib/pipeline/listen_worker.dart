@@ -45,12 +45,14 @@ class ListenConfig {
   /// 60 FLEURS utterances in Spanish and Slovak, 1.3 s were not (decision 0019).
   double get streamingPaddingSeconds => math.max(0.8, 1.6 - minSilenceSeconds);
 
-  /// The decode of an offline recognizer that fits in the pause: what the
+  /// The decode of an offline recognizer allowed for the final text: what the
   /// detector still waits for after the recognizer is told to prepare the end,
-  /// and at least 0.3 s. A recognizer that decodes long utterances in windows
-  /// shortens them on a device that decodes slower than this (decision 0021).
+  /// at least 0.3 s, plus [ListenRecognizer.finalTextGraceSeconds] after the
+  /// pause. A recognizer that decodes long utterances in windows shortens
+  /// them on a device that decodes slower than this (decisions 0021 and 0035).
   double get decodeBudgetSeconds =>
-      math.max(0.3, minSilenceSeconds - anticipateSeconds);
+      math.max(0.3, minSilenceSeconds - anticipateSeconds) +
+      ListenRecognizer.finalTextGraceSeconds;
 
   /// The quiet, in seconds, after which the recognizer prepares the final text
   /// in advance, so an offline recognizer's decode runs inside the pause the
