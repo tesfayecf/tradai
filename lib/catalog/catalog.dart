@@ -377,10 +377,13 @@ const _ownPunctuation =
 /// GitHub releases holding our own speech recognizer exports, one asset per
 /// file named `asr-<language>.<file>` (see DEVELOP.md, "Exporting the
 /// recognizers"): Catalan in `asr-1`, French in `asr-2`, Italian, Dutch,
-/// Russian and Ukrainian in `asr-3`.
+/// Russian and Ukrainian in `asr-3`, and in `asr-4` the encoders quantized
+/// again with their depthwise convolutions in float (English, French, Dutch
+/// and Catalan, decision 0035) with the rest of the English model.
 const _ownAsr = 'https://github.com/tesfayecf/tradai/releases/download/asr-1';
 const _ownAsr2 = 'https://github.com/tesfayecf/tradai/releases/download/asr-2';
 const _ownAsr3 = 'https://github.com/tesfayecf/tradai/releases/download/asr-3';
+const _ownAsr4 = 'https://github.com/tesfayecf/tradai/releases/download/asr-4';
 
 /// GitHub release holding our exports of the Piper voices retrained by the
 /// Piper project (decision 0026), one asset per file named
@@ -975,13 +978,15 @@ ModelPack _asrPack(
 /// The pack `asr-<code>` of NVIDIA's FastConformer for [code], exported by
 /// this project into the release `asr-3` (decision 0033): [name] is the
 /// language in English, [nvidia] the code in the model's name (Ukrainian's
-/// is `ua`), [sizes] those of the encoder, decoder, joiner and tokens.
+/// is `ua`), [sizes] those of the encoder, decoder, joiner and tokens. An
+/// encoder quantized again comes from [encoderRelease] (decision 0035).
 ModelPack _ownAsrPack(
   String code,
   String name,
   String nvidia,
-  List<int> sizes,
-) => ModelPack(
+  List<int> sizes, {
+  String encoderRelease = _ownAsr3,
+}) => ModelPack(
   id: 'asr-$code',
   kind: PackKind.asr,
   title: 'Speech recognition $name',
@@ -992,7 +997,11 @@ ModelPack _ownAsrPack(
       'joiner.int8.onnx',
       'tokens.txt',
     ].indexed)
-      FileSource(url: '$_ownAsr3/asr-$code.$file', bytes: sizes[i], path: file),
+      FileSource(
+        url: '${i == 0 ? encoderRelease : _ownAsr3}/asr-$code.$file',
+        bytes: sizes[i],
+        path: file,
+      ),
   ],
   memoryBytes: sizes[0] + sizes[1] + sizes[2],
   licence:
@@ -1146,14 +1155,26 @@ final List<ModelPack> _packs = [
         'Silero Team.',
     source: 'https://github.com/snakers4/silero-vad',
   ),
-  _asrPack(
-    englishAsrPackId,
-    'Speech recognition English',
-    'sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8',
-    108035095,
-    131113202 + 3955863 + 1411403,
-    'NVIDIA Parakeet-TDT 110M (CC BY 4.0), int8 conversion by the sherpa-onnx '
-        'project.',
+  // sherpa-onnx's conversion, its float encoder quantized again by this
+  // project with the depthwise convolutions in float (decision 0035); the
+  // decoder, joiner and tokens are those of sherpa-onnx's int8 archive.
+  ModelPack(
+    id: englishAsrPackId,
+    kind: PackKind.asr,
+    title: 'Speech recognition English',
+    sources: [
+      for (final (file, bytes) in const [
+        ('encoder.int8.onnx', 131320365),
+        ('decoder.int8.onnx', 3955863),
+        ('joiner.int8.onnx', 1411403),
+        ('tokens.txt', 9953),
+      ])
+        FileSource(url: '$_ownAsr4/asr-en.$file', bytes: bytes, path: file),
+    ],
+    memoryBytes: 131320365 + 3955863 + 1411403,
+    licence:
+        'NVIDIA Parakeet-TDT 110M (CC BY 4.0), converted to ONNX by the '
+        'sherpa-onnx project; its encoder quantized to int8 by this project.',
     source: 'https://huggingface.co/nvidia/parakeet-tdt_ctc-110m',
   ),
   _asrPack(
@@ -1172,15 +1193,20 @@ final List<ModelPack> _packs = [
     kind: PackKind.asr,
     title: 'Speech recognition French',
     sources: [
+      // The encoder quantized again (decision 0035), the rest as in asr-2.
+      FileSource(
+        url: '$_ownAsr4/asr-fr.encoder.int8.onnx',
+        bytes: 131320887,
+        path: 'encoder.int8.onnx',
+      ),
       for (final (file, bytes) in const [
-        ('encoder.int8.onnx', 131113725),
         ('decoder.int8.onnx', 3955863),
         ('joiner.int8.onnx', 1408182),
         ('tokens.txt', 10943),
       ])
         FileSource(url: '$_ownAsr2/asr-fr.$file', bytes: bytes, path: file),
     ],
-    memoryBytes: 131113725 + 3955863 + 1408182,
+    memoryBytes: 131320887 + 3955863 + 1408182,
     licence:
         'NVIDIA STT French FastConformer Hybrid Large PC (CC BY 4.0); its '
         'transducer branch exported to ONNX and quantized to int8 by this '
@@ -1234,15 +1260,20 @@ final List<ModelPack> _packs = [
     kind: PackKind.asr,
     title: 'Speech recognition Catalan',
     sources: [
+      // The encoder quantized again (decision 0035), the rest as in asr-1.
+      FileSource(
+        url: '$_ownAsr4/asr-ca.encoder.int8.onnx',
+        bytes: 138202937,
+        path: 'encoder.int8.onnx',
+      ),
       for (final (file, bytes) in const [
-        ('encoder.int8.onnx', 137421319),
         ('decoder.int8.onnx', 3464344),
         ('joiner.int8.onnx', 913589),
         ('tokens.txt', 1955),
       ])
         FileSource(url: '$_ownAsr/asr-ca.$file', bytes: bytes, path: file),
     ],
-    memoryBytes: 137421319 + 3464344 + 913589,
+    memoryBytes: 138202937 + 3464344 + 913589,
     licence:
         'stt_ca-es_conformer_transducer_large by the Barcelona Supercomputing '
         'Center (CC BY 4.0), fine-tuned from NVIDIA stt_es_conformer_transducer_large '
@@ -1391,7 +1422,12 @@ final List<ModelPack> _packs = [
   ),
   // Italian, Dutch, Russian and Ukrainian (decision 0033).
   _ownAsrPack('it', 'Italian', 'it', [131113043, 3628183, 1078454, 4365]),
-  _ownAsrPack('nl', 'Dutch', 'nl', [131113719, 3955863, 1408183, 10807]),
+  _ownAsrPack('nl', 'Dutch', 'nl', [
+    131320886,
+    3955863,
+    1408183,
+    10807,
+  ], encoderRelease: _ownAsr4),
   _ownAsrPack('ru', 'Russian', 'ru', [131113736, 3955863, 1408181, 14791]),
   _ownAsrPack('uk', 'Ukrainian', 'ua', [131113745, 3628184, 1078454, 5544]),
   _ownVoicePack(

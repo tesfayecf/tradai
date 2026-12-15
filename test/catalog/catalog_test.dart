@@ -172,16 +172,18 @@ void main() {
       final pack = Catalog.pack(catalanAsrPackId);
       expect(pack.kind, PackKind.asr);
       expect(pack.highTierOnly, isFalse);
-      expect(pack.memoryBytes, 137421319 + 3464344 + 913589);
+      expect(pack.memoryBytes, 138202937 + 3464344 + 913589);
       expect(pack.licence, contains('CC BY 4.0'));
       expect([
         for (final s in pack.sources) (s as FileSource).path,
       ], catalan.files);
+      // The encoder quantized again comes from asr-4 (decision 0035).
       for (final source in pack.sources) {
+        final path = (source as FileSource).path;
         expect(
           source.url,
-          'https://github.com/tesfayecf/tradai/releases/download/asr-1/'
-          'asr-ca.${(source as FileSource).path}',
+          'https://github.com/tesfayecf/tradai/releases/download/'
+          '${path == 'encoder.int8.onnx' ? 'asr-4' : 'asr-1'}/asr-ca.$path',
         );
       }
       for (final streaming in Catalog.recognizers.values.where(
@@ -235,9 +237,18 @@ void main() {
       expect(Catalog.language('en').asrPackId, englishAsrPackId);
       expect(
         Catalog.pack(englishAsrPackId).memoryBytes,
-        131113202 + 3955863 + 1411403,
+        131320365 + 3955863 + 1411403,
       );
       expect(Catalog.pack(englishAsrPackId).licence, contains('CC BY 4.0'));
+      // Single files of our release asr-4 (decision 0035), so that a phone
+      // with the archive of sherpa-onnx downloads only the new encoder.
+      for (final source in Catalog.pack(englishAsrPackId).sources) {
+        expect(
+          source.url,
+          'https://github.com/tesfayecf/tradai/releases/download/asr-4/'
+          'asr-en.${(source as FileSource).path}',
+        );
+      }
       expect(
         Catalog.recognizerFor('en', useNemotron: false).packId,
         englishAsrPackId,
@@ -286,12 +297,13 @@ void main() {
       }
       // French is our own export, in its own release.
       final french = Catalog.pack(frenchAsrPackId);
-      expect(french.memoryBytes, 131113725 + 3955863 + 1408182);
+      expect(french.memoryBytes, 131320887 + 3955863 + 1408182);
       for (final source in french.sources) {
+        final path = (source as FileSource).path;
         expect(
           source.url,
-          'https://github.com/tesfayecf/tradai/releases/download/asr-2/'
-          'asr-fr.${(source as FileSource).path}',
+          'https://github.com/tesfayecf/tradai/releases/download/'
+          '${path == 'encoder.int8.onnx' ? 'asr-4' : 'asr-2'}/asr-fr.$path',
         );
       }
       // Spanish and German are sherpa-onnx's int8 archives.
@@ -334,11 +346,16 @@ void main() {
         expect([
           for (final s in pack.sources) (s as FileSource).path,
         ], model.files);
+        // Dutch's encoder was quantized again into asr-4 (decision 0035).
         for (final source in pack.sources) {
+          final path = (source as FileSource).path;
+          final release = code == 'nl' && path == 'encoder.int8.onnx'
+              ? 'asr-4'
+              : 'asr-3';
           expect(
             source.url,
-            'https://github.com/tesfayecf/tradai/releases/download/asr-3/'
-            'asr-$code.${(source as FileSource).path}',
+            'https://github.com/tesfayecf/tradai/releases/download/$release/'
+            'asr-$code.$path',
           );
         }
         expect(
