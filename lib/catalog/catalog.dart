@@ -368,6 +368,12 @@ const _ownModels =
 const _ownModels3 =
     'https://github.com/tesfayecf/tradai/releases/download/models-3';
 
+/// The release of the base models that replaced the tiny ones where they
+/// translate clearly better: Spanish → English and English ↔ German
+/// (decision 0035).
+const _ownModels4 =
+    'https://github.com/tesfayecf/tradai/releases/download/models-4';
+
 /// GitHub release holding our export of the punctuation model, one asset per
 /// file named `punct-romance.<file>` (see DEVELOP.md, "Exporting the
 /// punctuation model").
@@ -938,6 +944,10 @@ class Catalog {
 
 const _ownOpusMtLicence =
     'Opus-MT by Helsinki-NLP (Apache-2.0), ONNX export by this project.';
+
+/// The licence of `opus-mt-en-de`, whose model card says CC BY 4.0.
+const _ownOpusMtCcByLicence =
+    'Opus-MT by Helsinki-NLP (CC BY 4.0), ONNX export by this project.';
 const _piperLicence = 'Piper voice; see the MODEL_CARD in the pack.';
 
 /// What a retrained Piper voice owes to the voice it was fine-tuned from
@@ -1067,19 +1077,21 @@ ModelPack _voicePack(
 /// the [release] (by default [_ownModels]) named `opus-mt-<from>-<to>.<file>`.
 /// [sizes] are those of config, vocab, source spm, target spm, encoder and
 /// decoder. [tiny] for an `opus-mt_tiny_*` model, whose name uses
-/// three-letter codes.
+/// three-letter codes. [licence] for a model whose card does not say
+/// Apache-2.0.
 ModelPack _ownMtPack(
   String from,
   String to,
   List<int> sizes, {
   bool tiny = false,
   String release = _ownModels,
+  String licence = _ownOpusMtLicence,
 }) => _mtPackFrom(
   from,
   to,
   sizes,
   url: (file) => '$release/opus-mt-$from-$to.$file',
-  licence: _ownOpusMtLicence,
+  licence: licence,
   source: tiny
       ? '$_helsinki/opus-mt_tiny_${_iso3[from]}-${_iso3[to]}'
       : '$_helsinki/opus-mt-$from-$to',
@@ -1502,7 +1514,16 @@ final List<ModelPack> _packs = [
   ),
   // The tiny Opus-MT models (opus-mt_tiny_*): English, Spanish and Catalan.
   _tinyMtPack('en', 'es', [957, 788996, 819637, 819637, 14894312, 19750311]),
-  _tinyMtPack('es', 'en', [957, 788609, 819359, 819359, 14894312, 19750311]),
+  // Spanish → English: the base model, 3.2 chrF points better than the tiny
+  // one on FLORES (decision 0035).
+  _ownMtPack('es', 'en', [
+    1438,
+    1590040,
+    825924,
+    801636,
+    52884781,
+    93778262,
+  ], release: _ownModels4),
   _tinyMtPack('en', 'ca', [957, 784700, 816635, 816635, 14894311, 19750310]),
   _tinyMtPack('ca', 'en', [957, 784803, 816709, 816709, 14894311, 19750310]),
   _tinyMtPack('es', 'ca', [957, 811007, 831362, 831362, 14894311, 19750310]),
@@ -1512,7 +1533,7 @@ final List<ModelPack> _packs = [
   _ownMtPack('sk', 'en', [1381, 1461131, 829895, 789505, 50337070, 88638055]),
   _ownMtPack('sk', 'es', [1381, 1436382, 827489, 813993, 49524014, 86997651]),
   // The tiny models of French, German, Italian, Dutch and Russian (decision
-  // 0033).
+  // 0033); German's became base models (decision 0035).
   _tinyMtPack('en', 'fr', [
     963,
     792468,
@@ -1529,22 +1550,23 @@ final List<ModelPack> _packs = [
     14894311,
     19750310,
   ], release: _ownModels3),
-  _tinyMtPack('en', 'de', [
-    957,
-    774215,
-    813372,
-    813372,
-    14894312,
-    19750311,
-  ], release: _ownModels3),
-  _tinyMtPack('de', 'en', [
-    957,
-    774615,
-    813654,
-    813654,
-    14894312,
-    19750311,
-  ], release: _ownModels3),
+  // English ↔ German: the base models, 2.3 and 2.6 chrF points better than
+  // the tiny ones (decision 0035).
+  _ownMtPack(
+    'en',
+    'de',
+    [1335, 1273232, 768489, 796845, 49351981, 86650562],
+    release: _ownModels4,
+    licence: _ownOpusMtCcByLicence,
+  ),
+  _ownMtPack('de', 'en', [
+    1381,
+    1273232,
+    796845,
+    768489,
+    49351982,
+    86650563,
+  ], release: _ownModels4),
   _tinyMtPack('en', 'it', [
     957,
     775165,

@@ -151,15 +151,16 @@ const Map<String, List<(String, List<int>, List<String>)>> _cases = {
       ['▁I', '▁don', '\'', 't', '▁understand', '.'],
     ),
   ],
+  // The base es-en and de-en models (decision 0035).
   'es-en': [
     (
       '¿Dónde está la estación de tren?',
-      [106, 10087, 103, 8, 3075, 3, 3677, 62, 0],
+      [50, 2732, 108, 6, 5369, 4, 6933, 21, 0],
       ['▁¿', 'Dónde', '▁está', '▁la', '▁estación', '▁de', '▁tren', '?'],
     ),
     (
       'Me gustaría un café con leche, por favor.',
-      [651, 5553, 19, 4603, 23, 6212, 2, 30, 1151, 4, 0],
+      [377, 3756, 28, 5465, 29, 6983, 2, 36, 601, 3, 0],
       [
         '▁Me',
         '▁gustaría',
@@ -173,10 +174,10 @@ const Map<String, List<(String, List<int>, List<String>)>> _cases = {
         '.',
       ],
     ),
-    ('No entiendo.', [150, 10, 8268, 4, 0], ['▁No', '▁en', 'tiendo', '.']),
+    ('No entiendo.', [71, 7444, 3, 0], ['▁No', '▁entiendo', '.']),
     (
       'Bueno… no sé.',
-      [8510, 167, 36, 6110, 4, 0],
+      [987, 67, 37, 915, 3, 0],
       ['▁Bueno', '...', '▁no', '▁sé', '.'],
     ),
   ],
@@ -349,17 +350,17 @@ const Map<String, List<(String, List<int>, List<String>)>> _cases = {
   'de-en': [
     (
       'Wie spät ist es?',
-      [325, 12070, 26, 67, 53, 0],
+      [423, 8239, 29, 65, 31, 0],
       ['▁Wie', '▁spät', '▁ist', '▁es', '?'],
     ),
     (
       'Ich verstehe nicht.',
-      [248, 24119, 55, 3, 0],
+      [105, 11342, 51, 3, 0],
       ['▁Ich', '▁verstehe', '▁nicht', '.'],
     ),
     (
       'Der Zug nach Berlin fährt um fünf Uhr ab.',
-      [112, 3456, 85, 730, 16323, 81, 1714, 4734, 241, 3, 0],
+      [119, 5064, 96, 668, 15646, 91, 1766, 1336, 245, 3, 0],
       [
         '▁Der',
         '▁Zug',

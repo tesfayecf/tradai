@@ -56,23 +56,27 @@ enum DeviceTier {
   /// not reload a recognizer on every turn, which nothing can load ahead of
   /// the speech, while the speak isolate loads a direction's models while
   /// its speaker talks (decision 0032).
+  ///
+  /// The larger direction comes first even against the fixed listen share: a
+  /// direction that does not fit (two base translation models and a voice,
+  /// such as Spanish → English → German) would load its models again for
+  /// every sentence, which costs more than loading a recognizer at a change of
+  /// speaker (decision 0035).
   ({int listen, int speak}) budgetsFor(
     String a,
     String b, {
     required bool useNemotron,
   }) {
     final need = Catalog.memoryNeeds(a, b, useNemotron: useNemotron);
+    final direction = math.min(
+      need.speak,
+      math.max(Catalog.directionNeed(a, b), Catalog.directionNeed(b, a)),
+    );
     var listen = listenBudgetBytes;
     if (need.listen > listen) {
-      final direction = math.max(
-        Catalog.directionNeed(a, b),
-        Catalog.directionNeed(b, a),
-      );
-      listen = math.max(
-        listen,
-        math.min(need.listen, budgetBytes - math.min(need.speak, direction)),
-      );
+      listen = math.max(listen, math.min(need.listen, budgetBytes - direction));
     }
+    listen = math.max(0, math.min(listen, budgetBytes - direction));
     return (listen: listen, speak: budgetBytes - listen);
   }
 
