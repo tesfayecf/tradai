@@ -144,6 +144,20 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   text cut short ("kde je vlaková stanica? poprosím si kávu s mojej kom", without "ďakujem"); it
   passed alone and in the full run again, on this branch and on `master`.
 
+- **Silence around every offline decode (2026-12-16).** At a speaking level with room tone
+  around the speech, the NeMo recognizers lost first and last words: Dutch had 2.7 more points of
+  word errors than as recorded. On one clip, 0.2 s of digital silence at both ends of the decoded
+  audio brought the words back. Measure it on the whole test sets, as recorded and at a speaking
+  level (`final_latency.dart` `0.1:0`), for 0.2 and 0.5 s, with the wait, before adding it to
+  `SherpaOfflineDecoder` ([decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)).
+- **Italian's encoder with its depthwise convolutions in float (2026-12-16).** Decoded whole, the
+  full Italian test set had 0.17 fewer points of word errors ([−0.29, −0.06]); the check through
+  the pipeline was not finished, so Italian keeps its encoder ([decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)).
+- **Unfinished translation comparisons (2026-12-16).** Base against tiny models on the whole
+  FLORES devtest was not finished for Russian → English and the four Catalan directions, nor
+  direct models (`opus-mt-fr-es` and others) against the route through English for French, Spanish
+  and German ([decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)).
+
 ## Unverified
 
 - **The quality pass of decision 0035 on a phone (2026-12-15).** Everything in [decision 0035](../decisions/0035-quality-over-speed-for-recognizers-and-translation.md) was measured on
@@ -153,6 +167,9 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   simulation (`final_latency.dart`, slowdown). On a phone, measure the time per sentence of the
   base Spanish → English and English ↔ German models, the load of a direction at a change of
   speaker, and whether the 0.6 s of grace after the pause is noticed.
+- **The second of pre-roll on a phone (2026-12-16).** The 1.0 s pre-roll of
+  [decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md) makes every utterance decode 0.4 s more audio; its wait was measured on the
+  x86 development machine only, a phone simulated by multiplying the decode times.
 
 - **Two linked phones (2026-12-08).** The link ([decision 0020](../decisions/0020-two-phones-linked-on-the-local-network.md)) was tested on the
   development machine: two phones' controllers over real TCP on the loopback interface with fake

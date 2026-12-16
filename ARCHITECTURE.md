@@ -19,7 +19,8 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
 ```
 
 - **Voice activity detection:** Silero VAD through sherpa-onnx. It decides when speech starts
-  (a 0.6 s pre-roll is fed to the recognizer so the first word is not cut) and when the utterance
+  (the second of audio before it is fed to the recognizer too, so the first word is not cut;
+  [decision 0036](_agents/decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)) and when the utterance
   ends (0.8 s of silence by default; 0.5 or 1.3 s in the settings). A streaming recognizer then gets 0.8 s of silence padding (1.1 s with the
   0.5 s pause) so the last syllables are decoded, and a fresh stream is created for the next utterance.
 - **Speech recognition:** English, Spanish, French, German, Italian, Dutch, Russian and Ukrainian use
@@ -267,4 +268,6 @@ and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tes
 0014 a streaming recognizer for Slovak, 0015 faster translation, 0016 a faster recognizer for Catalan,
 0017 a quality pass (beam search, Parakeet, voices, memory plan), 0018 punctuation for Catalan,
 0019 the final text without waiting, 0020 two phones linked on the local network,
-0021 long English utterances decoded in windows, 0029 advice before large downloads and removing unused packs.
+0021 long English utterances decoded in windows, 0029 advice before large downloads and removing unused packs,
+0035 quality over speed (float depthwise convolutions, base translation models, full windows),
+0036 a second of audio before speech, measured on whole test sets.

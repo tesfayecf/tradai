@@ -156,6 +156,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0033 Italian, Dutch, Russian and Ukrainian](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md) | Adding a language, a direct translation pair or a language with one voice, or changing the French and German translation models |
 | [0034 a price on Google Play](_agents/decisions/0034-a-price-on-google-play-first-ads-perhaps-later.md) | Changing the price, adding ads, an in-app purchase or donations, or anything about how the app is sold or tested on Play |
 | [0035 quality over speed](_agents/decisions/0035-quality-over-speed-for-recognizers-and-translation.md) | Changing the quantization of a recognizer, choosing a tiny or a base translation model, the windows' decode budget, or how the memory plan splits a pair |
+| [0036 a second of audio before speech](_agents/decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md) | Changing the pre-roll, the detector's settings or what audio an offline recognizer decodes, or benchmarking the pipeline's word errors (`final_latency.dart`) |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

@@ -46,3 +46,4 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0033](0033-italian-dutch-russian-and-ukrainian.md) | Italian, Dutch, Russian and Ukrainian, tiny models for French and German, and direct pairs | Accepted; German's tiny models replaced by base models in 0035 | 2026-12-12 |
 | [0034](0034-a-price-on-google-play-first-ads-perhaps-later.md) | A price on Google Play first; ads perhaps later | Accepted | 2026-12-14 |
 | [0035](0035-quality-over-speed-for-recognizers-and-translation.md) | Quality over speed: recognizer encoders with float depthwise convolutions, base translation models for Spanish → English and English ↔ German, and full windows on slower phones | Accepted | 2026-12-15 |
+| [0036](0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md) | A second of audio before speech, measured on whole test sets | Accepted | 2026-12-16 |
