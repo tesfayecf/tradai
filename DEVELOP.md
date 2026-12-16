@@ -154,7 +154,17 @@ texts to a TSV that can be scored for word errors:
 dart run tool/bench/final_latency.dart models/tradai-packs ca fleurs-ca/test 60 - 0.2 out-ca.tsv   # padding, anticipation
 dart run tool/bench/final_latency.dart models/tradai-packs en fleurs-en/test 30 0.8 0.2 - 8        # a device 8 times slower
 dart run tool/bench/final_latency.dart models/tradai-packs en fleurs-en/test 30 0.8 0.2 - 1 0.15:0.02   # in a room: speech peak, noise
+dart run tool/bench/final_latency.dart models/tradai-packs en fleurs-en/test 200 - 0.2 out-en.tsv 1 - 1.0   # 1.0 s of pre-roll
 ```
+
+A clip the detector splits at a pause gives several utterances: the wait and the captions are those of
+its first, and the texts of all of them, joined, are scored, so a split does not count as lost words.
+
+An offline recognizer's captions and windows follow how long its decodes take, so on a busy computer
+the texts of long clips change from run to run. To compare texts, set `TRADAI_DECODE_COST` (for
+example `0.03`, about this computer's cost per second of audio): each decode then counts as that many
+seconds per second of audio, times the slowdown, and two runs give the same texts whatever else the
+computer is doing. The waits it prints are still measured.
 
 The slowdown (8 above) multiplies every processing time (an offline decoder really takes that long), to
 stand in for a slower device. It assumes the work scales linearly: it is a sensitivity analysis, not

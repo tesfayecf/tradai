@@ -87,6 +87,9 @@ abstract interface class ListenRecognizer implements StreamingRecognizer {
   void free();
 
   /// Loads the recognizer [model] from the pack folder [packDir].
+  ///
+  /// [microseconds] replaces the clock an offline recognizer times its
+  /// decodes with (a benchmark's simulated one).
   factory ListenRecognizer.fromPack(
     AsrModel model,
     String packDir, {
@@ -94,6 +97,7 @@ abstract interface class ListenRecognizer implements StreamingRecognizer {
     double paddingSeconds = SherpaStreamingRecognizer.defaultPaddingSeconds,
     double decodeBudgetSeconds = defaultDecodeBudgetSeconds,
     OfflineDecoder Function(OfflineDecoder decoder)? wrapDecoder,
+    int Function()? microseconds,
   }) => switch (model.kind) {
     AsrKind.streamingTransducer => SherpaStreamingRecognizer(
       model,
@@ -113,6 +117,7 @@ abstract interface class ListenRecognizer implements StreamingRecognizer {
               ),
             )
           : null,
+      microseconds: microseconds,
     ),
   };
 
