@@ -172,16 +172,18 @@ void main() {
       final pack = Catalog.pack(catalanAsrPackId);
       expect(pack.kind, PackKind.asr);
       expect(pack.highTierOnly, isFalse);
-      expect(pack.memoryBytes, 137421319 + 3464344 + 913589);
+      expect(pack.memoryBytes, 138202937 + 3464344 + 913589);
       expect(pack.licence, contains('CC BY 4.0'));
       expect([
         for (final s in pack.sources) (s as FileSource).path,
       ], catalan.files);
+      // The encoder quantized again comes from asr-4 (decision 0035).
       for (final source in pack.sources) {
+        final path = (source as FileSource).path;
         expect(
           source.url,
-          'https://github.com/tesfayecf/tradai/releases/download/asr-1/'
-          'asr-ca.${(source as FileSource).path}',
+          'https://github.com/tesfayecf/tradai/releases/download/'
+          '${path == 'encoder.int8.onnx' ? 'asr-4' : 'asr-1'}/asr-ca.$path',
         );
       }
       for (final streaming in Catalog.recognizers.values.where(
@@ -235,9 +237,18 @@ void main() {
       expect(Catalog.language('en').asrPackId, englishAsrPackId);
       expect(
         Catalog.pack(englishAsrPackId).memoryBytes,
-        131113202 + 3955863 + 1411403,
+        131320365 + 3955863 + 1411403,
       );
       expect(Catalog.pack(englishAsrPackId).licence, contains('CC BY 4.0'));
+      // Single files of our release asr-4 (decision 0035), so that a phone
+      // with the archive of sherpa-onnx downloads only the new encoder.
+      for (final source in Catalog.pack(englishAsrPackId).sources) {
+        expect(
+          source.url,
+          'https://github.com/tesfayecf/tradai/releases/download/asr-4/'
+          'asr-en.${(source as FileSource).path}',
+        );
+      }
       expect(
         Catalog.recognizerFor('en', useNemotron: false).packId,
         englishAsrPackId,
@@ -286,12 +297,13 @@ void main() {
       }
       // French is our own export, in its own release.
       final french = Catalog.pack(frenchAsrPackId);
-      expect(french.memoryBytes, 131113725 + 3955863 + 1408182);
+      expect(french.memoryBytes, 131320887 + 3955863 + 1408182);
       for (final source in french.sources) {
+        final path = (source as FileSource).path;
         expect(
           source.url,
-          'https://github.com/tesfayecf/tradai/releases/download/asr-2/'
-          'asr-fr.${(source as FileSource).path}',
+          'https://github.com/tesfayecf/tradai/releases/download/'
+          '${path == 'encoder.int8.onnx' ? 'asr-4' : 'asr-2'}/asr-fr.$path',
         );
       }
       // Spanish and German are sherpa-onnx's int8 archives.
@@ -334,11 +346,16 @@ void main() {
         expect([
           for (final s in pack.sources) (s as FileSource).path,
         ], model.files);
+        // Dutch's encoder was quantized again into asr-4 (decision 0035).
         for (final source in pack.sources) {
+          final path = (source as FileSource).path;
+          final release = code == 'nl' && path == 'encoder.int8.onnx'
+              ? 'asr-4'
+              : 'asr-3';
           expect(
             source.url,
-            'https://github.com/tesfayecf/tradai/releases/download/asr-3/'
-            'asr-$code.${(source as FileSource).path}',
+            'https://github.com/tesfayecf/tradai/releases/download/$release/'
+            'asr-$code.$path',
           );
         }
         expect(
@@ -536,12 +553,18 @@ void main() {
         'decoder_model_merged_quantized.onnx',
       ];
       const models2 = {
-        'en-es', 'es-en', 'en-ca', 'ca-en', 'es-ca', 'ca-es', //
+        'en-es', 'en-ca', 'ca-en', 'es-ca', 'ca-es', //
         'en-sk', 'sk-en', 'sk-es',
       };
+      // The base models that replaced tiny ones (decision 0035).
+      const models4 = {'es-en', 'en-de', 'de-en'};
       for (final model in Catalog.translations.values) {
         final pair = '${model.from}-${model.to}';
-        final release = models2.contains(pair) ? 'models-2' : 'models-3';
+        final release = models2.contains(pair)
+            ? 'models-2'
+            : models4.contains(pair)
+            ? 'models-4'
+            : 'models-3';
         final pack = Catalog.pack(model.packId);
         expect(pack.kind, PackKind.translation);
         expect([for (final s in pack.sources) (s as FileSource).path], files);
@@ -554,9 +577,9 @@ void main() {
         }
         expect(pack.memoryBytes, pack.sources[4].bytes + pack.sources[5].bytes);
       }
-      // French and German use the tiny models now, like Italian, Dutch and
-      // Russian (decision 0033); no translation model comes from Xenova.
-      for (final code in ['fr', 'de', 'it', 'nl', 'ru']) {
+      // French uses the tiny models, like Italian, Dutch and Russian
+      // (decision 0033); no translation model comes from Xenova.
+      for (final code in ['fr', 'it', 'nl', 'ru']) {
         for (final id in [
           translationPackId('en', code),
           translationPackId(code, 'en'),
@@ -569,6 +592,26 @@ void main() {
           expect(Catalog.pack(id).memoryBytes, lessThan(40 * 1000 * 1000));
         }
       }
+      // Spanish → English and English ↔ German use the base models, which
+      // translate 2.3 to 3.2 chrF points better (decision 0035); English →
+      // Spanish keeps the tiny one.
+      for (final (from, to) in const [
+        ('es', 'en'),
+        ('en', 'de'),
+        ('de', 'en'),
+      ]) {
+        final pack = Catalog.pack(translationPackId(from, to));
+        expect(
+          pack.source,
+          'https://huggingface.co/Helsinki-NLP/opus-mt-$from-$to',
+          reason: pack.id,
+        );
+        expect(pack.memoryBytes, greaterThan(130 * 1000 * 1000));
+      }
+      expect(Catalog.pack('mt-en-es').source, contains('opus-mt_tiny_eng-spa'));
+      // The model card of opus-mt-en-de says CC BY 4.0.
+      expect(Catalog.pack('mt-en-de').licence, contains('CC BY 4.0'));
+      expect(Catalog.pack('mt-de-en').licence, contains('Apache-2.0'));
     });
 
     test('the Slovak recognizer comes from a fixed Hugging Face revision', () {
@@ -780,7 +823,11 @@ void main() {
       );
       expect(
         source(translationPackId('en', 'de')),
-        'https://huggingface.co/Helsinki-NLP/opus-mt_tiny_eng-deu',
+        'https://huggingface.co/Helsinki-NLP/opus-mt-en-de',
+      );
+      expect(
+        source(translationPackId('en', 'fr')),
+        'https://huggingface.co/Helsinki-NLP/opus-mt_tiny_eng-fra',
       );
       expect(
         source(translationPackId('uk', 'en')),

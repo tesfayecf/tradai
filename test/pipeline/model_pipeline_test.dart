@@ -243,12 +243,14 @@ void main() {
       language: language,
     );
     try {
-      // The app's pre-roll: the detector reports speech 0.3 to 0.4 s late and
-      // the default 0.4 s sometimes clipped the first word.
+      // The app's pre-roll: the detector reports speech a few tenths of a
+      // second late and the default 0.4 s sometimes clipped the first word.
       final segmenter = UtteranceSegmenter(
         vad,
         asr,
-        preRoll: const Duration(milliseconds: 600),
+        preRoll: Duration(
+          microseconds: (ListenConfig.defaultPreRollSeconds * 1000000).round(),
+        ),
       );
       final run = _recognize(segmenter, spoken.audio);
       _reportAsr('${asrModel.packId} $language', run, spoken.audio);

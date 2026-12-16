@@ -485,18 +485,24 @@ void main() {
       }
 
       test('a fast device keeps the full windows', () {
-        // 0.08 s for a window of 8 s, inside the 0.6 s budget.
+        // 0.08 s for a window of 8 s, inside the 1.2 s budget.
         expect(longestDecode(0.01), allOf(greaterThan(8000), lessThan(9000)));
       });
 
+      test('a device that needs the grace after the pause keeps them too', () {
+        // 0.8 s for 8 s: more than the 0.6 s left in the pause, less than the
+        // 1.2 s with the grace (decision 0035).
+        expect(longestDecode(0.1), allOf(greaterThan(8000), lessThan(9000)));
+      });
+
       test('a device in between shortens them in proportion', () {
-        // 0.8 s for 8 s against 0.6 s: three quarters, a trigger of 6 s.
-        expect(longestDecode(0.1), allOf(greaterThan(5500), lessThan(7000)));
+        // 1.6 s for 8 s against 1.2 s: three quarters, a trigger of 6 s.
+        expect(longestDecode(0.2), allOf(greaterThan(5500), lessThan(7000)));
       });
 
       test('a slow device shortens them to half, no further', () {
         // 4 s of trigger at the floor, whatever the cost.
-        expect(longestDecode(0.2), allOf(greaterThan(3500), lessThan(5500)));
+        expect(longestDecode(0.4), allOf(greaterThan(3500), lessThan(5500)));
         expect(longestDecode(5), allOf(greaterThan(3500), lessThan(5500)));
       });
 

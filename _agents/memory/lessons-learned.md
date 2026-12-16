@@ -114,3 +114,32 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
   (`cp -al`). A packs folder left on the emulator by an earlier install belongs to that install's
   user id; the new install cannot list it and the app does not start ("Permission denied"), so
   delete it as root after an uninstall that did not clean it.
+- **Quantize the depthwise convolutions of a Conformer last, if at all (2026-12-15).** Dynamic
+  quantization of everything, as `quantize_dynamic` does by default, turns each depthwise
+  convolution into an 8-bit `ConvInteger` with one scale for the whole tensor. In NVIDIA's
+  FastConformers that cost up to 1.7 points of word errors (Dutch), and on x86 ONNX Runtime ran it
+  slower than the float convolution; keeping them in float costs 0.2 MB. Per-channel scales for all
+  the weights won back only 0.35 of the 1.7 points. Find such a culprit by excluding one kind of node at a time and scoring each variant on
+  the same utterances ([decision 0035](../decisions/0035-quality-over-speed-for-recognizers-and-translation.md)).
+- **Fewer word errors may not reach the translation (2026-12-15).** Removing 0.7 and 1.7 points of
+  word errors from French and Dutch left the chrF of their text translated to English unchanged
+  (59.8 and 59.7, 45.2 and 45.8), far below the chrF of the reference transcript translated (65.4,
+  57.7). Measure both, as above; a better translation model moved chrF by 2 to 3 points
+  ([decision 0035](../decisions/0035-quality-over-speed-for-recognizers-and-translation.md)).
+- **Re-quantizing gives different bytes (2026-12-15).** The same float encoder quantized again
+  with another ONNX Runtime version gave the same size and different bytes, with word errors 0.13
+  points apart on 200 utterances: that is the noise of a re-quantization, so a smaller difference
+  between two quantizations means nothing.
+- **FLEURS English and Dutch are quiet recordings (2026-12-16).** The median RMS of a clip's loudest
+  100 ms is 0.003 (English) and 0.008 (Dutch), against 0.04 to 0.18 in the other languages. Through
+  the pipeline, Dutch scaled to a speaking level with its own room tone around it had 2.7 more
+  points of word errors than as recorded, and a pre-roll that looked worse as recorded was better at
+  that level. Score a pipeline change at a speaking level too (`final_latency.dart` `peak:noise`)
+  before trusting a result on quiet recordings ([decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)).
+- **A busy computer changes the recognizer's text (2026-12-16).** An offline recognizer sets its
+  captions and windows by how long its decodes take, so the same clip gave a different text when
+  other jobs ran: 50 of 200 German clips in one test. Compare texts with `TRADAI_DECODE_COST` set
+  and measure waits on an idle machine with the runs pinned to the same kind of core, the two
+  versions at the same time and then with the cores swapped. A suspended laptop spoils any wait
+  measured across it: check `journalctl -g Suspending` for the run's time
+  ([decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)).

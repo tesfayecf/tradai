@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradai/app/services.dart';
 import 'package:tradai/catalog/catalog.dart';
@@ -34,7 +36,7 @@ void main() {
         standard.budgetsFor(a, b, useNemotron: false);
 
     test('keeps the fixed shares when the recognizers fit', () {
-      for (final (a, b) in [('en', 'sk'), ('es', 'sk'), ('fr', 'sk')]) {
+      for (final (a, b) in [('en', 'sk'), ('fr', 'sk')]) {
         final p = plan(a, b);
         expect(p.listen, standard.listenBudgetBytes, reason: '$a $b');
         expect(p.speak, standard.speakBudgetBytes, reason: '$a $b');
@@ -42,7 +44,7 @@ void main() {
     });
 
     test('gives the recognizers what they need when the rest still fits', () {
-      for (final (a, b) in [('en', 'es'), ('en', 'ca'), ('es', 'ca')]) {
+      for (final (a, b) in [('en', 'ca'), ('es', 'ca'), ('fr', 'ca')]) {
         final need = Catalog.memoryNeeds(a, b, useNemotron: false);
         final p = plan(a, b);
         expect(p.listen, greaterThanOrEqualTo(need.listen), reason: '$a $b');
@@ -57,10 +59,10 @@ void main() {
       // speak side that needs more than the rest: it keeps one direction and
       // loads the other while its speaker talks.
       for (final (a, b) in [
+        ('en', 'es'),
         ('en', 'fr'),
         ('en', 'de'),
         ('es', 'fr'),
-        ('es', 'de'),
         ('fr', 'ca'),
         ('ca', 'sk'),
       ]) {
@@ -103,9 +105,52 @@ void main() {
       );
     });
 
-    test('never takes the listen share below the fixed one', () {
-      // Slovak and Spanish: the speak side needs more than it has.
-      final p = plan('sk', 'es');
+    test('keeps the larger direction even below the fixed listen share '
+        '(decision 0035)', () {
+      // Two base translation models and a voice: Spanish → English → German
+      // and → Slovak, German → English → Slovak, Slovak → English →
+      // Ukrainian. Not holding one would load its models for every sentence.
+      for (final (a, b) in [
+        ('es', 'de'),
+        ('es', 'sk'),
+        ('de', 'sk'),
+        ('sk', 'uk'),
+      ]) {
+        final p = plan(a, b);
+        final direction = math.max(
+          Catalog.directionNeed(a, b),
+          Catalog.directionNeed(b, a),
+        );
+        expect(direction, greaterThan(standard.speakBudgetBytes));
+        expect(p.speak, direction, reason: '$a $b');
+        expect(p.listen, lessThan(standard.listenBudgetBytes), reason: '$a $b');
+        expect(p.listen + p.speak, standard.budgetBytes);
+      }
+    });
+
+    test('every pair holds its larger direction on the standard tier', () {
+      final codes = [for (final l in Catalog.languages) l.code];
+      for (final a in codes) {
+        for (final b in codes) {
+          if (a == b) continue;
+          final need = Catalog.memoryNeeds(a, b, useNemotron: false);
+          final direction = math.max(
+            Catalog.directionNeed(a, b),
+            Catalog.directionNeed(b, a),
+          );
+          expect(
+            plan(a, b).speak,
+            greaterThanOrEqualTo(math.min(need.speak, direction)),
+            reason: '$a $b',
+          );
+        }
+      }
+    });
+
+    test('takes the listen share below the fixed one only for a direction', () {
+      // Slovak and English: the speak side needs more than it has, and its
+      // larger direction fits in its fixed share.
+      final p = plan('sk', 'en');
       expect(p.listen, greaterThanOrEqualTo(standard.listenBudgetBytes));
       expect(p.listen + p.speak, standard.budgetBytes);
     });

@@ -31,10 +31,12 @@ silently removes the protection).
 - Translation uses Opus-MT ONNX models through ONNX Runtime, loaded from the copy sherpa-onnx ships,
   with our own tokenizer and greedy decoder ([decision 0006](_agents/decisions/0006-opus-mt-onnx-through-our-own-ffi.md)),
   which reuses a key/value cache through a merged decoder. Every model is our own export: tiny models
-  wherever Helsinki-NLP has one, with direct pairs (`Catalog.directPairs`) where one model is faster
+  wherever Helsinki-NLP has one, except base models for Spanish → English and English ↔ German, which
+  translate clearly better, with direct pairs (`Catalog.directPairs`) where one model is faster
   and smaller than the route through English
-  ([decisions 0015](_agents/decisions/0015-faster-translation.md) and
-  [0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md)). Catalan uses an offline NeMo Conformer
+  ([decisions 0015](_agents/decisions/0015-faster-translation.md),
+  [0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md) and
+  [0035](_agents/decisions/0035-quality-over-speed-for-recognizers-and-translation.md)). Catalan uses an offline NeMo Conformer
   ([decision 0016](_agents/decisions/0016-a-faster-recognizer-for-catalan.md)), Slovak a
   streaming Zipformer from Hugging Face ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
   English uses the offline Parakeet, streaming recognizers use beam search (Nemotron greedy), Catalan text gets punctuation
@@ -43,7 +45,9 @@ silently removes the protection).
   Spanish, French, German, Italian, Dutch, Russian and Ukrainian use NVIDIA's offline FastConformers
   (CC BY 4.0; all but Spanish and German are our own exports), decoded in windows like English, and
   the memory plan keeps both recognizers of a pair first
-  ([decisions 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md) and 0033).
+  ([decisions 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md) and 0033), after
+  the larger translation direction. The encoders of English, French, Dutch and Catalan keep their
+  depthwise convolutions in float (decision 0035).
 - Piper voices need phonemes from `piper_phonemize`; sherpa-onnx 2.0 ignores `dataDir`
   ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)). The app is GPL-3.0-or-later.
 - The toolchain is self-contained in `.sdk/` (Flutter, Android SDK, JDK, pub cache, Gradle home):
@@ -151,6 +155,8 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0032 FastConformer replaces Kroko](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md) | Changing the Spanish, French or German recognizer, the windows of an offline recognizer, or how the memory plan splits a pair that does not fit |
 | [0033 Italian, Dutch, Russian and Ukrainian](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md) | Adding a language, a direct translation pair or a language with one voice, or changing the French and German translation models |
 | [0034 a price on Google Play](_agents/decisions/0034-a-price-on-google-play-first-ads-perhaps-later.md) | Changing the price, adding ads, an in-app purchase or donations, or anything about how the app is sold or tested on Play |
+| [0035 quality over speed](_agents/decisions/0035-quality-over-speed-for-recognizers-and-translation.md) | Changing the quantization of a recognizer, choosing a tiny or a base translation model, the windows' decode budget, or how the memory plan splits a pair |
+| [0036 a second of audio before speech](_agents/decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md) | Changing the pre-roll, the detector's settings or what audio an offline recognizer decodes, or benchmarking the pipeline's word errors (`final_latency.dart`) |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

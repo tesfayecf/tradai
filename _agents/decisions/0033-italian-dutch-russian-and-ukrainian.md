@@ -1,6 +1,6 @@
 # 0033: Italian, Dutch, Russian and Ukrainian, tiny models for French and German, and direct pairs
 
-- **Status:** Accepted
+- **Status:** Accepted; German's tiny models replaced by base models in [0035](0035-quality-over-speed-for-recognizers-and-translation.md)
 - **Date:** 2026-12-12
 
 ## Context

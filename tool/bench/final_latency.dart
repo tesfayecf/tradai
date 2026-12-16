@@ -3,30 +3,40 @@
 //
 //   . tool/env.sh
 //   dart run tool/bench/final_latency.dart <packs-dir> <language> <wav-dir> <count> \
-//       [padding-seconds|-] [anticipate-seconds|off] [out.tsv|-] [slowdown] [peak:noise]
+//       [padding-seconds|-] [anticipate-seconds|off] [out.tsv|-] [slowdown] [peak:noise|-] \
+//       [pre-roll-seconds]
 //
 // <wav-dir> holds 16 kHz WAV files (FLEURS test audio); the first <count> are used, each preceded
 // by 0.5 s and followed by 2 s of silence. Audio goes in as 100 ms frames, like the microphone, and
 // time is simulated: a frame is processed when it has "arrived" and the previous one is done, so
 // work done during a pause (anticipating the end) is hidden in it and a decode that is still
 // running delays what follows. The latency is the time from the end of the frame in which the
-// detector ends the utterance until its final text exists. The texts go to out.tsv (name, text,
-// latency in ms) for scoring. [slowdown] multiplies every measured processing time, to stand in for a
-// slower device (a phone) by assuming the work scales linearly (an offline decoder really takes
-// that much longer, so the recognizer's own timing, which sets its caption interval, sees it).
-// [peak:noise], for example 0.15:0.01, puts the speech in a room like a phone hears it: each clip is
-// scaled so its loudest 100 ms frame has an RMS of `peak`, white noise of RMS `noise` is added, and
-// the padding is the clip's own quietest half second looped (room tone) instead of digital silence,
-// which would make every pause perfectly quiet. Besides the wait it prints the
-// compute per second of speech (everything the listen isolate does, detector included) and how the
-// captions behave: the delay of the first one after the detector reports speech, and the median gap
-// between caption changes. The native libraries come from TRADAI_SHERPA_LIB.
+// detector ends the utterance until its final text exists. A pause inside a clip ends an utterance
+// as in the app; the latency and the captions are those of a clip's first utterance, and the texts
+// of all its utterances, joined, go to out.tsv (name, text, latency in ms) for scoring.
+// [slowdown] multiplies every measured processing time, to stand in for a slower device (a phone)
+// by assuming the work scales linearly (an offline decoder really takes that much longer, so the
+// recognizer's own timing, which sets its caption interval, sees it). [peak:noise], for example
+// 0.15:0.01, puts the speech in a room like a phone hears it: each clip is scaled so its loudest
+// 100 ms frame has an RMS of `peak`, white noise of RMS `noise` is added, and the padding is the
+// clip's own quietest half second looped (room tone) instead of digital silence, which would make
+// every pause perfectly quiet. [pre-roll-seconds] is the audio before the detector reports speech
+// that the recognizer gets too (the app's by default). Besides the wait it prints the compute per
+// second of speech (everything the listen isolate does, detector included) and how the captions
+// behave: the delay of the first one after the detector reports speech, and the median gap between
+// caption changes. The native libraries come from TRADAI_SHERPA_LIB.
+//
+// With TRADAI_DECODE_COST, for example 0.03, an offline recognizer is told that each decode took that
+// many seconds per second of audio (times [slowdown]) instead of timing it. Its captions and windows,
+// which follow its decode times, then do not depend on how busy the computer is, and the texts of two
+// runs compare like for like; the waits it prints are still measured.
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 import 'package:tradai/catalog/catalog.dart';
+import 'package:tradai/pipeline/listen_worker.dart';
 import 'package:tradai/pipeline/recognizer.dart';
 import 'package:tradai/pipeline/utterance_segmenter.dart';
 
@@ -38,7 +48,7 @@ void main(List<String> args) {
     stderr.writeln(
       'usage: final_latency.dart packs-dir language wav-dir count '
       '[padding-seconds|-] [anticipate-seconds|off] [out.tsv|-] [slowdown] '
-      '[peak:noise]',
+      '[peak:noise|-] [pre-roll-seconds]',
     );
     exit(64);
   }
@@ -52,20 +62,35 @@ void main(List<String> args) {
       ? Duration(milliseconds: (double.parse(args[5]) * 1000).round())
       : null;
   final slow = args.length > 7 ? double.parse(args[7]) : 1.0;
-  final room = args.length > 8
+  final room = args.length > 8 && args[8] != '-'
       ? args[8].split(':').map(double.parse).toList()
       : null;
+  final preRoll = args.length > 9
+      ? double.parse(args[9])
+      : ListenConfig.defaultPreRollSeconds;
   final rng = math.Random(7);
   final lib = Platform.environment['TRADAI_SHERPA_LIB']!;
   sherpa.initBindings(lib.endsWith('.so') ? File(lib).parent.path : lib);
 
   final model = Catalog.recognizerFor(language, useNemotron: false);
+  final fixedCost = Platform.environment['TRADAI_DECODE_COST'];
+  var simulatedMicros = 0;
+  OfflineDecoder wrap(OfflineDecoder decoder) {
+    var wrapped = slow > 1 ? _SlowDecoder(decoder, slow) : decoder;
+    if (fixedCost != null) {
+      final cost = double.parse(fixedCost) * slow;
+      wrapped = _CostDecoder(wrapped, cost, (us) => simulatedMicros += us);
+    }
+    return wrapped;
+  }
+
   final recognizer = ListenRecognizer.fromPack(
     model,
     '$packs/${model.packId}',
     language: language,
     paddingSeconds: padding,
-    wrapDecoder: slow > 1 ? (d) => _SlowDecoder(d, slow) : null,
+    wrapDecoder: wrap,
+    microseconds: fixedCost == null ? null : () => simulatedMicros,
   )..setLanguage(language);
   // An offline decode already took [slow] times as long; the rest is scaled here.
   final scale = model.kind == AsrKind.offlineNemoTransducer ? 1.0 : slow;
@@ -76,7 +101,7 @@ void main(List<String> args) {
   final segmenter = UtteranceSegmenter(
     vad,
     recognizer,
-    preRoll: const Duration(milliseconds: 600),
+    preRoll: Duration(milliseconds: (preRoll * 1000).round()),
     anticipateAfter: anticipate,
   );
 
@@ -105,15 +130,11 @@ void main(List<String> args) {
     segmenter.reset();
     speechSeconds += speech.length / _rate;
     var previousDone = 0.0;
-    String? text;
-    var latency = 0.0;
+    final texts = <String>[];
+    double? latency;
     double? started;
     double? lastCaption;
-    for (
-      var at = 0;
-      at + _frame <= audio.length && text == null;
-      at += _frame
-    ) {
+    for (var at = 0; at + _frame <= audio.length; at += _frame) {
       final arrived = (at + _frame) / _rate;
       watch
         ..reset()
@@ -127,8 +148,10 @@ void main(List<String> args) {
       final start = arrived > previousDone ? arrived : previousDone;
       previousDone = start + took;
       for (final event in events) {
-        if (event is SpeechStarted) started = previousDone;
-        if (event is PartialText) {
+        // Only the first utterance's wait and captions are timed.
+        final first = latency == null;
+        if (event is SpeechStarted && first) started = previousDone;
+        if (event is PartialText && first) {
           if (lastCaption == null) {
             firstCaption.add((previousDone - (started ?? previousDone)) * 1000);
           } else {
@@ -137,24 +160,26 @@ void main(List<String> args) {
           lastCaption = previousDone;
         }
         if (event is UtteranceEnded) {
-          text = event.text;
-          latency = (previousDone - arrived) * 1000;
+          texts.add(event.text);
+          latency ??= (previousDone - arrived) * 1000;
         }
       }
     }
-    if (text == null) {
-      text = segmenter.flush().whereType<UtteranceEnded>().first.text;
-      latency = double.nan;
-    }
-    latencies.add(latency);
-    out?.writeln('${file.uri.pathSegments.last}\t$text\t${latency.round()}');
+    texts.addAll(
+      segmenter.flush().whereType<UtteranceEnded>().map((e) => e.text),
+    );
+    final text = texts.where((t) => t.isNotEmpty).join(' ');
+    latencies.add(latency ?? double.nan);
+    out?.writeln(
+      '${file.uri.pathSegments.last}\t$text\t${latency?.round() ?? 'nan'}',
+    );
   }
   await_(out);
   gaps.sort();
   final valid = latencies.where((l) => !l.isNaN).toList()..sort();
   final mean = valid.reduce((a, b) => a + b) / valid.length;
   stdout.writeln(
-    '$language ${model.packId} padding $padding anticipate '
+    '$language ${model.packId} pre-roll $preRoll padding $padding anticipate '
     '${anticipate?.inMilliseconds ?? 'off'} ms: ${valid.length} utterances, '
     'final text ${mean.toStringAsFixed(0)} ms after the end '
     '(median ${valid[valid.length ~/ 2].toStringAsFixed(0)}, '
@@ -253,6 +278,25 @@ Float32List _readWav(Uint8List bytes) {
 }
 
 /// An [OfflineDecoder] that takes [factor] times as long, by waiting.
+/// Advances a simulated clock by a fixed cost per second of audio decoded.
+class _CostDecoder implements OfflineDecoder {
+  _CostDecoder(this._inner, this.cost, this.advance);
+
+  final OfflineDecoder _inner;
+  final double cost;
+  final void Function(int microseconds) advance;
+
+  @override
+  OfflineDecoding decode(Float32List samples, int sampleRate) {
+    final result = _inner.decode(samples, sampleRate);
+    advance((samples.length / sampleRate * cost * 1e6).round());
+    return result;
+  }
+
+  @override
+  void free() => _inner.free();
+}
+
 class _SlowDecoder implements OfflineDecoder {
   _SlowDecoder(this._inner, this.factor);
 
