@@ -22,6 +22,7 @@ class ListenConfig {
     this.useNemotron = false,
     this.minSilenceSeconds = 0.8,
     this.anticipateSeconds = 0.2,
+    this.preRollSeconds = defaultPreRollSeconds,
     this.sherpaLibPath,
     this.ortLibPath,
   });
@@ -38,6 +39,17 @@ class ListenConfig {
 
   /// The silence, in seconds, that ends an utterance.
   final double minSilenceSeconds;
+
+  /// The audio before the detector reports speech that the recognizer gets
+  /// too. The detector reports speech a few tenths of a second after it
+  /// begins, later still for a soft first word: 0.6 s still lost first words,
+  /// most in English; 1.0 s lost fewer in nine of the ten languages measured,
+  /// and in Dutch too once its quiet recordings are brought to a speaking
+  /// level (decision 0036).
+  final double preRollSeconds;
+
+  /// [preRollSeconds] unless a setting changes it.
+  static const double defaultPreRollSeconds = 1.0;
 
   /// The silence a streaming recognizer is fed after the detector ends an
   /// utterance, so it emits its last words. The detector's own trailing
@@ -438,12 +450,12 @@ class _ListenIsolate {
       (r) => r.free(),
     );
     asr.setLanguage(language);
-    // The detector reports speech 0.3 to 0.4 s after it begins, so a 0.4 s
-    // pre-roll sometimes clips the first word; 0.6 s did not in testing.
     final segmenter = UtteranceSegmenter(
       vad,
       asr,
-      preRoll: const Duration(milliseconds: 600),
+      preRoll: Duration(
+        microseconds: (_config.preRollSeconds * 1000000).round(),
+      ),
       anticipateAfter: _config.anticipateSeconds <= 0
           ? null
           : Duration(
