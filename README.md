@@ -37,6 +37,16 @@ in their headphones in their own language and can talk at the same time. The pho
 other directly and encrypted; nothing goes through the internet
 ([decision 0020](_agents/decisions/0020-two-phones-linked-on-the-local-network.md)).
 
+## Automatic translation
+
+With the ear button between the halves nobody has to press a button for each turn. Choose up to three
+languages and what each is translated into (Spanish into English, English into Spanish, French into
+English), tap the microphone once and speak one at a time: the app finds out which of the languages it
+hears and says the translation. It tells you when it hears a language that is not in your list. A
+sentence works better than a single word: after three seconds of speech about 98 of 100 guesses among
+three languages are right, after one second about 90
+([decision 0037](_agents/decisions/0037-an-automatic-mode-that-finds-out-the-language.md)).
+
 ## How it works
 
 Voice detection (Silero VAD) → speech recognition (NVIDIA's offline FastConformers for English,
@@ -44,7 +54,7 @@ Spanish, French, German, Italian, Dutch, Russian and Ukrainian, an offline Confo
 punctuation for Catalan, a streaming Zipformer
 for Slovak, or Nemotron 3.5 on phones with 6 GB of RAM or more) → translation
 (Opus-MT) → speech synthesis (Piper voices). The app mutes
-the microphone while it speaks, except on a linked phone with headphones. Details:
+the microphone while it speaks, except with headphones, on a linked phone or in the automatic mode. Details:
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ## Language packs

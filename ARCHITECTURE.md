@@ -96,7 +96,7 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
 ## Conversation rules
 
 - **Split screen, one button per speaker.** The top half faces the other person (rotated 180°). The
-  language of each half is fixed; there is no automatic language detection.
+  language of each half is fixed; only the [automatic mode](#automatic-mode) detects the language.
 - **Mute per language.** Each half has a speaker button next to its language. Muting a language
   silences the voice that person would hear: what the other person says is still recognized,
   translated and shown, but not synthesized (`SpeakRequest.speak` is false, so its voice is not
@@ -106,7 +106,7 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
   microphone.
 - **Half-duplex.** While the app speaks, the microphone frames are dropped natively and the
   recognizer is reset afterwards, so the app never translates its own voice. A linked phone with
-  headphones is the exception ([below](#two-linked-phones)).
+  headphones is the exception ([below](#two-linked-phones)), and so is the automatic mode with them.
 - **Turn-taking** ([decision 0011](_agents/decisions/0011-hands-free-turn-taking-and-one-button-per-moment.md)).
   With hands-free turn-taking (the default), when the translation of the listening side has been
   spoken the other side listens by itself. A tap on a button means what the moment needs
@@ -171,6 +171,26 @@ The protocol and the cryptography are pure Dart and run on a computer: `test/lin
 over real TCP on the loopback interface, and `two_phones_test.dart` two whole phones talking through
 it with fake speech engines.
 
+## Automatic mode
+
+One screen for everybody (`lib/ui/automatic_screen.dart`,
+[decision 0037](_agents/decisions/0037-an-automatic-mode-that-finds-out-the-language.md)): the settings hold one to three
+`LanguageMapping`s (`AppSettings.mappings`), and what is said in a mapping's language is translated
+into its target. `ConversationController.startAutomatic` turns it on; there are no sides (everything
+runs as the bottom one) and nothing is handed over.
+
+In the listen isolate `AutomaticRecognizer` takes the place of the recognizer behind the segmenter. It
+keeps the utterance's audio and asks the `LanguageIdentifier` (ECAPA-TDNN on ONNX Runtime) which of the
+mapped languages it is: first after about 1.5 s of speech, then every second until it is sure. Then the
+audio so far goes to that language's recognizer, captions start, and `ListenLanguage` lets the speak
+isolate load the direction. At the end (or in the pause, with the anticipated decode) the language is
+checked again on up to 5 s of speech, and a changed answer is decoded by the other recognizer. Speech
+in no mapped language gives `ListenOtherLanguage` and no text; a doubtful utterance under 3 s is
+refused once, which the screen shows as "say it again".
+
+Packs: `Catalog.automaticPacks`. Memory: `DeviceTier.automaticBudgets`; the identifier stays outside the
+caches, and a recognizer that does not fit is loaded when its language is spoken.
+
 ## Processes and isolates
 
 | Where | What runs there |
@@ -180,7 +200,7 @@ it with fake speech engines.
 | Android `LocalLink` (Kotlin) | DNS-SD announcing and browsing (`NsdManager`), the Wi-Fi gateway, the Wi-Fi lock and network binding while linking |
 | Android `AudioRoutes` (Kotlin) | Whether headphones are connected; stops the clip when they go away |
 | Main isolate (Dart) | UI, `ConversationController`, `LinkService` and its sockets, the platform bridge, downloads, espeak-ng data extraction |
-| Listen isolate (Dart) | VAD + ASR, streaming or offline (sherpa-onnx) |
+| Listen isolate (Dart) | VAD + ASR, streaming or offline (sherpa-onnx); language identification in the automatic mode (ONNX Runtime via FFI) |
 | Speak isolate (Dart) | Translation (ONNX Runtime via FFI) + phonemizer + TTS (sherpa-onnx) |
 
 The isolates talk through `SendPort` messages (one channel per stage). Audio frames go
@@ -270,4 +290,5 @@ and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tes
 0019 the final text without waiting, 0020 two phones linked on the local network,
 0021 long English utterances decoded in windows, 0029 advice before large downloads and removing unused packs,
 0035 quality over speed (float depthwise convolutions, base translation models, full windows),
-0036 a second of audio before speech, measured on whole test sets.
+0036 a second of audio before speech, measured on whole test sets,
+0037 an automatic mode that finds out the language.

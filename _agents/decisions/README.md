@@ -47,3 +47,4 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0034](0034-a-price-on-google-play-first-ads-perhaps-later.md) | A price on Google Play first; ads perhaps later | Accepted | 2026-12-14 |
 | [0035](0035-quality-over-speed-for-recognizers-and-translation.md) | Quality over speed: recognizer encoders with float depthwise convolutions, base translation models for Spanish → English and English ↔ German, and full windows on slower phones | Accepted | 2026-12-15 |
 | [0036](0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md) | A second of audio before speech, measured on whole test sets | Accepted | 2026-12-16 |
+| [0037](0037-an-automatic-mode-that-finds-out-the-language.md) | An automatic mode that finds out the language | Accepted | 2026-12-24 |
