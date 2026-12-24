@@ -1,0 +1,12 @@
+# Python environment of tool/lid/export.py and tool/bench/lid_bench.py. See DEVELOP.md, "Exporting
+# the language identifier". Versions are the ones the export was made with.
+#
+#   uv venv --python 3.12 .sdk/lid-venv
+#   VIRTUAL_ENV=.sdk/lid-venv uv pip install --index-strategy unsafe-best-match -r tool/lid/requirements.txt
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu
+speechbrain==1.1.2
+onnx==1.24.0
+onnxruntime==1.32.0
+soundfile==0.14.0
+numpy==2.5.5
