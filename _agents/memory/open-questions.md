@@ -10,9 +10,6 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   the identifier's time on ARM, its accuracy on real conversation, accents and rooms, and the wait when
   a third recognizer has to be loaded on a 4 GB phone. Its texts in the interface were not reviewed by
   native speakers.
-- **The release `lang-1` must be published (2026-12-24)** with the two `lang-id` files and its licence
-  files before an app with the automatic mode is released; until then the pack cannot be downloaded.
-
 - **The Wi-Fi advice and the removal of unused packs are not tried on a phone (2026-12-12).**
   Tested with fakes only ([decision 0029](../decisions/0029-advice-before-large-downloads-and-removing-unused-packs.md)):
   whether `NET_CAPABILITY_NOT_METERED` is right on a hotspot or a metered Wi-Fi of real phones, and
