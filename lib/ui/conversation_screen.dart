@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/services.dart';
 import '../conversation/conversation_controller.dart';
+import 'automatic_screen.dart';
 import 'link_screen.dart';
 import 'packs_screen.dart';
 import 'settings_screen.dart';
@@ -127,6 +128,15 @@ class _MiddleBar extends StatelessWidget {
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const PacksScreen(),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: strings.automaticMode,
+                    icon: const Icon(Icons.hearing),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AutomaticScreen(),
                       ),
                     ),
                   ),

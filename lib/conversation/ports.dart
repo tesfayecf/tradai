@@ -68,6 +68,10 @@ abstract interface class ListenEngine {
   /// Loads the recognizer for [language]; completes when ready to listen.
   Future<void> setLanguage(String language);
 
+  /// Automatic mode: listens to speech in any of [languages] and finds out
+  /// which one each utterance is in; completes when ready to listen.
+  Future<void> setLanguages(List<String> languages);
+
   /// Sets the memory the loaded recognizers may take, from the next load on.
   void setBudget(int bytes);
 

@@ -176,6 +176,10 @@ class FakeListen implements ListenEngine {
   }
 
   @override
+  Future<void> setLanguages(List<String> languages) =>
+      setLanguage(languages.join('+'));
+
+  @override
   void setBudget(int bytes) => log.add('setBudget:$bytes');
 
   @override
@@ -277,6 +281,8 @@ Future<PackStore> installedPackStore(
         gender: gender,
       ))
         pack.id: pack,
+    // The automatic mode's.
+    languageIdPackId: Catalog.pack(languageIdPackId),
   }.values;
   for (final pack in packs) {
     final dir = Directory('$packsDir/${pack.id}')..createSync(recursive: true);

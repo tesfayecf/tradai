@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tradai/catalog/catalog.dart' show VoiceGender;
+import 'package:tradai/catalog/catalog.dart';
 import 'package:tradai/core/storage/settings_store.dart';
 
 void main() {
@@ -181,6 +181,41 @@ void main() {
       await store.load();
       expect(store.value.topLanguage, 'es');
       expect(store.value.bottomLanguage, 'de');
+    });
+
+    test('mappings survive a restart and invalid ones are dropped', () async {
+      const mappings = [
+        LanguageMapping('ca', 'en'),
+        LanguageMapping('en', 'ca'),
+      ];
+      await SettingsStore(dir.path)
+          .update(const AppSettings(mappings: mappings));
+      final store = SettingsStore(dir.path);
+      await store.load();
+      expect(store.value.mappings, mappings);
+      expect(store.value, const AppSettings(mappings: mappings));
+
+      List<LanguageMapping> read(Object? json) =>
+          AppSettings.fromJson({'mappings': json}).mappings;
+      expect(
+        read([
+          ['es', 'es'],
+          ['fr', 'xx'],
+          ['fr', 'de'],
+          ['fr', 'en'],
+          'nonsense',
+          ['en', 'fr'],
+          ['es', 'en'],
+          ['it', 'en'],
+        ]),
+        const [
+          LanguageMapping('fr', 'de'),
+          LanguageMapping('en', 'fr'),
+          LanguageMapping('es', 'en'),
+        ],
+      );
+      expect(read(null), AppSettings.defaultMappings);
+      expect(read(const <Object?>[]), AppSettings.defaultMappings);
     });
   });
 }

@@ -19,6 +19,7 @@ import 'package:tradai/conversation/partner.dart';
 import 'package:tradai/link/handshake.dart';
 import 'package:tradai/link/link_service.dart';
 import 'package:tradai/pipeline/listen_worker.dart';
+import 'package:tradai/ui/automatic_screen.dart';
 import 'package:tradai/ui/conversation_screen.dart';
 import 'package:tradai/ui/link_screen.dart';
 import 'package:tradai/ui/packs_screen.dart';
@@ -431,6 +432,57 @@ void main() {
     link.set(phase: LinkPhase.connected, partner: _redmi, clearPairing: true);
     await settle(tester);
     await shot(tester, '17-link-missing');
+    await leave(tester);
+  }, skip: skip);
+
+  testWidgets('automatic mode', (tester) async {
+    await setUp(tester);
+    await show(tester, const AutomaticScreen());
+    await settle(tester);
+    await shot(tester, '20-automatic');
+    await tester.tap(find.byIcon(Icons.mic));
+    await settle(tester);
+    Future<void> say(String from, String text, String translation) async {
+      listen.controller.add(ListenFinal(text, from));
+      await settle(tester);
+      final id = speak.requests.last.id;
+      speak
+        ..sentence(id, 0, text, translation)
+        ..done(id);
+      await settle(tester);
+    }
+
+    await say(
+      'es',
+      'Hola, ¿sabes dónde está la estación de tren?',
+      'Hello, do you know where the train station is?',
+    );
+    await say(
+      'en',
+      'Yes, it is two streets away, on the right.',
+      'Sí, está a dos calles, a la derecha.',
+    );
+    listen.controller
+      ..add(const ListenSpeechStarted())
+      ..add(const ListenLanguage('es'))
+      ..add(const ListenPartial('Muchas gracias, ¿y'));
+    await tester.pump();
+    await tester.pump();
+    await shot(tester, '21-automatic-hearing');
+    listen.controller.add(const ListenOtherLanguage('it'));
+    await tester.pump();
+    await tester.pump();
+    await shot(tester, '22-automatic-other');
+    await leave(tester);
+  }, skip: skip);
+
+  testWidgets('automatic mode: missing packs', (tester) async {
+    await setUp(tester, installed: false);
+    await show(tester, const AutomaticScreen());
+    await settle(tester);
+    await tester.tap(find.byIcon(Icons.add));
+    await settle(tester);
+    await shot(tester, '23-automatic-missing');
     await leave(tester);
   }, skip: skip);
 }

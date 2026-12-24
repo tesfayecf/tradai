@@ -56,6 +56,13 @@ typedef MemoryPlan = ({int listen, int speak}) Function(
   required bool useNemotron,
 });
 
+/// How much memory the engines may use for the automatic mode with
+/// [mappings].
+typedef AutomaticMemoryPlan = ({int listen, int speak}) Function(
+  List<LanguageMapping> mappings, {
+  required bool useNemotron,
+});
+
 /// What kind of [ConversationProblem] it is, so the screen can say it in
 /// each person's language and offer the fix.
 enum ProblemKind {
@@ -100,6 +107,11 @@ typedef SpeakEngineFactory = Future<SpeakEngine> Function();
 /// translates what the partner's phone sends into its person's language and
 /// speaks it. With headphones it listens while it speaks (full duplex).
 ///
+/// In the automatic mode ([startAutomatic]) nobody chooses who talks: the
+/// phone finds out the language of each utterance and translates it as the
+/// settings' [LanguageMapping]s say. There are no sides; everything runs as
+/// the bottom one.
+///
 /// Nothing is thrown at the caller; failures end up in [lastError].
 class ConversationController extends ChangeNotifier {
   /// Creates a controller. The engines are created lazily by the factories
@@ -111,6 +123,7 @@ class ConversationController extends ChangeNotifier {
     required this._listenFactory,
     required this._speakFactory,
     this._memoryPlan,
+    this._automaticMemoryPlan,
     this._clock = DateTime.now,
     this.partnerQuietAfter = const Duration(seconds: 4),
     this.partnerAloudFor = const Duration(seconds: 20),
@@ -118,6 +131,7 @@ class ConversationController extends ChangeNotifier {
     final value = settings.value;
     _appliedTop = value.topLanguage;
     _appliedBottom = value.bottomLanguage;
+    _appliedMappings = value.mappings;
     _appliedListen = _listenOptions(value);
     _settings.addListener(_onSettings);
     _packs.addListener(notifyListeners);
@@ -151,10 +165,12 @@ class ConversationController extends ChangeNotifier {
   final ListenEngineFactory _listenFactory;
   final SpeakEngineFactory _speakFactory;
   final MemoryPlan? _memoryPlan;
+  final AutomaticMemoryPlan? _automaticMemoryPlan;
   final DateTime Function() _clock;
 
   late String _appliedTop;
   late String _appliedBottom;
+  late List<LanguageMapping> _appliedMappings;
   late ListenOptions _appliedListen;
 
   ListenEngine? _listen;
@@ -191,6 +207,11 @@ class ConversationController extends ChangeNotifier {
   Timer? _partnerQuietTimer;
   Timer? _partnerAloudTimer;
   bool _aloudSent = false;
+
+  bool _automatic = false;
+  String? _heardLanguage;
+  String? _otherLanguage;
+  Timer? _otherLanguageTimer;
 
   ConversationPhase _phase = ConversationPhase.idle;
   Side? _activeSide;
@@ -239,11 +260,21 @@ class ConversationController extends ChangeNotifier {
   /// Whether this phone is linked to the partner's phone.
   bool get linked => _partner != null;
 
-  /// Where speech is heard, while linked.
+  /// Whether the automatic mode is on.
+  bool get automatic => _automatic;
+
+  /// Automatic mode: the language of what is being said, once it is known.
+  String? get heardLanguage => _heardLanguage;
+
+  /// Automatic mode: the language someone just spoke that no mapping
+  /// translates, for a few seconds.
+  String? get otherLanguage => _otherLanguage;
+
+  /// Where speech is heard, while linked or in the automatic mode.
   AudioRoute get audioRoute => _route;
 
-  /// Whether the microphone stays on while the app speaks: linked, with
-  /// headphones.
+  /// Whether the microphone stays on while the app speaks: linked or in the
+  /// automatic mode, with headphones.
   bool get fullDuplex => _fullDuplex;
 
   /// Whether the partner talks now, as their phone reports (linked).
@@ -257,8 +288,8 @@ class ConversationController extends ChangeNotifier {
 
   /// Whether the voice of [side]'s language is muted: what is said to
   /// [side]'s person is still recognized and translated, and shown, but not
-  /// spoken.
-  bool isMuted(Side side) => _muted.contains(side);
+  /// spoken. The automatic mode has no sides and nothing is muted in it.
+  bool isMuted(Side side) => !_automatic && _muted.contains(side);
 
   /// Mutes or unmutes the voice of [side]'s language. Muting silences what
   /// is playing or queued for that side at once.
@@ -341,8 +372,16 @@ class ConversationController extends ChangeNotifier {
 
   /// The packs a conversation in the current languages needs. Linked, only
   /// what this phone needs: its person's recognizer and voice, and the
-  /// translation from the partner's language.
+  /// translation from the partner's language. In the automatic mode, those of
+  /// its mappings.
   List<ModelPack> requiredPacks() {
+    if (_automatic) {
+      return Catalog.automaticPacks(
+        _settings.value.mappings,
+        useNemotron: _settings.value.useNemotron,
+        gender: _settings.value.voice,
+      );
+    }
     if (_partner != null) {
       final own = language(Side.bottom);
       return Catalog.linkedPacks(
@@ -413,9 +452,10 @@ class ConversationController extends ChangeNotifier {
   }
 
   /// Starts listening on [side], or stops when it already listens. Linked,
-  /// only this phone's person (the bottom side) listens.
+  /// only this phone's person (the bottom side) listens; the automatic mode
+  /// has only that side too.
   Future<void> toggle(Side side) async {
-    if (_partner != null && side == Side.top) return;
+    if ((_partner != null || _automatic) && side == Side.top) return;
     if (_activeSide == side &&
         (_phase == ConversationPhase.listening ||
             _phase == ConversationPhase.preparing)) {
@@ -548,6 +588,7 @@ class ConversationController extends ChangeNotifier {
   /// the partner. The earlier conversation is cleared.
   Future<void> startLinked(PartnerLink partner) async {
     if (_partner == partner) return;
+    if (_automatic) await endAutomatic();
     if (_partner != null) await endLinked();
     // Listen at once but hold the events: what the other phone sends while
     // this one gets ready is handled once it is, not lost.
@@ -587,14 +628,51 @@ class ConversationController extends ChangeNotifier {
     _notify();
   }
 
+  /// Turns the automatic mode on: from now on [toggle] listens to the
+  /// languages of the settings' mappings. The earlier conversation is
+  /// cleared.
+  Future<void> startAutomatic() async {
+    if (_automatic || _disposed) return;
+    if (_partner != null) await endLinked();
+    await stop();
+    await stopSpeaking();
+    if (_disposed || _automatic) return;
+    _clearConversation();
+    _automatic = true;
+    _problem = null;
+    _routeSub = _audio.routes.listen(
+      _onRoute,
+      onError: (Object e) => _setError('$e'),
+    );
+    _notify();
+  }
+
+  /// Turns the automatic mode off: listening and speaking stop, the
+  /// conversation is cleared, and the phone is shared by two people again.
+  Future<void> endAutomatic() async {
+    if (!_automatic || _disposed) return;
+    _automatic = false;
+    final routeSub = _routeSub;
+    _routeSub = null;
+    await routeSub?.cancel();
+    await _setFullDuplex(false);
+    _route = const AudioRoute(headphones: false);
+    await stop();
+    await stopSpeaking();
+    _clearConversation();
+    _problem = null;
+    _notify();
+  }
+
   /// Applies changed settings: new languages reset the recognizer, a changed
   /// recognizer family replaces the listen engine.
   Future<void> applySettings() async {
     final value = _settings.value;
     // Linked, the top side is the partner's phone, whatever the settings say.
-    final languagesChanged =
-        (_partner == null && value.topLanguage != _appliedTop) ||
-        value.bottomLanguage != _appliedBottom;
+    final languagesChanged = _automatic
+        ? !listEquals(value.mappings, _appliedMappings)
+        : (_partner == null && value.topLanguage != _appliedTop) ||
+              value.bottomLanguage != _appliedBottom;
     if (_partner != null && value.bottomLanguage != _appliedBottom) {
       // What the person was saying is dropped with the old language.
       _endLocalSpeech();
@@ -604,6 +682,7 @@ class ConversationController extends ChangeNotifier {
     final engineChanged = options != _appliedListen;
     _appliedTop = value.topLanguage;
     _appliedBottom = value.bottomLanguage;
+    _appliedMappings = value.mappings;
     _appliedListen = options;
     if (!languagesChanged && !engineChanged) {
       _notify();
@@ -658,6 +737,7 @@ class ConversationController extends ChangeNotifier {
     _played.clear();
     _notHeardTimer?.cancel();
     _handedOverTimer?.cancel();
+    _otherLanguageTimer?.cancel();
     _level.dispose();
     unawaited(_audio.stopPlayback().catchError((Object _) {}));
     unawaited(_audio.stopCapture().catchError((Object _) {}));
@@ -677,6 +757,12 @@ class ConversationController extends ChangeNotifier {
   /// The memory split for the current pair of languages (linked: this phone's
   /// person and the partner), when the app has a plan for it.
   ({int listen, int speak})? get _budgets {
+    if (_automatic) {
+      return _automaticMemoryPlan?.call(
+        _settings.value.mappings,
+        useNemotron: _settings.value.useNemotron,
+      );
+    }
     final own = language(Side.bottom);
     return _memoryPlan?.call(
       _partner != null && !partnerLanguageKnown ? own : language(Side.top),
@@ -688,7 +774,13 @@ class ConversationController extends ChangeNotifier {
   Future<void> _prepare(ListenEngine listen, Side side, int session) async {
     final budgets = _budgets;
     if (budgets != null) listen.setBudget(budgets.listen);
-    await listen.setLanguage(language(side));
+    if (_automatic) {
+      await listen.setLanguages([
+        for (final m in _settings.value.mappings) m.from,
+      ]);
+    } else {
+      await listen.setLanguage(language(side));
+    }
     if (session != _session) return;
     _phase = ConversationPhase.listening;
     _activeSide = side;
@@ -701,6 +793,17 @@ class ConversationController extends ChangeNotifier {
     try {
       final budgets = _budgets;
       if (budgets != null) _speak?.setBudget(budgets.speak);
+      if (_automatic) {
+        // What was heard, or before that the first mapping.
+        final mapping =
+            _mappingOf(_heardLanguage) ?? _settings.value.mappings.first;
+        await _speak?.preload(
+          mapping.from,
+          mapping.to,
+          gender: _settings.value.voice,
+        );
+        return;
+      }
       // Linked, this phone only speaks what the partner says.
       final from = _partner != null ? Side.top : side;
       if (_partner != null && !partnerLanguageKnown) return;
@@ -713,6 +816,15 @@ class ConversationController extends ChangeNotifier {
     } on Object catch (e) {
       _setError('$e');
     }
+  }
+
+  /// Automatic mode: how speech in [language] is translated; null when no
+  /// mapping says.
+  LanguageMapping? _mappingOf(String? language) {
+    for (final m in _settings.value.mappings) {
+      if (m.from == language) return m;
+    }
+    return null;
   }
 
   Future<void> _failStart(String message) async {
@@ -757,7 +869,7 @@ class ConversationController extends ChangeNotifier {
 
   /// Half-duplex: the native side already drops frames during playback;
   /// this also keeps frames that were in flight from reaching the listener.
-  /// In full duplex (linked, with headphones) frames are used while the app
+  /// In full duplex (with headphones) frames are used while the app
   /// speaks.
   void _onFrame(Float32List frame) {
     if (_phase == ConversationPhase.listening && (!_speaking || _fullDuplex)) {
@@ -889,6 +1001,7 @@ class ConversationController extends ChangeNotifier {
         if (_phase != ConversationPhase.listening) return;
         _setHearing(true);
         _clearHandedOver();
+        _clearOtherLanguage();
         if (partner != null) {
           _utteranceLevel.clear();
           _recentLevels.forEach(_utteranceLevel.add);
@@ -936,6 +1049,18 @@ class ConversationController extends ChangeNotifier {
           return;
         }
         _startTurn(trimmed, language);
+      case ListenLanguage(:final language):
+        if (_phase != ConversationPhase.listening) return;
+        _heardLanguage = language;
+        _notify();
+        unawaited(_preloadSpeech(Side.bottom));
+      case ListenOtherLanguage(:final language):
+        _partial = '';
+        _setHearing(false);
+        _otherLanguage = language;
+        _otherLanguageTimer?.cancel();
+        _otherLanguageTimer = Timer(hintDuration, _clearOtherLanguage);
+        _notify();
       case ListenError(:final message):
         _setError(message);
     }
@@ -955,6 +1080,22 @@ class ConversationController extends ChangeNotifier {
   );
 
   void _startTurn(String text, String recognizedLanguage) {
+    if (_automatic) {
+      // Null when the mapping was removed while its language was spoken.
+      final mapping = _mappingOf(recognizedLanguage);
+      if (mapping != null) {
+        _clearNotHeard();
+        final turn = _addTurn(
+          Side.bottom,
+          text,
+          from: mapping.from,
+          to: mapping.to,
+        );
+        unawaited(_requestSpeech(turn));
+      }
+      _notify();
+      return;
+    }
     final side = _speakerOf(recognizedLanguage);
     if (side == null) {
       _notify();
@@ -966,14 +1107,14 @@ class ConversationController extends ChangeNotifier {
     unawaited(_requestSpeech(turn));
   }
 
-  /// A new turn of [speaker] saying [text] in [from], into the other side's
-  /// language.
-  Turn _addTurn(Side speaker, String text, {required String from}) {
+  /// A new turn of [speaker] saying [text] in [from], into [to] or else the
+  /// other side's language.
+  Turn _addTurn(Side speaker, String text, {required String from, String? to}) {
     final turn = Turn(
       id: _nextTurnId++,
       speaker: speaker,
       from: from,
-      to: language(speaker.other),
+      to: to ?? language(speaker.other),
       source: text,
     );
     _turns.add(turn);
@@ -1177,7 +1318,9 @@ class ConversationController extends ChangeNotifier {
   void _onRoute(AudioRoute route) {
     final lost = _route.headphones && !route.headphones;
     _route = route;
-    unawaited(_setFullDuplex(_partner != null && route.headphones));
+    unawaited(
+      _setFullDuplex((_partner != null || _automatic) && route.headphones),
+    );
     // Android's guideline: when headphones go away, what played in them
     // stops instead of going on aloud.
     if (lost && _speaking) unawaited(stopSpeaking());
@@ -1216,6 +1359,7 @@ class ConversationController extends ChangeNotifier {
     _partnerQuietTimer?.cancel();
     _clearNotHeard();
     _clearHandedOver();
+    _clearOtherLanguage();
   }
 
   /// Sends [turn] to the speak engine, starting it again if it is not
@@ -1408,8 +1552,10 @@ class ConversationController extends ChangeNotifier {
   /// said has been spoken, so the other person answers now.
   void _handOver(Side? spoke) {
     final side = _activeSide;
-    // Linked, each person has a phone: there is no turn to hand over.
+    // Linked, each person has a phone, and the automatic mode listens to
+    // everybody: there is no turn to hand over.
     if (_partner != null ||
+        _automatic ||
         !_settings.value.handsFree ||
         side == null ||
         side != spoke ||
@@ -1427,6 +1573,15 @@ class ConversationController extends ChangeNotifier {
   void _setHearing(bool value) {
     _hearing = value;
     _hearingSince = value ? _clock() : null;
+    _heardLanguage = null;
+  }
+
+  void _clearOtherLanguage() {
+    _otherLanguageTimer?.cancel();
+    _otherLanguageTimer = null;
+    if (_otherLanguage == null) return;
+    _otherLanguage = null;
+    _notify();
   }
 
   void _showNotHeard(Side side) {

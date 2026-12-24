@@ -61,7 +61,10 @@ class ConversationView extends StatelessWidget {
           final turn = turns[index - captions.length];
           return TurnTile(
             turn: turn,
-            side: side,
+            // The automatic mode has one screen for everybody: every turn
+            // shows its translation large, and its languages.
+            side: controller.automatic ? turn.speaker.other : side,
+            showLanguages: controller.automatic,
             onReplay: controller.canReplay(turn)
                 ? () => controller.replay(turn)
                 : null,
@@ -154,6 +157,7 @@ class TurnTile extends StatelessWidget {
     super.key,
     required this.turn,
     required this.side,
+    this.showLanguages = false,
     this.onReplay,
   });
 
@@ -162,6 +166,9 @@ class TurnTile extends StatelessWidget {
 
   /// Whose view this is.
   final Side side;
+
+  /// Whether the tile names the languages of the turn.
+  final bool showLanguages;
 
   /// Plays the spoken translation again; null when there is none.
   final VoidCallback? onReplay;
@@ -205,6 +212,17 @@ class TurnTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (showLanguages)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(
+                '${strings.languageName(turn.from)} → '
+                '${strings.languageName(turn.to)}',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: onBubble.withValues(alpha: 0.8),
+                ),
+              ),
+            ),
           Text(
             translation,
             style: theme.textTheme.titleLarge?.copyWith(
