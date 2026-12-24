@@ -162,7 +162,7 @@ class ItalianStrings extends AppStrings {
   @override
   String neededFor(String top, String bottom) => 'Servono per $top ↔ $bottom';
   @override
-  String get readyOffline => 'Pronto per l’uso senza internet.';
+  String get readyOffline => "Pronto per l'uso senza internet.";
   @override
   String packsToDownload(int missing, int total, String size) =>
       'Da scaricare: $missing pacchetti su $total ($size in tutto).';
@@ -314,4 +314,25 @@ class ItalianStrings extends AppStrings {
   String partnerLeft(String name) => '$name ha lasciato la conversazione.';
   @override
   String get findPhones => 'Cerca telefoni';
+
+  @override
+  String get automaticMode => 'Traduzione automatica';
+  @override
+  String get automaticHint =>
+      'Tocca il microfono e parla in una delle lingue qui sopra, una persona alla volta. L’app riconosce quale.';
+  @override
+  String get spokenLanguage => 'Lingua parlata';
+  @override
+  String get translatedInto => 'Tradotta in';
+  @override
+  String get addLanguage => 'Aggiungi una lingua';
+  @override
+  String get neededForAutomatic => 'Necessari per la traduzione automatica';
+  @override
+  String removeLanguage(String language) => 'Rimuovi $language';
+  @override
+  String hearingLanguage(String language) => 'In ascolto: $language…';
+  @override
+  String otherLanguage(String language) =>
+      'Sembrava un’altra lingua ($language), che non è nel tuo elenco.';
 }

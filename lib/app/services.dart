@@ -80,6 +80,30 @@ enum DeviceTier {
     return (listen: listen, speak: budgetBytes - listen);
   }
 
+  /// How to split [budgetBytes] for the automatic mode with [mappings], less
+  /// the language identifier, which stays loaded outside both caches.
+  ///
+  /// As in [budgetsFor] the largest direction always fits, and the
+  /// recognizers get the rest, as far as they need it. Three recognizers do
+  /// not fit on the standard tier: the least recently used one is then loaded
+  /// when its language is spoken (decision 0037).
+  ({int listen, int speak}) automaticBudgets(
+    List<LanguageMapping> mappings, {
+    required bool useNemotron,
+  }) {
+    final total = budgetBytes - Catalog.pack(languageIdPackId).memoryBytes;
+    final direction = mappings.fold(
+      0,
+      (most, m) => math.max(most, Catalog.directionNeed(m.from, m.to)),
+    );
+    final need = Catalog.automaticListenNeed(
+      mappings,
+      useNemotron: useNemotron,
+    );
+    final listen = math.max(0, math.min(need, total - direction));
+    return (listen: listen, speak: total - listen);
+  }
+
   /// The tier of a device with [totalRamBytes] of RAM.
   static DeviceTier forRam(int totalRamBytes) =>
       totalRamBytes >= highTierRamBytes ? high : standard;
@@ -120,6 +144,8 @@ class AppServices {
       audio: native,
       memoryPlan: (a, b, {required useNemotron}) =>
           tier.budgetsFor(a, b, useNemotron: useNemotron),
+      automaticMemoryPlan: (mappings, {required useNemotron}) =>
+          tier.automaticBudgets(mappings, useNemotron: useNemotron),
       listenFactory: (options) => WorkerListenEngine.spawn(
         ListenConfig(
           packsDir: info.packsDir,

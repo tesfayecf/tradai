@@ -317,4 +317,25 @@ class GermanStrings extends AppStrings {
   String partnerLeft(String name) => '$name hat das Gespräch verlassen.';
   @override
   String get findPhones => 'Handys suchen';
+
+  @override
+  String get automaticMode => 'Automatische Übersetzung';
+  @override
+  String get automaticHint =>
+      'Tippen Sie auf das Mikrofon und sprechen Sie eine der Sprachen oben, immer nur eine Person. Die App erkennt, welche es ist.';
+  @override
+  String get spokenLanguage => 'Gesprochene Sprache';
+  @override
+  String get translatedInto => 'Übersetzt in';
+  @override
+  String get addLanguage => 'Sprache hinzufügen';
+  @override
+  String get neededForAutomatic => 'Für die automatische Übersetzung nötig';
+  @override
+  String removeLanguage(String language) => '$language entfernen';
+  @override
+  String hearingLanguage(String language) => 'Ich höre zu: $language…';
+  @override
+  String otherLanguage(String language) =>
+      'Das klang nach $language. Diese Sprache ist nicht in Ihrer Liste.';
 }

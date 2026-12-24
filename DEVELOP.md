@@ -193,6 +193,25 @@ python -I tool/punct/export.py original/ out/punct-romance
 python -I tool/punct/reference.py out/punct-romance "on és l'estació de tren" "bon dia com estàs avui"
 ```
 
+### Exporting the language identifier
+
+The identifier of the automatic mode ([decision 0037](_agents/decisions/0037-an-automatic-mode-that-finds-out-the-language.md))
+is Hugging Face's `speechbrain/lang-id-voxlingua107-ecapa` (revision
+`0253049ae131d6a4be1c4f0d8b0ff483a0f8c8e9`). `tool/lid/export.py` writes it as an ONNX model that takes
+raw audio, checks it against SpeechBrain and quantizes it; `tool/bench/lid_bench.py` measures it on the
+FLEURS sets in `models/fleurs-*` (see its header). `model.int8.onnx` and `labels.txt` are uploaded to the
+release `lang-1` as `lang-id.model.int8.onnx` and `lang-id.labels.txt`, with its licence files:
+
+```bash
+uv venv --python 3.12 .sdk/lid-venv
+VIRTUAL_ENV=.sdk/lid-venv uv pip install --index-strategy unsafe-best-match -r tool/lid/requirements.txt
+.sdk/lid-venv/bin/python -I tool/lid/export.py original/ out/lang-id
+.sdk/lid-venv/bin/python -I tool/bench/lid_bench.py score out/lang-id/model.int8.onnx models en,es,ca scores.npz
+```
+
+`test/pipeline/automatic_model_test.dart` runs real speech through the listen isolate in the automatic
+mode. It also needs `TRADAI_FLEURS_ROOT=$PWD/models`; `TRADAI_AUTOMATIC_CLIPS` sets the clips per language.
+
 ### Exporting translation models
 
 We export every Opus-MT direction ourselves: the tiny models (`Helsinki-NLP/opus-mt_tiny_*`) for
@@ -344,7 +363,7 @@ the files, and to say what was modified. Each release of our own exports therefo
 model files, `LICENSE-<name>.txt` (the verbatim licence text) and `NOTICE.md` (the original model, its
 author, source, revision and licence, and what we changed). The files are in `tool/licences/`, kept
 with the export scripts because they describe what those scripts do: the two licence texts at the top
-(`LICENSE-Apache-2.0.txt` for `models-2`, `models-3` and `punct-1`, `LICENSE-CC-BY-4.0.txt` for `asr-1`
+(`LICENSE-Apache-2.0.txt` for `models-2`, `models-3`, `punct-1` and `lang-1`, `LICENSE-CC-BY-4.0.txt` for `asr-1`
 to `asr-4`, both for `models-4`, whose `opus-mt-en-de` is CC BY 4.0, with `SHA256SUMS`) and a
 `NOTICE.md` in a folder named after each release. Change a `NOTICE.md` when an
 export script changes what it does, and add one for every new release of our own exports.

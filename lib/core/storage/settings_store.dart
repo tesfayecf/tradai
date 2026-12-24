@@ -23,6 +23,7 @@ class AppSettings {
     this.pause = PauseLength.normal,
     this.voice = VoiceGender.female,
     this.interfaceLanguage = phoneInterfaceLanguage,
+    this.mappings = defaultMappings,
   });
 
   /// Reads settings from decoded JSON. Missing or unknown keys, values of the
@@ -60,8 +61,36 @@ class AppSettings {
       interfaceLanguage: json['interfaceLanguage'] == phoneInterfaceLanguage
           ? phoneInterfaceLanguage
           : language(json['interfaceLanguage'], defaults.interfaceLanguage),
+      mappings: _mappings(json['mappings']),
     );
   }
+
+  /// The valid mappings in [value], a list of `[from, to]`: known, different
+  /// languages, each spoken once, at most [LanguageMapping.max]; the defaults
+  /// when none is.
+  static List<LanguageMapping> _mappings(Object? value) {
+    bool known(Object? code) => Catalog.languages.any((l) => l.code == code);
+    final mappings = <String, LanguageMapping>{};
+    for (final item in value is List ? value : const <Object?>[]) {
+      if (item case [final String from, final String to]
+          when from != to &&
+              known(from) &&
+              known(to) &&
+              mappings.length < LanguageMapping.max) {
+        mappings.putIfAbsent(from, () => LanguageMapping(from, to));
+      }
+    }
+    return mappings.isEmpty
+        ? defaultMappings
+        : List.unmodifiable(mappings.values);
+  }
+
+  /// The mappings of the automatic mode before the user changes them: the
+  /// default languages, each into the other.
+  static const List<LanguageMapping> defaultMappings = [
+    LanguageMapping('es', 'en'),
+    LanguageMapping('en', 'es'),
+  ];
 
   /// Slowest allowed speech speed.
   static const double minSpeechSpeed = 0.5;
@@ -96,6 +125,10 @@ class AppSettings {
   /// [phoneInterfaceLanguage] to follow the language of the phone.
   final String interfaceLanguage;
 
+  /// What the automatic mode translates into what: one to
+  /// [LanguageMapping.max] mappings, each from a different language.
+  final List<LanguageMapping> mappings;
+
   /// A copy with the given fields replaced.
   AppSettings copyWith({
     String? topLanguage,
@@ -106,6 +139,7 @@ class AppSettings {
     PauseLength? pause,
     VoiceGender? voice,
     String? interfaceLanguage,
+    List<LanguageMapping>? mappings,
   }) => AppSettings(
     topLanguage: topLanguage ?? this.topLanguage,
     bottomLanguage: bottomLanguage ?? this.bottomLanguage,
@@ -115,6 +149,7 @@ class AppSettings {
     pause: pause ?? this.pause,
     voice: voice ?? this.voice,
     interfaceLanguage: interfaceLanguage ?? this.interfaceLanguage,
+    mappings: mappings ?? this.mappings,
   );
 
   /// JSON representation.
@@ -127,6 +162,9 @@ class AppSettings {
     'pause': pause.name,
     'voice': voice.name,
     'interfaceLanguage': interfaceLanguage,
+    'mappings': [
+      for (final m in mappings) [m.from, m.to],
+    ],
   };
 
   @override
@@ -139,7 +177,8 @@ class AppSettings {
       other.handsFree == handsFree &&
       other.pause == pause &&
       other.voice == voice &&
-      other.interfaceLanguage == interfaceLanguage;
+      other.interfaceLanguage == interfaceLanguage &&
+      listEquals(other.mappings, mappings);
 
   @override
   int get hashCode => Object.hash(
@@ -151,6 +190,7 @@ class AppSettings {
     pause,
     voice,
     interfaceLanguage,
+    Object.hashAll(mappings),
   );
 
   @override

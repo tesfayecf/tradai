@@ -11,7 +11,9 @@ language. All models run on the phone; language packs are downloaded once (or im
 the app then works without any network. Two people can also link their own phones over a shared
 Wi-Fi network or a hotspot, with no server: each phone listens to its own person, and each person
 hears the other in headphones in their own language
-([decision 0020](../decisions/0020-two-phones-linked-on-the-local-network.md)).
+([decision 0020](../decisions/0020-two-phones-linked-on-the-local-network.md)). In the automatic mode the
+phone finds out which of up to three languages is spoken and translates it into the one chosen for it
+([decision 0037](../decisions/0037-an-automatic-mode-that-finds-out-the-language.md)).
 
 ## Users
 
@@ -41,5 +43,4 @@ hears the other in headphones in their own language
 
 - A single speech-to-speech model or an LLM translator (memory and latency on 4 GB phones).
 - Cloud fallback of any kind, and any server between two linked phones.
-- Automatic language detection: each half of the screen has a fixed language.
 - Models with non-commercial licences (NLLB, SeamlessM4T).

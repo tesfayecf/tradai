@@ -314,4 +314,25 @@ class CatalanStrings extends AppStrings {
   String partnerLeft(String name) => '$name ha sortit de la conversa.';
   @override
   String get findPhones => 'Cerca mòbils';
+
+  @override
+  String get automaticMode => 'Traducció automàtica';
+  @override
+  String get automaticHint =>
+      'Toca el micròfon i parla en qualsevol dels idiomes de dalt, d’un en un. L’app reconeix quin és.';
+  @override
+  String get spokenLanguage => 'Idioma parlat';
+  @override
+  String get translatedInto => 'Traduït a';
+  @override
+  String get addLanguage => 'Afegeix un idioma';
+  @override
+  String get neededForAutomatic => 'Necessaris per a la traducció automàtica';
+  @override
+  String removeLanguage(String language) => 'Treu $language';
+  @override
+  String hearingLanguage(String language) => 'Escoltant: $language…';
+  @override
+  String otherLanguage(String language) =>
+      'Això ha sonat a un altre idioma ($language), que no és a la teva llista.';
 }

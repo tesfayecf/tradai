@@ -28,6 +28,72 @@ void main() {
     });
   });
 
+  group('DeviceTier.automaticBudgets', () {
+    final codes = [for (final l in Catalog.languages) l.code];
+    final identifier = Catalog.pack(languageIdPackId).memoryBytes;
+
+    test('always holds the largest direction and never exceeds the tier', () {
+      for (final tier in DeviceTier.values) {
+        for (final a in codes) {
+          for (final b in codes) {
+            for (final c in codes) {
+              if (a == b || a == c || b == c) continue;
+              final mappings = [
+                LanguageMapping(a, b),
+                LanguageMapping(b, a),
+                LanguageMapping(c, a),
+              ];
+              final p = tier.automaticBudgets(mappings, useNemotron: false);
+              expect(p.listen + p.speak + identifier, tier.budgetBytes);
+              for (final m in mappings) {
+                expect(
+                  p.speak,
+                  greaterThanOrEqualTo(Catalog.directionNeed(m.from, m.to)),
+                  reason: '$mappings',
+                );
+              }
+              // Room for any one recognizer. Catalan's with its punctuation
+              // next to two base models lacks up to 6 MB: the cache then holds it
+              // alone, over its budget by that.
+              for (final m in mappings) {
+                expect(
+                  p.listen + 6000000,
+                  greaterThanOrEqualTo(
+                    Catalog.automaticListenNeed([m], useNemotron: false),
+                  ),
+                  reason: '$mappings',
+                );
+              }
+            }
+          }
+        }
+      }
+    });
+
+    test('keeps three recognizers on the high tier only', () {
+      const mappings = [
+        LanguageMapping('es', 'en'),
+        LanguageMapping('en', 'es'),
+        LanguageMapping('fr', 'en'),
+      ];
+      final need = Catalog.automaticListenNeed(mappings, useNemotron: false);
+      int listen(DeviceTier tier) =>
+          tier.automaticBudgets(mappings, useNemotron: false).listen;
+      expect(listen(DeviceTier.high), need);
+      expect(listen(DeviceTier.standard), lessThan(need));
+      // Two of them do stay loaded.
+      expect(
+        listen(DeviceTier.standard),
+        greaterThanOrEqualTo(
+          Catalog.automaticListenNeed(
+            mappings.sublist(0, 2),
+            useNemotron: false,
+          ),
+        ),
+      );
+    });
+  });
+
   group('DeviceTier.budgetsFor', () {
     const mib = 1024 * 1024;
     final standard = DeviceTier.standard;

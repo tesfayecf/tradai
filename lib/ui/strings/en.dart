@@ -312,4 +312,25 @@ class EnglishStrings extends AppStrings {
   String partnerLeft(String name) => '$name left the conversation.';
   @override
   String get findPhones => 'Find phones';
+
+  @override
+  String get automaticMode => 'Automatic translation';
+  @override
+  String get automaticHint =>
+      'Tap the microphone and speak any of the languages above, one person at a time. The app finds out which one it is.';
+  @override
+  String get spokenLanguage => 'Spoken language';
+  @override
+  String get translatedInto => 'Translated into';
+  @override
+  String get addLanguage => 'Add a language';
+  @override
+  String get neededForAutomatic => 'Needed for automatic translation';
+  @override
+  String removeLanguage(String language) => 'Remove $language';
+  @override
+  String hearingLanguage(String language) => 'Listening: $language…';
+  @override
+  String otherLanguage(String language) =>
+      'That sounded like $language, which is not in your list.';
 }
