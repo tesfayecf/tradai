@@ -1,7 +1,4 @@
-import 'package:flutter/foundation.dart';
-
 /// In the automatic mode: what is said in [from] is translated into [to].
-@immutable
 class LanguageMapping {
   /// Creates the mapping.
   const LanguageMapping(this.from, this.to);
