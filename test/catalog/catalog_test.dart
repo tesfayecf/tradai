@@ -10,13 +10,13 @@ void main() {
   group('Catalog', () {
     test('pack ids are unique', () {
       // Catalog.packs is keyed by id, so a duplicate id would make it
-      // smaller than the sum of the typed model tables plus the VAD and the
-      // punctuation model.
+      // smaller than the sum of the typed model tables plus the VAD, the
+      // punctuation model and the language identifier.
       final expected =
           Catalog.recognizers.length +
           Catalog.voices.length +
           Catalog.translations.length +
-          2;
+          3;
       expect(Catalog.packs, hasLength(expected));
       for (final entry in Catalog.packs.entries) {
         expect(entry.value.id, entry.key);

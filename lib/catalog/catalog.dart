@@ -5,6 +5,10 @@
 /// Paths inside a pack are relative to the pack's install folder.
 library;
 
+import 'language_mapping.dart';
+
+export 'language_mapping.dart';
+
 /// What a pack provides to the pipeline.
 enum PackKind {
   /// Voice activity detection.
@@ -22,6 +26,9 @@ enum PackKind {
   /// Punctuation and capitals for the text of a recognizer that writes
   /// neither.
   punctuation,
+
+  /// Spoken language identification, for the automatic mode.
+  languageId,
 }
 
 /// Where the bytes of a pack come from.
@@ -391,6 +398,12 @@ const _ownAsr2 = 'https://github.com/tesfayecf/tradai/releases/download/asr-2';
 const _ownAsr3 = 'https://github.com/tesfayecf/tradai/releases/download/asr-3';
 const _ownAsr4 = 'https://github.com/tesfayecf/tradai/releases/download/asr-4';
 
+/// GitHub release holding our export of the language identifier, one asset
+/// per file named `lang-id.<file>` (see DEVELOP.md, "Exporting the language
+/// identifier").
+const _ownLanguageId =
+    'https://github.com/tesfayecf/tradai/releases/download/lang-1';
+
 /// GitHub release holding our exports of the Piper voices retrained by the
 /// Piper project (decision 0026), one asset per file named
 /// `voice-<voice>.<file>` (see DEVELOP.md, "Exporting the voices").
@@ -443,6 +456,9 @@ const nemotronPackId = 'asr-nemotron-3.5-streaming';
 
 /// Pack id of the offline Catalan recognizer.
 const catalanAsrPackId = 'asr-ca';
+
+/// Pack id of the spoken language identifier of the automatic mode.
+const languageIdPackId = 'lang-id';
 
 /// Pack id of the Romance punctuation model.
 const punctuationPackId = 'punct-romance';
@@ -882,7 +898,7 @@ class Catalog {
           listen += pack.memoryBytes;
         case PackKind.translation || PackKind.voice:
           speak += pack.memoryBytes;
-        case PackKind.vad:
+        case PackKind.vad || PackKind.languageId:
           break;
       }
     }
@@ -916,6 +932,37 @@ class Catalog {
       for (final m in translationRoute(partner, own)) m.packId,
       voiceFor(own, gender).packId,
       ?language(own).punctuationPackId,
+    };
+    return [for (final id in ids) pack(id)];
+  }
+
+  /// The memory the recognizers of the languages spoken in [mappings] take,
+  /// with their punctuation models.
+  static int automaticListenNeed(
+    List<LanguageMapping> mappings, {
+    required bool useNemotron,
+  }) => {
+    for (final m in mappings) ...[
+      recognizerFor(m.from, useNemotron: useNemotron).packId,
+      ?language(m.from).punctuationPackId,
+    ],
+  }.fold(0, (sum, id) => sum + pack(id).memoryBytes);
+
+  /// Every pack the automatic mode needs for [mappings], in download order.
+  static List<ModelPack> automaticPacks(
+    List<LanguageMapping> mappings, {
+    required bool useNemotron,
+    VoiceGender gender = VoiceGender.female,
+  }) {
+    final ids = <String>{
+      vadPackId,
+      languageIdPackId,
+      for (final m in mappings) ...[
+        recognizerFor(m.from, useNemotron: useNemotron).packId,
+        ?language(m.from).punctuationPackId,
+        for (final model in translationRoute(m.from, m.to)) model.packId,
+        voiceFor(m.to, gender).packId,
+      ],
     };
     return [for (final id in ids) pack(id)];
   }
@@ -1166,6 +1213,28 @@ final List<ModelPack> _packs = [
         'Silero VAD by the Silero Team (MIT), copyright (c) 2020-present '
         'Silero Team.',
     source: 'https://github.com/snakers4/silero-vad',
+  ),
+  const ModelPack(
+    id: languageIdPackId,
+    kind: PackKind.languageId,
+    title: 'Language identification',
+    sources: [
+      FileSource(
+        url: '$_ownLanguageId/lang-id.model.int8.onnx',
+        bytes: 22660729,
+        path: 'model.int8.onnx',
+      ),
+      FileSource(
+        url: '$_ownLanguageId/lang-id.labels.txt',
+        bytes: 337,
+        path: 'labels.txt',
+      ),
+    ],
+    memoryBytes: 22660729,
+    licence:
+        'SpeechBrain lang-id-voxlingua107-ecapa (Apache-2.0), converted to '
+        'ONNX and quantized to int8 by this project.',
+    source: 'https://huggingface.co/speechbrain/lang-id-voxlingua107-ecapa',
   ),
   // sherpa-onnx's conversion, its float encoder quantized again by this
   // project with the depthwise convolutions in float (decision 0035); the

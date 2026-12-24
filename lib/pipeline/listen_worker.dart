@@ -8,6 +8,8 @@ import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 import '../catalog/catalog.dart';
 import '../core/ort/ort_api.dart';
+import 'automatic_recognizer.dart';
+import 'language_identifier.dart';
 import 'model_cache.dart';
 import 'punctuation/punctuator.dart';
 import 'recognizer.dart';
@@ -109,7 +111,27 @@ final class ListenFinal extends ListenEvent {
   /// The final text; empty when nothing was recognized.
   final String text;
 
-  /// The language that was set when the utterance ended.
+  /// The language that was set when the utterance ended, or the one that was
+  /// spoken in the automatic mode.
+  final String language;
+}
+
+/// Automatic mode: the language of the running utterance is known.
+final class ListenLanguage extends ListenEvent {
+  /// Creates the event.
+  const ListenLanguage(this.language);
+
+  /// The language being spoken, one of those that were set.
+  final String language;
+}
+
+/// Automatic mode: an utterance ended that was in none of the languages that
+/// were set, so it was not recognized.
+final class ListenOtherLanguage extends ListenEvent {
+  /// Creates the event.
+  const ListenOtherLanguage(this.language);
+
+  /// The language of the app it sounded like most.
   final String language;
 }
 
@@ -219,6 +241,14 @@ class ListenWorker {
   Future<void> setLanguage(String language) =>
       _request((id) => _SetLanguage(id, language));
 
+  /// Automatic mode: listens to speech in any of [languages] and finds out
+  /// which one each utterance is in.
+  ///
+  /// Loads the language identifier and as many of the recognizers as fit,
+  /// the first languages before the others. Fails like [setLanguage].
+  Future<void> setLanguages(List<String> languages) =>
+      _request((id) => _SetLanguages(id, languages));
+
   /// Changes the memory the recognizer cache may use, from the next load on.
   void setBudget(int bytes) {
     if (!_disposed) _commands.send(_SetBudget(bytes));
@@ -273,6 +303,13 @@ class _SetLanguage extends _Command {
 
   final int id;
   final String language;
+}
+
+class _SetLanguages extends _Command {
+  const _SetLanguages(this.id, this.languages);
+
+  final int id;
+  final List<String> languages;
 }
 
 class _SetBudget extends _Command {
@@ -337,6 +374,11 @@ class _ListenIsolate {
   String? _language;
   String? _lastError;
 
+  // Automatic mode: finds the language of each utterance; null otherwise.
+  AutomaticRecognizer? _automatic;
+  String? _announced;
+  LanguageIdentifier? _identifier;
+
   String _packDir(String packId) =>
       '${_config.packsDir}${Platform.pathSeparator}$packId';
 
@@ -348,34 +390,25 @@ class _ListenIsolate {
   void handle(_Command command, void Function() closePort) {
     switch (command) {
       case _SetLanguage(:final id, :final language):
-        try {
-          _setLanguage(language);
-          _lastError = null;
-          _out.send(_Reply(id));
-        } on Object catch (e) {
-          _segmenter = null;
-          _language = null;
-          _fail('Cannot load the recognizer for $language: $e');
-          _out.send(_Reply(id, '$e'));
-        }
+        _load(id, language, () => _setLanguage(language));
+      case _SetLanguages(:final id, :final languages):
+        _load(id, languages.join(', '), () => _setLanguages(languages));
       case _SetBudget(:final bytes):
         _cache.budgetBytes = bytes;
       case _Feed(:final data):
         final segmenter = _segmenter;
-        final language = _language;
-        if (segmenter == null || language == null) return;
+        if (segmenter == null) return;
         try {
           final frame = data.materialize().asFloat32List();
-          _publish(segmenter.feed(frame), language);
+          _publish(segmenter.feed(frame));
         } on Object catch (e) {
           _fail('Recognition failed: $e');
         }
       case _Flush():
         final segmenter = _segmenter;
-        final language = _language;
-        if (segmenter == null || language == null) return;
+        if (segmenter == null) return;
         try {
-          _publish(segmenter.flush(), language);
+          _publish(segmenter.flush());
         } on Object catch (e) {
           _fail('Recognition failed: $e');
         }
@@ -389,6 +422,8 @@ class _ListenIsolate {
         _segmenter = null;
         try {
           _cache.clear();
+          _identifier?.dispose();
+          _identifier = null;
           _ort?.dispose();
           _ort = null;
           _vad?.free();
@@ -403,10 +438,68 @@ class _ListenIsolate {
     }
   }
 
-  void _setLanguage(String language) {
+  void _load(int id, String what, void Function() load) {
     // Detach first: loading may evict the recognizer the segmenter holds.
+    _detach();
+    try {
+      load();
+      _lastError = null;
+      _out.send(_Reply(id));
+    } on Object catch (e) {
+      _detach();
+      _fail('Cannot load the recognizer for $what: $e');
+      _out.send(_Reply(id, '$e'));
+    }
+  }
+
+  void _detach() {
     _segmenter = null;
     _language = null;
+    _automatic = null;
+    _announced = null;
+  }
+
+  void _setLanguage(String language) {
+    // The automatic mode's model is not needed any more.
+    _identifier?.dispose();
+    _identifier = null;
+    _segmenter = _segment(_recognizerFor(language));
+    _language = language;
+  }
+
+  void _setLanguages(List<String> languages) {
+    if (languages.isEmpty) {
+      throw ArgumentError.value(languages, 'languages', 'is empty');
+    }
+    // Small and needed for every utterance: outside the cache, like the
+    // detector. The memory plan leaves room for it.
+    _identifier ??= EcapaLanguageIdentifier(
+      _packDir(languageIdPackId),
+      _runtime,
+      languages: [for (final l in Catalog.languages) l.code],
+    );
+    // Those that do not fit are loaded when their language is spoken.
+    final fitting = <String>[];
+    final loaded = <String>{};
+    var bytes = 0;
+    for (final language in languages) {
+      final model = _modelFor(language);
+      if (loaded.add(model.packId)) bytes += _memoryOf(language, model);
+      if (fitting.isNotEmpty && bytes > _cache.budgetBytes) break;
+      fitting.add(language);
+    }
+    // The first language last, so it is the last to be evicted.
+    fitting.reversed.forEach(_recognizerFor);
+    final automatic = AutomaticRecognizer(
+      _identifier!,
+      _recognizerFor,
+      languages: languages,
+    );
+    _segmenter = _segment(automatic);
+    _automatic = automatic;
+  }
+
+  AsrModel _modelFor(String language) {
     final model = Catalog.recognizerFor(
       language,
       useNemotron: _config.useNemotron,
@@ -414,6 +507,17 @@ class _ListenIsolate {
     if (!model.languages.contains(language)) {
       throw ArgumentError.value(language, 'language', 'not supported');
     }
+    return model;
+  }
+
+  /// The memory of [model] and of what restores its punctuation.
+  static int _memoryOf(String language, AsrModel model) {
+    final punctuation = Catalog.language(language).punctuationPackId;
+    return Catalog.pack(model.packId).memoryBytes +
+        (punctuation == null ? 0 : Catalog.pack(punctuation).memoryBytes);
+  }
+
+  UtteranceSegmenter _segment(StreamingRecognizer recognizer) {
     // The detector is small and needed for every language, so it is kept
     // outside the cache where it cannot be evicted by a large recognizer.
     final vad = _vad ??= SileroSpeechDetector.fromPack(
@@ -421,13 +525,29 @@ class _ListenIsolate {
       _packDir(Catalog.vad.packId),
       minSilenceSeconds: _config.minSilenceSeconds,
     );
+    return UtteranceSegmenter(
+      vad,
+      recognizer,
+      preRoll: Duration(
+        microseconds: (_config.preRollSeconds * 1000000).round(),
+      ),
+      anticipateAfter: _config.anticipateSeconds <= 0
+          ? null
+          : Duration(
+              microseconds: (_config.anticipateSeconds * 1000000).round(),
+            ),
+    )..reset();
+  }
+
+  /// The recognizer of [language], loaded if it is not, set to it.
+  ListenRecognizer _recognizerFor(String language) {
+    final model = _modelFor(language);
     // A model larger than the budget (Nemotron, 680 MB) evicts every
     // other recognizer and is then loaded on its own: see ModelCache.
     final punctuation = Catalog.language(language).punctuationPackId;
     final asr = _cache.obtain<ListenRecognizer>(
       model.packId,
-      Catalog.pack(model.packId).memoryBytes +
-          (punctuation == null ? 0 : Catalog.pack(punctuation).memoryBytes),
+      _memoryOf(language, model),
       () {
         final recognizer = ListenRecognizer.fromPack(
           model,
@@ -449,31 +569,43 @@ class _ListenIsolate {
       },
       (r) => r.free(),
     );
-    asr.setLanguage(language);
-    final segmenter = UtteranceSegmenter(
-      vad,
-      asr,
-      preRoll: Duration(
-        microseconds: (_config.preRollSeconds * 1000000).round(),
-      ),
-      anticipateAfter: _config.anticipateSeconds <= 0
-          ? null
-          : Duration(
-              microseconds: (_config.anticipateSeconds * 1000000).round(),
-            ),
-    )..reset();
-    _segmenter = segmenter;
-    _language = language;
+    return asr..setLanguage(language);
   }
 
-  void _publish(List<SegmenterEvent> events, String language) {
+  void _publish(List<SegmenterEvent> events) {
     for (final event in events) {
-      _out.send(switch (event) {
-        SpeechStarted() => const ListenSpeechStarted(),
-        PartialText(:final text) => ListenPartial(text),
-        UtteranceEnded(:final text) => ListenFinal(text, language),
-      });
+      switch (event) {
+        case SpeechStarted():
+          _announced = null;
+          _out.send(const ListenSpeechStarted());
+        case PartialText(:final text):
+          _announce();
+          _out.send(ListenPartial(text));
+        case UtteranceEnded(:final text):
+          _announced = null;
+          _out.send(_ended(text));
+      }
     }
+    _announce();
+  }
+
+  /// Automatic mode: tells the language of the utterance as soon as it is
+  /// known, so its translation can be loaded while the person talks.
+  void _announce() {
+    final language = _automatic?.language;
+    if (language == null || language == _announced) return;
+    _announced = language;
+    _out.send(ListenLanguage(language));
+  }
+
+  ListenEvent _ended(String text) {
+    final result = _automatic?.result;
+    if (result == null) return ListenFinal(text, _language!);
+    final other = result.otherLanguage;
+    if (other != null) return ListenOtherLanguage(other);
+    // The recognizer's own result: the segmenter falls back to the last
+    // caption, which may be in a language that was guessed wrong.
+    return ListenFinal(result.text, result.language ?? '');
   }
 
   /// Reports an error, skipping exact repeats (a broken model would

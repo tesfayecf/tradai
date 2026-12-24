@@ -63,7 +63,9 @@ class PacksScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          strings.neededFor(top, bottom),
+                          services.controller.automatic
+                              ? strings.neededForAutomatic
+                              : strings.neededFor(top, bottom),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 4),
@@ -197,6 +199,7 @@ class _PackTile extends StatelessWidget {
     PackKind.translation => Icons.translate,
     PackKind.voice => Icons.record_voice_over_outlined,
     PackKind.punctuation => Icons.short_text,
+    PackKind.languageId => Icons.hearing,
   };
 
   @override

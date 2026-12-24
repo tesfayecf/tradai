@@ -316,4 +316,25 @@ class FrenchStrings extends AppStrings {
   String partnerLeft(String name) => '$name a quitté la conversation.';
   @override
   String get findPhones => 'Chercher des téléphones';
+
+  @override
+  String get automaticMode => 'Traduction automatique';
+  @override
+  String get automaticHint =>
+      'Touchez le micro et parlez dans l’une des langues ci-dessus, une personne à la fois. L’app reconnaît laquelle.';
+  @override
+  String get spokenLanguage => 'Langue parlée';
+  @override
+  String get translatedInto => 'Traduite en';
+  @override
+  String get addLanguage => 'Ajouter une langue';
+  @override
+  String get neededForAutomatic => 'Nécessaires pour la traduction automatique';
+  @override
+  String removeLanguage(String language) => 'Retirer : $language';
+  @override
+  String hearingLanguage(String language) => 'Écoute : $language…';
+  @override
+  String otherLanguage(String language) =>
+      'Cela ressemblait à une autre langue ($language), absente de votre liste.';
 }

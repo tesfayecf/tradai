@@ -312,4 +312,25 @@ class SlovakStrings extends AppStrings {
   String partnerLeft(String name) => 'Telefón $name opustil rozhovor.';
   @override
   String get findPhones => 'Hľadať telefóny';
+
+  @override
+  String get automaticMode => 'Automatický preklad';
+  @override
+  String get automaticHint =>
+      'Ťuknite na mikrofón a hovorte ktorýmkoľvek z jazykov vyššie, vždy len jedna osoba. Aplikácia rozpozná, ktorý to je.';
+  @override
+  String get spokenLanguage => 'Hovorený jazyk';
+  @override
+  String get translatedInto => 'Preložiť do jazyka';
+  @override
+  String get addLanguage => 'Pridať jazyk';
+  @override
+  String get neededForAutomatic => 'Potrebné na automatický preklad';
+  @override
+  String removeLanguage(String language) => 'Odstrániť jazyk: $language';
+  @override
+  String hearingLanguage(String language) => 'Počúvam: $language…';
+  @override
+  String otherLanguage(String language) =>
+      'Znelo to ako iný jazyk ($language), ktorý nie je vo vašom zozname.';
 }

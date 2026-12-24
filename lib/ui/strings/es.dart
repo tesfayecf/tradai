@@ -313,4 +313,25 @@ class SpanishStrings extends AppStrings {
   String partnerLeft(String name) => '$name ha salido de la conversación.';
   @override
   String get findPhones => 'Buscar móviles';
+
+  @override
+  String get automaticMode => 'Traducción automática';
+  @override
+  String get automaticHint =>
+      'Toca el micrófono y habla en cualquiera de los idiomas de arriba, de uno en uno. La app reconoce cuál es.';
+  @override
+  String get spokenLanguage => 'Idioma hablado';
+  @override
+  String get translatedInto => 'Traducido a';
+  @override
+  String get addLanguage => 'Añadir un idioma';
+  @override
+  String get neededForAutomatic => 'Necesarios para la traducción automática';
+  @override
+  String removeLanguage(String language) => 'Quitar $language';
+  @override
+  String hearingLanguage(String language) => 'Escuchando: $language…';
+  @override
+  String otherLanguage(String language) =>
+      'Eso ha sonado a otro idioma ($language), que no está en tu lista.';
 }

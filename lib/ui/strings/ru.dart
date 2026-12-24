@@ -312,4 +312,25 @@ class RussianStrings extends AppStrings {
   String partnerLeft(String name) => '$name покинул разговор.';
   @override
   String get findPhones => 'Найти телефоны';
+
+  @override
+  String get automaticMode => 'Автоматический перевод';
+  @override
+  String get automaticHint =>
+      'Нажмите на микрофон и говорите на любом из языков выше, по одному. Приложение само определит язык.';
+  @override
+  String get spokenLanguage => 'Язык речи';
+  @override
+  String get translatedInto => 'Язык перевода';
+  @override
+  String get addLanguage => 'Добавить язык';
+  @override
+  String get neededForAutomatic => 'Нужны для автоматического перевода';
+  @override
+  String removeLanguage(String language) => 'Убрать язык: $language';
+  @override
+  String hearingLanguage(String language) => 'Слушаю: $language…';
+  @override
+  String otherLanguage(String language) =>
+      'Похоже на другой язык ($language), которого нет в вашем списке.';
 }

@@ -317,4 +317,25 @@ class DutchStrings extends AppStrings {
   String partnerLeft(String name) => '$name heeft het gesprek verlaten.';
   @override
   String get findPhones => 'Telefoons zoeken';
+
+  @override
+  String get automaticMode => 'Automatisch vertalen';
+  @override
+  String get automaticHint =>
+      'Tik op de microfoon en spreek een van de talen hierboven, één persoon tegelijk. De app herkent welke het is.';
+  @override
+  String get spokenLanguage => 'Gesproken taal';
+  @override
+  String get translatedInto => 'Vertaald naar';
+  @override
+  String get addLanguage => 'Taal toevoegen';
+  @override
+  String get neededForAutomatic => 'Nodig voor automatisch vertalen';
+  @override
+  String removeLanguage(String language) => '$language verwijderen';
+  @override
+  String hearingLanguage(String language) => 'Luistert: $language…';
+  @override
+  String otherLanguage(String language) =>
+      'Dat klonk als $language. Die taal staat niet in je lijst.';
 }

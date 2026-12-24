@@ -311,4 +311,25 @@ class UkrainianStrings extends AppStrings {
   String partnerLeft(String name) => '$name залишив розмову.';
   @override
   String get findPhones => 'Знайти телефони';
+
+  @override
+  String get automaticMode => 'Автоматичний переклад';
+  @override
+  String get automaticHint =>
+      'Торкніться мікрофона й говоріть будь-якою з мов вище, по одному. Застосунок сам визначить мову.';
+  @override
+  String get spokenLanguage => 'Мова мовлення';
+  @override
+  String get translatedInto => 'Мова перекладу';
+  @override
+  String get addLanguage => 'Додати мову';
+  @override
+  String get neededForAutomatic => 'Потрібні для автоматичного перекладу';
+  @override
+  String removeLanguage(String language) => 'Прибрати мову: $language';
+  @override
+  String hearingLanguage(String language) => 'Слухаю: $language…';
+  @override
+  String otherLanguage(String language) =>
+      'Схоже на іншу мову ($language), якої немає у вашому списку.';
 }

@@ -469,4 +469,33 @@ abstract class AppStrings {
 
   /// Button that looks for phones again.
   String get findPhones;
+
+  // The automatic mode.
+
+  /// The mode that finds out by itself which language is spoken.
+  String get automaticMode;
+
+  /// How the automatic mode works, before anybody spoke.
+  String get automaticHint;
+
+  /// Automatic mode: chooses the language that is spoken.
+  String get spokenLanguage;
+
+  /// Automatic mode: chooses the language it is translated into.
+  String get translatedInto;
+
+  /// Automatic mode: adds a language that is spoken.
+  String get addLanguage;
+
+  /// Packs screen: these packs are what the automatic mode needs.
+  String get neededForAutomatic;
+
+  /// Automatic mode: stops translating what is said in [language].
+  String removeLanguage(String language);
+
+  /// Automatic mode: someone speaks [language].
+  String hearingLanguage(String language);
+
+  /// Automatic mode: someone spoke [language], which is not in the list.
+  String otherLanguage(String language);
 }
