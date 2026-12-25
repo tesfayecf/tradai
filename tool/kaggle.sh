@@ -7,7 +7,8 @@
 #
 # NAME=VALUE pairs become environment variables of the script. The kernel is private and downloads
 # public data only. Needs ~/.kaggle/access_token of a phone-verified account (30 GPU hours a week, two
-# kernels at a time) and the Kaggle CLI (VIRTUAL_ENV=.sdk/lid-venv uv pip install kaggle). Run it in tmux.
+# kernels at a time: it waits for a free place) and the Kaggle CLI (VIRTUAL_ENV=.sdk/lid-venv uv pip install kaggle). Run it in tmux.
+# WATCH=1 only waits for a run that was already pushed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 run=${1:?usage: tool/kaggle.sh RUN SCRIPT.py [NAME=VALUE ...]}; script=${2:?missing the script}; shift 2
@@ -19,8 +20,12 @@ cat > "$work/kernel/kernel-metadata.json" <<J
 {"id":"$user/$slug","title":"$slug","code_file":"train.py","language":"python","kernel_type":"script",
  "is_private":true,"enable_gpu":true,"enable_internet":true,"dataset_sources":[],"model_sources":[]}
 J
-"$kaggle" kernels push -p "$work/kernel" --accelerator NvidiaTeslaT4 | tee "$work/push.log"
-grep -q "successfully pushed" "$work/push.log"
+until [ -n "${WATCH:-}" ]; do
+  "$kaggle" kernels push -p "$work/kernel" --accelerator NvidiaTeslaT4 2>&1 | tee "$work/push.log" || true
+  ! grep -q "successfully pushed" "$work/push.log" || break
+  grep -q "Maximum batch GPU session count" "$work/push.log" || exit 1
+  sleep 120
+done
 sleep 30
 last=
 while s=$("$kaggle" kernels status "$user/$slug" 2>&1 || true); ! grep -qE "COMPLETE|ERROR|CANCEL" <<<"$s"; do

@@ -179,9 +179,10 @@ def main():
     gen = torch.Generator(device).manual_seed(0)
     train = {(d, c): clips for (d, s, c), clips in data.items() if s == "train"}
 
-    def batch(size):
+    def batch():
         """Pieces of one length, languages and corpora in equal parts, made worse in half the cases."""
         n = int(RATE * math.exp(rng.uniform(math.log(0.5), math.log(5))))
+        size = min(120, int(180 * RATE / n) // len(CODES) * len(CODES))  # what fits in 16 GB
         x, y = np.zeros((size, n), "float32"), np.zeros(size, "int64")
         for i in range(size):
             y[i] = i % len(CODES)
@@ -284,10 +285,10 @@ def main():
     scaler = torch.amp.GradScaler(device)
     started, total = time.time(), 0.0
     with ThreadPoolExecutor(1) as ahead:
-        following = ahead.submit(batch, 120)
+        following = ahead.submit(batch)
         for step in range(STEPS):
             x, y = following.result()
-            following = ahead.submit(batch, 120)
+            following = ahead.submit(batch)
             model.train()
             for module in model.modules():  # the original's statistics cover far more speakers
                 if isinstance(module, torch.nn.modules.batchnorm._BatchNorm):

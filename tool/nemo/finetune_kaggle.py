@@ -2,8 +2,8 @@
 
 Trains on FLEURS (CC BY 4.0) and Common Voice 17 (CC0) with noise and SpecAugment, and scores the
 original, the trained model and mixes of their weights on the dev sets, then on the test sets.
-VoxPopuli (Dutch only) is never trained on: it tells whether a gain holds on another kind of
-recording. The size and the speed of the model do not change. The tokenizer has no digits, so clips
+VoxPopuli (Dutch) and Yehor/broadcast-speech-uk (Ukrainian television; it states no licence, so it
+is only listened to) are never trained on: they tell whether a gain holds on another kind of recording. The size and the speed of the model do not change. The tokenizer has no digits, so clips
 whose text has any are not trained on, and the scores are given with and without them.
 
 Pushed by tool/kaggle.sh. Writes tuned-<weight>.nemo (the best mix on dev) and texts.json (what every
@@ -56,6 +56,8 @@ def write(job):
             import torchaudio
             torch.set_num_threads(1)
             audio = torchaudio.functional.resample(torch.from_numpy(audio.copy()), rate, RATE).numpy()
+        if len(audio) < RATE // 2:
+            return None
         sf.write(target, audio, RATE, subtype="PCM_16")
         Path(path).unlink()
     except Exception:  # a damaged file of a corpus
@@ -100,18 +102,21 @@ def corpus(name, split, pool):
     return items
 
 
-def vox(pool):
+def unseen(pool):
     import pyarrow.parquet as pq
     path = "/tmp/vox.parquet"
-    urllib.request.urlretrieve(f"{HUB}/datasets/facebook/voxpopuli/resolve/main/{LANGUAGE}/test-00000-of-00001.parquet", path)
+    file, field = {"nl": ("facebook/voxpopuli/resolve/main/nl/test-00000-of-00001.parquet", "normalized_text"),
+                   "uk": ("Yehor/broadcast-speech-uk/resolve/main/data/train-00040-of-00071.parquet", "transcription"),
+                   }[LANGUAGE]
+    urllib.request.urlretrieve(f"{HUB}/datasets/{file}", path)
     wav = DATA / "vox-test"; wav.mkdir(parents=True, exist_ok=True)
     work = []
-    for batch in pq.ParquetFile(path).iter_batches(64, columns=["audio", "normalized_text"]):
+    for batch in pq.ParquetFile(path).iter_batches(64, columns=["audio", field]):
         for item in batch.to_pylist():
-            if len(work) < (LIMIT or 600) and item["normalized_text"]:
+            if len(work) < (LIMIT or 600) and item[field]:
                 raw = wav / f"{len(work)}.raw"
                 raw.write_bytes(item["audio"]["bytes"])
-                work.append((str(raw), item["normalized_text"], str(wav / f"{len(work)}.wav")))
+                work.append((str(raw), item[field], str(wav / f"{len(work)}.wav")))
     return [x for x in pool.map(write, work, chunksize=32) if x]
 
 
@@ -137,8 +142,7 @@ def main():
     print(torch.cuda.get_device_name(), flush=True)
     with ProcessPoolExecutor(4) as pool:
         sets = {(n, s): corpus(n, s, pool) for n in COUNTS for s in COUNTS[n]}
-        if LANGUAGE == "nl":
-            sets["vox", "test"] = vox(pool)
+        sets["unseen", "test"] = unseen(pool)
 
     model = nemo_asr.models.ASRModel.from_pretrained(MODEL)
     model.change_decoding_strategy(decoder_type="rnnt")
@@ -189,7 +193,7 @@ def main():
             "trim_silence": False,
             "augmentor": {"white_noise": {"prob": 0.4, "min_level": -60, "max_level": -30},
                           "gain": {"prob": 0.5, "min_gain_dbfs": -15, "max_gain_dbfs": 5}}})
-    steps = 60 if LIMIT else int(6 * len(train) / batch / accumulate)  # the clock ends it earlier
+    steps = 60 if LIMIT else int(8 * len(train) / batch / accumulate)  # the clock ends it earlier
     print(f"{seconds / 3600:.1f} h an epoch, at most {steps} steps, {HOURS} h", flush=True)
 
     class Clock(pl.Callback):
@@ -197,6 +201,7 @@ def main():
 
         def __init__(self):
             self.start = time.time()
+            self.told = 0
 
         def on_train_batch_start(self, trainer, module, *_):
             step = trainer.global_step
@@ -208,7 +213,8 @@ def main():
                 trainer.should_stop = True
 
         def on_train_batch_end(self, trainer, module, outputs, *_):
-            if trainer.global_step % 200 == 0 and trainer.fit_loop.batch_progress.current.ready % accumulate == 0:
+            if trainer.global_step >= self.told + (20 if LIMIT else 200):
+                self.told = trainer.global_step
                 loss = outputs["loss"] if isinstance(outputs, dict) else outputs
                 print(f"step {trainer.global_step} loss {float(loss):.3f} {(time.time() - self.start) / 60:.0f} min", flush=True)
 
