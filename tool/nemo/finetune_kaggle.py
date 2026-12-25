@@ -2,11 +2,16 @@
 
 Trains on FLEURS (CC BY 4.0) and Common Voice 17 (CC0) with noise and SpecAugment, and scores the
 original, the trained model and mixes of their weights on the dev sets, then on the test sets.
-VoxPopuli (Dutch) and Yehor/broadcast-speech-uk (Ukrainian television; it states no licence, so it
-is only listened to) are never trained on: they tell whether a gain holds on another kind of recording. The size and the speed of the model do not change. The tokenizer has no digits, so clips
+Another kind of recording, never trained on here, tells whether a gain holds: VoxPopuli's test set, or
+where it has none Yehor/broadcast-speech-uk (Ukrainian television, whose texts are subtitles that cover only
+part of a clip) and bond005/podlodka_speech (Russian podcasts; about 100 long clips). Those two state no
+licence, so they are only listened to. Ukrainian also has KSE's recordings of its dialects (CC BY 4.0). NVIDIA trained
+its Dutch, Italian, French, Spanish and German models on VoxPopuli's training set, so a loss there may be
+forgetting. The size and the speed of the model do not change. The tokenizer has no digits, so clips
 whose text has any are not trained on, and the scores are given with and without them.
 
-Pushed by tool/kaggle.sh. Writes tuned-<weight>.nemo (the best mix on dev) and texts.json (what every
+LANGUAGE_CODE takes one language or two (it,fr), which then go into a folder each. Pushed by tool/kaggle.sh.
+Writes tuned-<weight>.nemo (the best mix on dev) and texts.json (what every
 model wrote) to /kaggle/working.
 """
 import csv
@@ -21,20 +26,30 @@ import urllib.request
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-LANGUAGE = os.environ.get("LANGUAGE_CODE", "nl")
+LANGUAGE = os.environ.get("ONE_LANGUAGE") or os.environ.get("LANGUAGE_CODE", "nl")
 HOURS = float(os.environ.get("HOURS", 3.5))
 LIMIT = int(os.environ.get("LIMIT", 0))
-subprocess.run([sys.executable, "-m", "pip", "install", "-q", "nemo_toolkit[asr]==3.0.0", "soundfile"], check=True)
+# Only scores on the test sets, "original" or "tuned" (a mounted tuned-*.nemo: SOURCE_RUN or DATASET in tool/kaggle.sh).
+# SETS names the test sets it scores, so that several kernels can share the work.
+EVALUATE = os.environ.get("EVALUATE", "")
+SETS = os.environ.get("SETS", "unseen,dialects,fleurs,cv").split(",")
+if "ONE_LANGUAGE" not in os.environ:
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "nemo_toolkit[asr]==3.0.0", "soundfile"], check=True)
+if "," in LANGUAGE:  # a kernel has two GPUs and costs the same: one language on each
+    running = [subprocess.Popen([sys.executable, __file__], env={**os.environ, "ONE_LANGUAGE": code, "CUDA_VISIBLE_DEVICES": str(i)})
+               for i, code in enumerate(LANGUAGE.split(","))]
+    sys.exit(max(abs(p.wait()) for p in running))
 
 import numpy as np  # noqa: E402
 import soundfile as sf  # noqa: E402
 
 RATE = 16000
 HUB = "https://huggingface.co"
-OUT = Path("/kaggle/working")
-DATA = Path("/tmp/data")
-MODEL = {"nl": "nvidia/stt_nl_fastconformer_hybrid_large_pc", "uk": "nvidia/stt_ua_fastconformer_hybrid_large_pc"}[LANGUAGE]
-FLEURS = {"nl": "nl_nl", "uk": "uk_ua"}[LANGUAGE]
+OUT = Path("/kaggle/working") / os.environ.get("ONE_LANGUAGE", "")
+DATA = Path("/tmp/data") / os.environ.get("ONE_LANGUAGE", "")
+OUT.mkdir(parents=True, exist_ok=True)
+MODEL = f"nvidia/stt_{'ua' if LANGUAGE == 'uk' else LANGUAGE}_fastconformer_hybrid_large_pc"
+FLEURS = {"nl": "nl_nl", "uk": "uk_ua", "it": "it_it", "ru": "ru_ru", "fr": "fr_fr", "es": "es_419", "de": "de_de"}[LANGUAGE]
 COUNTS = {"fleurs": {"train": 4000, "dev": 200, "test": 1000}, "cv": {"train": 16000, "dev": 300, "test": 800}}
 WEIGHTS = [0.0, 0.3, 0.5, 0.7, 1.0]
 
@@ -73,6 +88,13 @@ def clean(text):
     return re.sub(r"\s+", " ", text).strip()
 
 
+def kept(name, work, items):
+    print(LANGUAGE, name, len(items), "of", len(work), "clips", round(sum(x["duration"] for x in items) / 3600, 2), "h", flush=True)
+    if len(items) < 0.8 * len(work):  # write() skips a damaged clip; most of a corpus is not damaged
+        raise RuntimeError(f"{name}: most clips could not be read")
+    return items
+
+
 def corpus(name, split, pool):
     count = LIMIT or COUNTS[name][split]
     if name == "fleurs":
@@ -97,27 +119,36 @@ def corpus(name, split, pool):
             work.append((str(raw / file), clean(texts[file]), str(wav / (Path(file).stem + ".wav"))))
             if len(work) >= count:
                 break
-    items = [x for x in pool.map(write, work, chunksize=32) if x and x["text"]]
-    print(name, split, len(items), "clips", round(sum(x["duration"] for x in items) / 3600, 2), "h", flush=True)
-    return items
+    return kept(f"{name} {split}", work, [x for x in pool.map(write, work, chunksize=32) if x and x["text"]])
 
 
-def unseen(pool):
+PODCAST = "bond005/podlodka_speech/resolve/main/data"
+DIALECTS = "KSE-RESEARCH-Group/ukr-dialects-audio-dataset/resolve/main/data"
+# Recordings of another kind: files, the column of the text, and how many clips to skip after each one used.
+UNSEEN = {
+    "uk": {"unseen": (["Yehor/broadcast-speech-uk/resolve/main/data/train-00040-of-00071.parquet"], "transcription", 0),
+           "dialects": ([f"{DIALECTS}/test-0000{i}-of-00002.parquet" for i in range(2)], "text", 2)},
+    "ru": {"unseen": ([f"{PODCAST}/{s}-00000-of-00001.parquet" for s in ("test", "validation", "train")], "transcription", 0)},
+}.get(LANGUAGE, {"unseen": ([f"facebook/voxpopuli/resolve/main/{LANGUAGE}/test-00000-of-00001.parquet"], "normalized_text", 0)})
+
+
+def unseen(name, pool):
     import pyarrow.parquet as pq
-    path = "/tmp/vox.parquet"
-    file, field = {"nl": ("facebook/voxpopuli/resolve/main/nl/test-00000-of-00001.parquet", "normalized_text"),
-                   "uk": ("Yehor/broadcast-speech-uk/resolve/main/data/train-00040-of-00071.parquet", "transcription"),
-                   }[LANGUAGE]
-    urllib.request.urlretrieve(f"{HUB}/datasets/{file}", path)
-    wav = DATA / "vox-test"; wav.mkdir(parents=True, exist_ok=True)
-    work = []
-    for batch in pq.ParquetFile(path).iter_batches(64, columns=["audio", field]):
-        for item in batch.to_pylist():
-            if len(work) < (LIMIT or 600) and item[field]:
-                raw = wav / f"{len(work)}.raw"
-                raw.write_bytes(item["audio"]["bytes"])
-                work.append((str(raw), item[field], str(wav / f"{len(work)}.wav")))
-    return [x for x in pool.map(write, work, chunksize=32) if x]
+    files, field, skip = UNSEEN[name]
+    DATA.mkdir(parents=True, exist_ok=True)
+    path = str(DATA / f"{name}.parquet")
+    wav = DATA / f"{name}-test"; wav.mkdir(parents=True, exist_ok=True)
+    work, row = [], 0
+    for file in files:
+        urllib.request.urlretrieve(f"{HUB}/datasets/{file}", path)
+        for batch in pq.ParquetFile(path).iter_batches(16, columns=["audio", field]):
+            for item in batch.to_pylist():
+                row += 1
+                if (row - 1) % (skip + 1) == 0 and len(work) < (LIMIT or 600) and item[field]:
+                    raw = wav / f"{len(work)}.audio"  # soundfile refuses to read a header from a *.raw
+                    raw.write_bytes(item["audio"]["bytes"])
+                    work.append((str(raw), item[field], str(wav / f"{len(work)}.wav")))
+    return kept(name, work, [x for x in pool.map(write, work, chunksize=32) if x])
 
 
 def norm(text):
@@ -139,23 +170,19 @@ def main():
     import torch
     from omegaconf import OmegaConf, open_dict
 
-    print(torch.cuda.get_device_name(), flush=True)
+    gpu = torch.cuda.is_available()
+    print(torch.cuda.get_device_name() if gpu else "no GPU", flush=True)
     with ProcessPoolExecutor(4) as pool:
-        sets = {(n, s): corpus(n, s, pool) for n in COUNTS for s in COUNTS[n]}
-        sets["unseen", "test"] = unseen(pool)
+        sets = {(n, "test"): unseen(n, pool) for n in UNSEEN if n in SETS}
+        sets.update({(n, s): corpus(n, s, pool) for n in COUNTS if n in SETS
+                     for s in (["test"] if EVALUATE else COUNTS[n])})
 
-    model = nemo_asr.models.ASRModel.from_pretrained(MODEL)
+    if EVALUATE == "tuned":
+        saved = sorted(Path("/kaggle/input").rglob("tuned-*.nemo"))[0]
+        model = nemo_asr.models.ASRModel.restore_from(str(saved), map_location="cuda" if gpu else "cpu")
+    else:
+        model = nemo_asr.models.ASRModel.from_pretrained(MODEL)
     model.change_decoding_strategy(decoder_type="rnnt")
-    known = set("".join(model.tokenizer.vocab).replace("▁", " ").replace("##", "")) | {" "}
-
-    train = []
-    for name, repeat in (("fleurs", 2), ("cv", 1)):
-        kept = [x for x in sets[name, "train"] if set(x["text"]) <= known and 1 <= x["duration"] <= 18]
-        print(name, "train kept", len(kept), "of", len(sets[name, "train"]), flush=True)
-        train += kept * repeat
-    manifest = DATA / "train.json"
-    manifest.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in train))
-
     texts = {}
 
     def score(label, split, keep=True):
@@ -165,7 +192,7 @@ def main():
         for (name, s), items in sets.items():
             if s != split:
                 continue
-            with torch.inference_mode(), torch.autocast("cuda", dtype=torch.float16):
+            with torch.inference_mode(), torch.autocast("cuda", dtype=torch.float16, enabled=gpu):
                 found = model.transcribe([x["audio_filepath"] for x in items], batch_size=32, verbose=False)
             if isinstance(found, tuple):
                 found = found[0]
@@ -174,12 +201,30 @@ def main():
             wrong = np.array([edits(a, b) for a, b in pairs]); words = np.array([len(a) for a, _ in pairs])
             plain = np.array([not re.search(r"\d", x["text"]) for x in items])
             rates.append(100 * wrong[plain].sum() / words[plain].sum())
-            print(f"{label:12} {split:5} {name:7} WER {100 * wrong.sum() / words.sum():6.2f}  without digits "
+            print(f"{LANGUAGE} {label:12} {split:5} {name:8} WER {100 * wrong.sum() / words.sum():6.2f}  without digits "
                   f"{rates[-1]:6.2f}  ({len(items)} clips)", flush=True)
             if keep:
                 texts[f"{label}|{split}|{name}"] = [[Path(x["audio_filepath"]).name, x["text"], f]
                                                     for x, f in zip(items, found)]
         return float(np.mean(rates))
+
+    def save():
+        (OUT / "texts.json").write_text(json.dumps(texts, ensure_ascii=False))
+
+    if EVALUATE:
+        score("original" if EVALUATE == "original" else f"w={saved.stem.removeprefix('tuned-')}", "test")
+        save()
+        print(LANGUAGE, "EVALUATION-DONE", flush=True)
+        return
+    known = set("".join(model.tokenizer.vocab).replace("▁", " ").replace("##", "")) | {" "}
+
+    train = []
+    for name, repeat in (("fleurs", 2), ("cv", 1)):
+        good = [x for x in sets[name, "train"] if set(x["text"]) <= known and 1 <= x["duration"] <= 18]
+        print(name, "train kept", len(good), "of", len(sets[name, "train"]), flush=True)
+        train += good * repeat
+    manifest = DATA / "train.json"
+    manifest.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in train))
 
     score("original", "dev")
     original = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
@@ -216,7 +261,7 @@ def main():
             if trainer.global_step >= self.told + (20 if LIMIT else 200):
                 self.told = trainer.global_step
                 loss = outputs["loss"] if isinstance(outputs, dict) else outputs
-                print(f"step {trainer.global_step} loss {float(loss):.3f} {(time.time() - self.start) / 60:.0f} min", flush=True)
+                print(f"{LANGUAGE} step {trainer.global_step} loss {float(loss):.3f} {(time.time() - self.start) / 60:.0f} min", flush=True)
 
     trainer = pl.Trainer(devices=1, accelerator="gpu", precision="16-mixed", max_steps=steps, max_epochs=-1,
                          accumulate_grad_batches=accumulate, gradient_clip_val=1.0, logger=False,
@@ -244,14 +289,14 @@ def main():
         mix(w)
         results[w] = score(f"w={w}", "dev")
     best = min(results, key=results.get)
-    print("best on dev", best, results, flush=True)
+    print(LANGUAGE, "best on dev", best, results, flush=True)
     model.save_to(str(OUT / f"tuned-{best}.nemo")) if best == WEIGHTS[-1] else (mix(best), model.save_to(str(OUT / f"tuned-{best}.nemo")))
     mix(0.0)
     score("original", "test")
     mix(best)
     score(f"w={best}", "test")
-    (OUT / "texts.json").write_text(json.dumps(texts, ensure_ascii=False))
-    print("TRAINING-DONE", flush=True)
+    save()
+    print(LANGUAGE, "TRAINING-DONE", flush=True)
 
 
 if __name__ == "__main__":
