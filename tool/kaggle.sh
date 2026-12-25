@@ -30,7 +30,7 @@ until [ -n "${WATCH:-}" ]; do
   "$kaggle" kernels push -p "$work/kernel" "${accelerator[@]}" 2>&1 | tee "$work/push.log" || true
   ! grep -q "successfully pushed" "$work/push.log" || break
   grep -qE "Maximum batch .* session count|rate limited" "$work/push.log" || exit 1
-  sleep 120
+  sleep $((240 + RANDOM % 120))  # refused attempts count towards the rate limit too
 done
 sleep 30
 last=
