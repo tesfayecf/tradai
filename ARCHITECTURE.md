@@ -59,7 +59,9 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
   segmenter tells the recognizer to prepare its final text: the offline recognizers decode the
   buffer then, so the final text is ready when the detector ends the utterance; a streaming
   recognizer needs only 0.8 s of padding after the detector's own silence
-  ([decision 0019](_agents/decisions/0019-final-text-without-waiting.md)).
+  ([decision 0019](_agents/decisions/0019-final-text-without-waiting.md)). An offline recognizer hears 0.2 s of
+  digital silence around every buffer it decodes (`SilencePaddedDecoder`), or it loses first and last words
+  ([decision 0039](_agents/decisions/0039-silence-around-every-offline-decode.md)).
   The Catalan recognizer writes lower-case text without punctuation, so `PunctuatingRecognizer`
   runs a small int8 punctuation, truecasing and sentence-boundary model (`Punctuator`, our
   ONNX Runtime binding and SentencePiece) on the final text, which the turn then shows and
@@ -291,4 +293,4 @@ and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tes
 0021 long English utterances decoded in windows, 0029 advice before large downloads and removing unused packs,
 0035 quality over speed (float depthwise convolutions, base translation models, full windows),
 0036 a second of audio before speech, measured on whole test sets,
-0037 an automatic mode that finds out the language, 0038 its language identifier trained further.
+0037 an automatic mode that finds out the language, 0038 its language identifier trained further, 0039 silence around every offline decode.

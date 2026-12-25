@@ -154,12 +154,6 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   text cut short ("kde je vlaková stanica? poprosím si kávu s mojej kom", without "ďakujem"); it
   passed alone and in the full run again, on this branch and on `master`.
 
-- **Silence around every offline decode (2026-12-16).** At a speaking level with room tone
-  around the speech, the NeMo recognizers lost first and last words: Dutch had 2.7 more points of
-  word errors than as recorded. On one clip, 0.2 s of digital silence at both ends of the decoded
-  audio brought the words back. Measure it on the whole test sets, as recorded and at a speaking
-  level (`final_latency.dart` `0.1:0`), for 0.2 and 0.5 s, with the wait, before adding it to
-  `SherpaOfflineDecoder` ([decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)).
 - **Italian's encoder with its depthwise convolutions in float (2026-12-16).** Decoded whole, the
   full Italian test set had 0.17 fewer points of word errors ([−0.29, −0.06]); the check through
   the pipeline was not finished, so Italian keeps its encoder ([decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)).
