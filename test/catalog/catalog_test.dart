@@ -863,6 +863,16 @@ void main() {
       expect(Catalog.pack(nemotronPackId).licence, contains('OpenMDW-1.1'));
     });
 
+    test('the retrained language identifier has an id of its own: its files '
+        'have the sizes of the old ones (decision 0038)', () {
+      final pack = Catalog.pack(languageIdPackId);
+      expect(pack.id, isNot('lang-id'));
+      expect(Catalog.packs, isNot(contains('lang-id')));
+      for (final source in pack.sources) {
+        expect(source.url, contains('/releases/download/lang-2/lang-id.'));
+      }
+    });
+
     test('file sources stay inside their pack and sizes are positive', () {
       for (final pack in Catalog.packs.values) {
         for (final source in pack.sources) {

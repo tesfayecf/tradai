@@ -51,9 +51,9 @@ class LanguageGuess {
   final String likeliest;
 
   /// Below this [share] the speech is in another language. On FLEURS it
-  /// refuses about 1 % of the right speech after 3 s of it and catches 94 % of
-  /// the speech in other languages (decision 0037).
-  static const double minShare = 0.1;
+  /// refuses 0.6 % of the right speech after 3 s of it and catches 97 % of the
+  /// speech in the app's other languages (decision 0038).
+  static const double minShare = 0.2;
 
   /// Whether the speech is in none of the expected languages.
   bool get isOther => share < minShare;
@@ -72,8 +72,9 @@ abstract interface class LanguageIdentifier {
   void dispose();
 }
 
-/// SpeechBrain's ECAPA-TDNN trained on VoxLingua107 (Apache-2.0), exported by
-/// `tool/lid/export.py` to take raw audio and score 107 languages.
+/// SpeechBrain's ECAPA-TDNN trained on VoxLingua107 (Apache-2.0), trained
+/// further on the languages of the app by `tool/lid/train_kaggle.py` and
+/// exported by `tool/lid/export.py` to take raw audio and score 107 languages.
 class EcapaLanguageIdentifier implements LanguageIdentifier {
   /// Loads the model of the pack folder [directory]; [languages] are the codes
   /// of the languages of the app.

@@ -398,11 +398,11 @@ const _ownAsr2 = 'https://github.com/tesfayecf/tradai/releases/download/asr-2';
 const _ownAsr3 = 'https://github.com/tesfayecf/tradai/releases/download/asr-3';
 const _ownAsr4 = 'https://github.com/tesfayecf/tradai/releases/download/asr-4';
 
-/// GitHub release holding our export of the language identifier, one asset
-/// per file named `lang-id.<file>` (see DEVELOP.md, "Exporting the language
-/// identifier").
+/// GitHub release holding our language identifier, trained further by this
+/// project (decision 0038), one asset per file named `lang-id.<file>` (see
+/// DEVELOP.md, "Exporting the language identifier").
 const _ownLanguageId =
-    'https://github.com/tesfayecf/tradai/releases/download/lang-1';
+    'https://github.com/tesfayecf/tradai/releases/download/lang-2';
 
 /// GitHub release holding our exports of the Piper voices retrained by the
 /// Piper project (decision 0026), one asset per file named
@@ -457,8 +457,10 @@ const nemotronPackId = 'asr-nemotron-3.5-streaming';
 /// Pack id of the offline Catalan recognizer.
 const catalanAsrPackId = 'asr-ca';
 
-/// Pack id of the spoken language identifier of the automatic mode.
-const languageIdPackId = 'lang-id';
+/// Pack id of the spoken language identifier of the automatic mode. The files
+/// of `lang-id`, before it was trained further, have the same sizes, so only
+/// a new id makes a phone download the new ones (decision 0038).
+const languageIdPackId = 'lang-id-2';
 
 /// Pack id of the Romance punctuation model.
 const punctuationPackId = 'punct-romance';
@@ -1232,8 +1234,9 @@ final List<ModelPack> _packs = [
     ],
     memoryBytes: 22660729,
     licence:
-        'SpeechBrain lang-id-voxlingua107-ecapa (Apache-2.0), converted to '
-        'ONNX and quantized to int8 by this project.',
+        'SpeechBrain lang-id-voxlingua107-ecapa (Apache-2.0), trained further '
+        'on FLEURS (CC BY 4.0), Common Voice and VoxPopuli (both CC0), '
+        'converted to ONNX and quantized to int8 by this project.',
     source: 'https://huggingface.co/speechbrain/lang-id-voxlingua107-ecapa',
   ),
   // sherpa-onnx's conversion, its float encoder quantized again by this
