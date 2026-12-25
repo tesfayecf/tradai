@@ -29,10 +29,11 @@ from pathlib import Path
 LANGUAGE = os.environ.get("ONE_LANGUAGE") or os.environ.get("LANGUAGE_CODE", "nl")
 HOURS = float(os.environ.get("HOURS", 3.5))
 LIMIT = int(os.environ.get("LIMIT", 0))
-# Only scores on the test sets, "original" or "tuned" (a mounted tuned-*.nemo: SOURCE_RUN or DATASET in tool/kaggle.sh).
+# Only scores: "original" or "tuned" (a mounted tuned-*.nemo: SOURCE_RUN or DATASET in tool/kaggle.sh) on the test sets, or
+# "mixes": the weights of the tuned model are worked out again, the mix is chosen on dev, and both are scored on test.
 # SETS names the test sets it scores, so that several kernels can share the work.
 EVALUATE = os.environ.get("EVALUATE", "")
-SETS = os.environ.get("SETS", "unseen,dialects,fleurs,cv").split(",")
+SETS = os.environ.get("SETS", "other,unseen,dialects,fleurs,cv").split(",")
 if "ONE_LANGUAGE" not in os.environ:
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "nemo_toolkit[asr]==3.0.0", "soundfile"], check=True)
 if "," in LANGUAGE:  # a kernel has two GPUs and costs the same: one language on each
@@ -132,6 +133,11 @@ UNSEEN = {
 }.get(LANGUAGE, {"unseen": ([f"facebook/voxpopuli/resolve/main/{LANGUAGE}/test-00000-of-00001.parquet"], "normalized_text", 0)})
 
 
+# Its development recordings help to choose the mix: one that hurts another kind of speech should not win on dev.
+if "unseen" in UNSEEN and "voxpopuli" in UNSEEN["unseen"][0][0]:
+    UNSEEN["other"] = ([f"facebook/voxpopuli/resolve/main/{LANGUAGE}/validation-00000-of-00001.parquet"], "normalized_text", 2)
+
+
 def unseen(name, pool):
     import pyarrow.parquet as pq
     files, field, skip = UNSEEN[name]
@@ -144,7 +150,7 @@ def unseen(name, pool):
         for batch in pq.ParquetFile(path).iter_batches(16, columns=["audio", field]):
             for item in batch.to_pylist():
                 row += 1
-                if (row - 1) % (skip + 1) == 0 and len(work) < (LIMIT or 600) and item[field]:
+                if (row - 1) % (skip + 1) == 0 and len(work) < (LIMIT or (200 if name == "other" else 600)) and item[field]:
                     raw = wav / f"{len(work)}.audio"  # soundfile refuses to read a header from a *.raw
                     raw.write_bytes(item["audio"]["bytes"])
                     work.append((str(raw), item[field], str(wav / f"{len(work)}.wav")))
@@ -173,9 +179,9 @@ def main():
     gpu = torch.cuda.is_available()
     print(torch.cuda.get_device_name() if gpu else "no GPU", flush=True)
     with ProcessPoolExecutor(4) as pool:
-        sets = {(n, "test"): unseen(n, pool) for n in UNSEEN if n in SETS}
+        sets = {(n, "dev" if n == "other" else "test"): unseen(n, pool) for n in UNSEEN if n in SETS and (n != "other" or not EVALUATE or EVALUATE == "mixes")}
         sets.update({(n, s): corpus(n, s, pool) for n in COUNTS if n in SETS
-                     for s in (["test"] if EVALUATE else COUNTS[n])})
+                     for s in (["dev", "test"] if EVALUATE == "mixes" else ["test"] if EVALUATE else COUNTS[n])})
 
     if EVALUATE == "tuned":
         saved = sorted(Path("/kaggle/input").rglob("tuned-*.nemo"))[0]
@@ -211,82 +217,98 @@ def main():
     def save():
         (OUT / "texts.json").write_text(json.dumps(texts, ensure_ascii=False))
 
-    if EVALUATE:
+    if EVALUATE and EVALUATE != "mixes":
         score("original" if EVALUATE == "original" else f"w={saved.stem.removeprefix('tuned-')}", "test")
         save()
         print(LANGUAGE, "EVALUATION-DONE", flush=True)
         return
-    known = set("".join(model.tokenizer.vocab).replace("▁", " ").replace("##", "")) | {" "}
-
-    train = []
-    for name, repeat in (("fleurs", 2), ("cv", 1)):
-        good = [x for x in sets[name, "train"] if set(x["text"]) <= known and 1 <= x["duration"] <= 18]
-        print(name, "train kept", len(good), "of", len(sets[name, "train"]), flush=True)
-        train += good * repeat
-    manifest = DATA / "train.json"
-    manifest.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in train))
-
-    score("original", "dev")
     original = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+    if EVALUATE == "mixes":
+        score("original", "dev")
+        files = Path("/kaggle/input")
+        saved = sorted([*files.rglob(f"{LANGUAGE}/tuned-*.nemo")] or files.rglob("tuned-*.nemo"))[0]
+        print(LANGUAGE, "mixes of", saved, flush=True)
+        w = float(saved.stem.removeprefix("tuned-"))
+        mixed = nemo_asr.models.ASRModel.restore_from(str(saved), map_location="cpu").state_dict()
+        tuned = {k: (v - (1 - w) * original[k]) / w if v.is_floating_point() else v for k, v in mixed.items()}
+    else:
+        known = set("".join(model.tokenizer.vocab).replace("▁", " ").replace("##", "")) | {" "}
 
-    seconds = sum(x["duration"] for x in train)
-    batch, accumulate = 16, 2
-    with open_dict(model.cfg):
-        model.cfg.train_ds = OmegaConf.create({
-            "manifest_filepath": str(manifest), "sample_rate": RATE, "batch_size": batch, "shuffle": True,
-            "num_workers": 4, "pin_memory": True, "max_duration": 18, "min_duration": 1, "use_start_end_token": False,
-            "trim_silence": False,
-            "augmentor": {"white_noise": {"prob": 0.4, "min_level": -60, "max_level": -30},
-                          "gain": {"prob": 0.5, "min_gain_dbfs": -15, "max_gain_dbfs": 5}}})
-    steps = 60 if LIMIT else int(8 * len(train) / batch / accumulate)  # the clock ends it earlier
-    print(f"{seconds / 3600:.1f} h an epoch, at most {steps} steps, {HOURS} h", flush=True)
+        train = []
+        for name, repeat in (("fleurs", 2), ("cv", 1)):
+            good = [x for x in sets[name, "train"] if set(x["text"]) <= known and 1 <= x["duration"] <= 18]
+            print(name, "train kept", len(good), "of", len(sets[name, "train"]), flush=True)
+            train += good * repeat
+        manifest = DATA / "train.json"
+        manifest.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in train))
 
-    class Clock(pl.Callback):
-        """Lowers the learning rate with the time that is left, so the run always ends annealed."""
+        score("original", "dev")
 
-        def __init__(self):
-            self.start = time.time()
-            self.told = 0
+        seconds = sum(x["duration"] for x in train)
+        batch, accumulate = 16, 2
+        with open_dict(model.cfg):
+            model.cfg.train_ds = OmegaConf.create({
+                "manifest_filepath": str(manifest), "sample_rate": RATE, "batch_size": batch, "shuffle": True,
+                "num_workers": 4, "pin_memory": True, "max_duration": 18, "min_duration": 1, "use_start_end_token": False,
+                "trim_silence": False,
+                "augmentor": {"white_noise": {"prob": 0.4, "min_level": -60, "max_level": -30},
+                              "gain": {"prob": 0.5, "min_gain_dbfs": -15, "max_gain_dbfs": 5}}})
+        steps = 60 if LIMIT else int(8 * len(train) / batch / accumulate)  # the clock ends it earlier
+        print(f"{seconds / 3600:.1f} h an epoch, at most {steps} steps, {HOURS} h", flush=True)
 
-        def on_train_batch_start(self, trainer, module, *_):
-            step = trainer.global_step
-            done = max((time.time() - self.start) / 3600 / HOURS, step / max(steps, 1))
-            rate = 5e-5 * min(1, (step + 1) / 300) * max(0.02, 0.5 * (1 + np.cos(np.pi * min(1, done))))
-            for group in trainer.optimizers[0].param_groups:
-                group["lr"] = rate
-            if done >= 1:
-                trainer.should_stop = True
+        class Clock(pl.Callback):
+            """Lowers the learning rate with the time that is left, so the run always ends annealed."""
 
-        def on_train_batch_end(self, trainer, module, outputs, *_):
-            if trainer.global_step >= self.told + (20 if LIMIT else 200):
-                self.told = trainer.global_step
-                loss = outputs["loss"] if isinstance(outputs, dict) else outputs
-                print(f"{LANGUAGE} step {trainer.global_step} loss {float(loss):.3f} {(time.time() - self.start) / 60:.0f} min", flush=True)
+            def __init__(self):
+                self.start = time.time()
+                self.told = 0
 
-    trainer = pl.Trainer(devices=1, accelerator="gpu", precision="16-mixed", max_steps=steps, max_epochs=-1,
-                         accumulate_grad_batches=accumulate, gradient_clip_val=1.0, logger=False,
-                         enable_checkpointing=False, enable_progress_bar=False, callbacks=[Clock()],
-                         limit_val_batches=0, num_sanity_val_steps=0)
-    # Without NVIDIA's own lists while it trains: Italian's are on a server of theirs, and end the run. transcribe()
-    # reads these settings, so they come back afterwards.
-    lists = {k: model.cfg[k] for k in ("validation_ds", "test_ds")}
-    with open_dict(model.cfg):
-        model.cfg.update({k: None for k in lists})
-    model.set_trainer(trainer)
-    model.setup_training_data(model.cfg.train_ds)
-    with open_dict(model.cfg):
-        model.cfg.optim = OmegaConf.create({"name": "adamw", "lr": 5e-5, "betas": [0.9, 0.98], "weight_decay": 1e-3})
-    model.setup_optimization(model.cfg.optim)
-    for module in model.modules():
-        if isinstance(module, torch.nn.modules.batchnorm._BatchNorm):
-            module.momentum = 0.01  # small batches: keep close to the original's statistics
-    trainer.fit(model)
-    with open_dict(model.cfg):
-        model.cfg.update(lists)
-    model.save_to(str(OUT / "trained.nemo"))  # before anything else can fail
-    model.to("cuda")
+            def on_train_batch_start(self, trainer, module, *_):
+                step = trainer.global_step
+                done = max((time.time() - self.start) / 3600 / HOURS, step / max(steps, 1))
+                rate = 5e-5 * min(1, (step + 1) / 300) * max(0.02, 0.5 * (1 + np.cos(np.pi * min(1, done))))
+                for group in trainer.optimizers[0].param_groups:
+                    group["lr"] = rate
+                if done >= 1:
+                    trainer.should_stop = True
 
-    tuned = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+            def on_train_batch_end(self, trainer, module, outputs, *_):
+                if trainer.global_step >= self.told + (20 if LIMIT else 200):
+                    self.told = trainer.global_step
+                    loss = outputs["loss"] if isinstance(outputs, dict) else outputs
+                    print(f"{LANGUAGE} step {trainer.global_step} loss {float(loss):.3f} {(time.time() - self.start) / 60:.0f} min", flush=True)
+
+        trainer = pl.Trainer(devices=1, accelerator="gpu", precision="16-mixed", max_steps=steps, max_epochs=-1,
+                             accumulate_grad_batches=accumulate, gradient_clip_val=1.0, logger=False,
+                             enable_checkpointing=False, enable_progress_bar=False, callbacks=[Clock()],
+                             limit_val_batches=0, num_sanity_val_steps=0)
+        # Without NVIDIA's own lists while it trains: Italian's are on a server of theirs, and end the run. transcribe()
+        # reads these settings, so they come back afterwards.
+        lists = {k: model.cfg[k] for k in ("validation_ds", "test_ds")}
+        with open_dict(model.cfg):
+            model.cfg.update({k: None for k in lists})
+        model.set_trainer(trainer)
+        model.setup_training_data(model.cfg.train_ds)
+        with open_dict(model.cfg):
+            model.cfg.optim = OmegaConf.create({"name": "adamw", "lr": 5e-5, "betas": [0.9, 0.98], "weight_decay": 1e-3})
+        model.setup_optimization(model.cfg.optim)
+        for module in model.modules():
+            if isinstance(module, torch.nn.modules.batchnorm._BatchNorm):
+                module.momentum = 0.01  # small batches: keep close to the original's statistics
+        trainer.fit(model)
+        with open_dict(model.cfg):
+            model.cfg.update(lists)
+        model.save_to(str(OUT / "trained.nemo"))  # before anything else can fail
+        model.to("cuda")
+
+        tuned = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+    # One overflow in half precision leaves the statistics of the batch normalization invalid for ever (Russian, once);
+    # training hardly moves them, so the original's do.
+    for k, v in tuned.items():
+        if v.is_floating_point() and not torch.isfinite(v).all():
+            assert k.endswith(("running_mean", "running_var")), k
+            print(LANGUAGE, k, "had invalid numbers; the original's are used", flush=True)
+            tuned[k] = original[k].clone()
 
     def mix(w):
         model.load_state_dict({k: ((1 - w) * v + w * tuned[k]) if v.is_floating_point() else v
@@ -297,7 +319,7 @@ def main():
         mix(w)
         results[w] = score(f"w={w}", "dev")
     best = min(results, key=results.get)
-    (OUT / "trained.nemo").unlink()
+    (OUT / "trained.nemo").unlink(missing_ok=True)
     print(LANGUAGE, "best on dev", best, results, flush=True)
     model.save_to(str(OUT / f"tuned-{best}.nemo")) if best == WEIGHTS[-1] else (mix(best), model.save_to(str(OUT / f"tuned-{best}.nemo")))
     mix(0.0)
