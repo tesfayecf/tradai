@@ -89,13 +89,15 @@ abstract interface class ListenRecognizer implements StreamingRecognizer {
   /// Loads the recognizer [model] from the pack folder [packDir].
   ///
   /// [microseconds] replaces the clock an offline recognizer times its
-  /// decodes with (a benchmark's simulated one).
+  /// decodes with (a benchmark's simulated one), [edgeSilenceSeconds] the
+  /// silence around each of them.
   factory ListenRecognizer.fromPack(
     AsrModel model,
     String packDir, {
     String? language,
     double paddingSeconds = SherpaStreamingRecognizer.defaultPaddingSeconds,
     double decodeBudgetSeconds = defaultDecodeBudgetSeconds,
+    double edgeSilenceSeconds = SilencePaddedDecoder.defaultSeconds,
     OfflineDecoder Function(OfflineDecoder decoder)? wrapDecoder,
     int Function()? microseconds,
   }) => switch (model.kind) {
@@ -106,7 +108,12 @@ abstract interface class ListenRecognizer implements StreamingRecognizer {
       paddingSeconds: paddingSeconds,
     ),
     AsrKind.offlineNemoTransducer => OfflineBufferedRecognizer(
-      (wrapDecoder ?? (d) => d)(SherpaOfflineDecoder(model, packDir)),
+      (wrapDecoder ?? (d) => d)(
+        SilencePaddedDecoder(
+          SherpaOfflineDecoder(model, packDir),
+          seconds: edgeSilenceSeconds,
+        ),
+      ),
       languages: model.languages,
       partialInterval: const Duration(milliseconds: 750),
       captionShare: model.captionShare,
@@ -354,6 +361,51 @@ class SherpaOfflineDecoder implements OfflineDecoder {
 
   @override
   void free() => _recognizer.free();
+}
+
+/// An [OfflineDecoder] that hears digital silence before and after the audio.
+///
+/// A NeMo model normalizes its features over the whole buffer. With room tone
+/// up to both edges, as a phone records it, it loses first and last words;
+/// with [seconds] of silence around the audio the word errors on FLEURS fell
+/// by 0.6 to 2.4 points in Italian, Dutch, German and Spanish and rose in no
+/// language (decision 0039).
+class SilencePaddedDecoder implements OfflineDecoder {
+  /// Wraps a decoder; [free] releases it.
+  SilencePaddedDecoder(this._inner, {this.seconds = defaultSeconds});
+
+  final OfflineDecoder _inner;
+
+  /// The silence on each side of the audio.
+  final double seconds;
+
+  /// 0.5 s did no better over nine languages, and decodes more audio (decision
+  /// 0039).
+  static const double defaultSeconds = 0.2;
+
+  @override
+  OfflineDecoding decode(Float32List samples, int sampleRate) {
+    final edge = (seconds * sampleRate).round();
+    if (edge == 0) return _inner.decode(samples, sampleRate);
+    final result = _inner.decode(
+      Float32List(samples.length + 2 * edge)
+        ..setRange(edge, edge + samples.length, samples),
+      sampleRate,
+    );
+    // The times count from the start of the audio, not of the silence.
+    final end = samples.length / sampleRate;
+    return OfflineDecoding(
+      result.text,
+      tokens: result.tokens,
+      timestamps: [
+        for (final t in result.timestamps)
+          (t - edge / sampleRate).clamp(0.0, end),
+      ],
+    );
+  }
+
+  @override
+  void free() => _inner.free();
 }
 
 /// How [OfflineBufferedRecognizer] decodes a long utterance in windows.
