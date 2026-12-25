@@ -182,6 +182,19 @@ def grams(text):
     return {tuple(w)} if len(w) < 4 else {tuple(w[i:i + 4]) for i in range(len(w) - 3)}
 
 
+def lower_nouns(people):
+    """Whether a German text writes a noun in lower case, as the teacher does for whole sentences in about 1 % of them. The
+    nouns are the words [people] nearly always capitalize inside a sentence."""
+    word = re.compile(r"[A-Za-zÄÖÜäöüß]+")
+    upper, lower = {}, {}
+    for text in people:
+        for w in word.findall(text)[1:]:
+            count = upper if w[0].isupper() else lower
+            count[w.lower()] = count.get(w.lower(), 0) + 1
+    nouns = {w for w, n in upper.items() if n >= 20 and lower.get(w, 0) <= 0.02 * n}
+    return lambda text: any(w[0].islower() and w in nouns for w in word.findall(text)[1:])
+
+
 def human(pair, before="2022-04-01"):
     """Translations people wrote for each other's sentences on Tatoeba (CC BY 2.0 FR), without those of the tests and without
     any added since [before]: newer ones are a test that neither the published models nor the students have seen."""
@@ -399,6 +412,11 @@ def student(name, device, tests, pair):
     if repeat:
         extra = human(pair)[: 200 if LIMIT else None] * repeat
         rest = [(s, t) for s, t, k in zip(sources, targets, kinds) if k != "tatoeba"]
+        if pair.endswith("-de"):
+            wrong = lower_nouns([t for _, t in extra[: len(extra) // repeat]])
+            before = len(rest)
+            rest = [x for x in rest if not wrong(x[1])]
+            print(pair, name, before - len(rest), "of", before, "pairs dropped for lower-case nouns", flush=True)
         sources, targets = map(list, zip(*rest, *extra))
     with ProcessPoolExecutor(2) as pool:
         ids = []
