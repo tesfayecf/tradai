@@ -163,6 +163,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0037 automatic mode](_agents/decisions/0037-an-automatic-mode-that-finds-out-the-language.md) | Changing the automatic mode, the language identifier or its thresholds, or how many mappings it takes |
 | [0038 the identifier trained further](_agents/decisions/0038-the-language-identifier-trained-further.md) | Training or exporting the language identifier, changing `LanguageGuess`'s limits, or replacing a pack's files with others of the same size |
 | [0039 silence around every offline decode](_agents/decisions/0039-silence-around-every-offline-decode.md) | Changing what audio an offline recognizer decodes, or comparing recognizers through the pipeline |
+| [0040 base translation models without unused words](_agents/decisions/0040-base-translation-models-without-the-words-they-never-use.md) | Exporting, trimming or replacing a base translation model, or its word lists |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

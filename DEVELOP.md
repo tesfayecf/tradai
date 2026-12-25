@@ -244,6 +244,11 @@ done
 for p in es-en en-de de-en; do
   py tool/opus_mt/export.py Helsinki-NLP/opus-mt-$p out4/mt-$p
 done
+# models-5, every base model without the rows of its word table that it never uses (decision 0040). A new
+# base model is first counted on a Kaggle GPU (its header says how), and its counts go into used_pieces.json:
+for p in es-en en-de de-en en-sk sk-en sk-es en-uk uk-en sk-fr fr-sk uk-es es-uk uk-ru ru-uk uk-de de-uk uk-it uk-nl nl-uk; do
+  py tool/opus_mt/trim.py packs/mt-$p out5/mt-$p tool/opus_mt/used_pieces.json $p
+done
 ```
 
 `export.py` converts the model with opset 14 into an encoder and a merged decoder (the first step
@@ -264,8 +269,8 @@ py tool/opus_mt/reference.py out/mt-en-es "Hello, how are you today?"
 ```
 
 Upload the files as assets of their release, each named `opus-mt-<pair>.<file>`, which is what
-`_ownMtPack` in `lib/catalog/catalog.dart` downloads (`models-2` for English, Spanish, Catalan and
-Slovak, `models-4` for the base Spanish → English and English ↔ German, `models-3` for the rest), and
+`_ownMtPack` in `lib/catalog/catalog.dart` downloads (`models-5` for the base models, with a
+`target_vocab.json`; of the tiny ones `models-2` for English, Spanish and Catalan, `models-3` for the rest), and
 put the file sizes in the catalog.
 A release's assets never change once an app version uses them: new exports go into a new release.
 (`models-1`, used by version 0.1.2 and earlier, holds the first Catalan and Slovak exports.) The app

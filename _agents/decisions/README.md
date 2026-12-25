@@ -50,3 +50,4 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0037](0037-an-automatic-mode-that-finds-out-the-language.md) | An automatic mode that finds out the language | Accepted | 2026-12-24 |
 | [0038](0038-the-language-identifier-trained-further.md) | The language identifier, trained further on the app's languages | Proposed | 2026-12-25 |
 | [0039](0039-silence-around-every-offline-decode.md) | Silence around every offline decode | Proposed | 2026-12-25 |
+| [0040](0040-base-translation-models-without-the-words-they-never-use.md) | Base translation models without the words they never use | Proposed | 2026-12-25 |
