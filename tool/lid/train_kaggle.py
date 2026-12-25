@@ -147,6 +147,8 @@ def main():
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(device, torch.cuda.get_device_name() if device == "cuda" else "", flush=True)
+    if device == "cuda":
+        torch.backends.cuda.cufft_plan_cache[0].max_size = 32
     repo = "speechbrain/lang-id-voxlingua107-ecapa"
     revision = "0253049ae131d6a4be1c4f0d8b0ff483a0f8c8e9"
 
@@ -181,7 +183,8 @@ def main():
 
     def batch():
         """Pieces of one length, languages and corpora in equal parts, made worse in half the cases."""
-        n = int(RATE * math.exp(rng.uniform(math.log(0.5), math.log(5))))
+        # In steps of 50 ms: cuFFT keeps a plan in GPU memory for every length it meets.
+        n = round(20 * math.exp(rng.uniform(math.log(0.5), math.log(5)))) * RATE // 20
         size = min(120, int(180 * RATE / n) // len(CODES) * len(CODES))  # what fits in 16 GB
         x, y = np.zeros((size, n), "float32"), np.zeros(size, "int64")
         for i in range(size):
