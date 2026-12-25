@@ -5,6 +5,11 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 
 ## Deferred work
 
+- **Languages the app lacks are refused only half of the time (2026-12-25).** In the automatic mode,
+  speech in 14 other languages of FLEURS was refused in 51 % of the sets of three languages after 3 s,
+  53 % with the identifier of [decision 0038](../decisions/0038-the-language-identifier-trained-further.md);
+  the rest goes to a recognizer and comes out as nonsense. The share counts the app's languages only; the
+  model also scores 97 others, which might tell, but the further training did not cover their scores.
 - **The automatic mode is not tried on a phone (2026-12-24).** Measured on the development machine
   with read speech (FLEURS) only ([decision 0037](../decisions/0037-an-automatic-mode-that-finds-out-the-language.md)): not known are
   the identifier's time on ARM, its accuracy on real conversation, accents and rooms, and the wait when

@@ -291,4 +291,4 @@ and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tes
 0021 long English utterances decoded in windows, 0029 advice before large downloads and removing unused packs,
 0035 quality over speed (float depthwise convolutions, base translation models, full windows),
 0036 a second of audio before speech, measured on whole test sets,
-0037 an automatic mode that finds out the language.
+0037 an automatic mode that finds out the language, 0038 its language identifier trained further.
