@@ -399,6 +399,10 @@ const _ownAsr2 = 'https://github.com/tesfayecf/tradai/releases/download/asr-2';
 const _ownAsr3 = 'https://github.com/tesfayecf/tradai/releases/download/asr-3';
 const _ownAsr4 = 'https://github.com/tesfayecf/tradai/releases/download/asr-4';
 
+/// The release of the recognizers this project trained further, in the same
+/// layout: Dutch and Ukrainian (decision 0041).
+const _ownAsr5 = 'https://github.com/tesfayecf/tradai/releases/download/asr-5';
+
 /// GitHub release holding our language identifier, trained further by this
 /// project (decision 0038), one asset per file named `lang-id.<file>` (see
 /// DEVELOP.md, "Exporting the language identifier").
@@ -479,9 +483,17 @@ const frenchAsrPackId = 'asr-fr-2';
 const germanAsrPackId = 'asr-de-2';
 
 /// The languages whose recognizer is NVIDIA's FastConformer exported by this
-/// project into the release `asr-3` (decision 0033); the pack of each is
-/// `asr-<code>`.
+/// project (decision 0033); the pack of each is [fastConformerPackId].
 const fastConformerLanguages = ['it', 'nl', 'ru', 'uk'];
+
+/// Those of [fastConformerLanguages] whose recognizer this project trained
+/// further (decision 0041). Their files can have the sizes of the old ones,
+/// so the packs have ids of their own.
+const retrainedAsrLanguages = {'nl', 'uk'};
+
+/// Pack id of the recognizer of one of [fastConformerLanguages].
+String fastConformerPackId(String code) =>
+    retrainedAsrLanguages.contains(code) ? 'asr-$code-2' : 'asr-$code';
 
 /// Pack id of the translation direction [from] → [to].
 String translationPackId(String from, String to) => 'mt-$from-$to';
@@ -554,7 +566,7 @@ class Catalog {
       code: 'nl',
       englishName: 'Dutch',
       nativeName: 'Nederlands',
-      asrPackId: 'asr-nl',
+      asrPackId: 'asr-nl-2',
       femaleVoicePackId: 'voice-nl',
       maleVoicePackId: 'voice-nl-male',
     ),
@@ -569,7 +581,7 @@ class Catalog {
       code: 'uk',
       englishName: 'Ukrainian',
       nativeName: 'Українська',
-      asrPackId: 'asr-uk',
+      asrPackId: 'asr-uk-2',
       femaleVoicePackId: 'voice-uk',
     ),
   ];
@@ -619,8 +631,8 @@ class Catalog {
       windowed: true,
     ),
     for (final code in fastConformerLanguages)
-      'asr-$code': AsrModel.nemoTransducer(
-        packId: 'asr-$code',
+      fastConformerPackId(code): AsrModel.nemoTransducer(
+        packId: fastConformerPackId(code),
         encoder: 'encoder.int8.onnx',
         decoder: 'decoder.int8.onnx',
         joiner: 'joiner.int8.onnx',
@@ -1035,19 +1047,18 @@ ModelPack _asrPack(
   highTierOnly: highTierOnly,
 );
 
-/// The pack `asr-<code>` of NVIDIA's FastConformer for [code], exported by
-/// this project into the release `asr-3` (decision 0033): [name] is the
-/// language in English, [nvidia] the code in the model's name (Ukrainian's
-/// is `ua`), [sizes] those of the encoder, decoder, joiner and tokens. An
-/// encoder quantized again comes from [encoderRelease] (decision 0035).
+/// The pack of NVIDIA's FastConformer for [code], exported by this project
+/// into the release `asr-3` (decision 0033) or, trained further, into `asr-5`
+/// (decision 0041): [name] is the language in English, [nvidia] the code in
+/// the model's name (Ukrainian's is `ua`), [sizes] those of the encoder,
+/// decoder, joiner and tokens.
 ModelPack _ownAsrPack(
   String code,
   String name,
   String nvidia,
-  List<int> sizes, {
-  String encoderRelease = _ownAsr3,
-}) => ModelPack(
-  id: 'asr-$code',
+  List<int> sizes,
+) => ModelPack(
+  id: fastConformerPackId(code),
   kind: PackKind.asr,
   title: 'Speech recognition $name',
   sources: [
@@ -1058,14 +1069,18 @@ ModelPack _ownAsrPack(
       'tokens.txt',
     ].indexed)
       FileSource(
-        url: '${i == 0 ? encoderRelease : _ownAsr3}/asr-$code.$file',
+        url:
+            '${retrainedAsrLanguages.contains(code) ? _ownAsr5 : _ownAsr3}'
+            '/asr-$code.$file',
         bytes: sizes[i],
         path: file,
       ),
   ],
   memoryBytes: sizes[0] + sizes[1] + sizes[2],
   licence:
-      'NVIDIA STT $name FastConformer Hybrid Large PC (CC BY 4.0); its '
+      'NVIDIA STT $name FastConformer Hybrid Large PC (CC BY 4.0)'
+      '${retrainedAsrLanguages.contains(code) ? ', trained further on FLEURS '
+                '(CC BY 4.0) and Common Voice (CC0)' : ''}; its '
       'transducer branch exported to ONNX and quantized to int8 by this '
       'project.',
   source:
@@ -1509,14 +1524,9 @@ final List<ModelPack> _packs = [
   ),
   // Italian, Dutch, Russian and Ukrainian (decision 0033).
   _ownAsrPack('it', 'Italian', 'it', [131113043, 3628183, 1078454, 4365]),
-  _ownAsrPack('nl', 'Dutch', 'nl', [
-    131320886,
-    3955863,
-    1408183,
-    10807,
-  ], encoderRelease: _ownAsr4),
+  _ownAsrPack('nl', 'Dutch', 'nl', [131320886, 3955863, 1408183, 10807]),
   _ownAsrPack('ru', 'Russian', 'ru', [131113736, 3955863, 1408181, 14791]),
-  _ownAsrPack('uk', 'Ukrainian', 'ua', [131113745, 3628184, 1078454, 5544]),
+  _ownAsrPack('uk', 'Ukrainian', 'ua', [131320910, 3628184, 1078454, 5544]),
   _ownVoicePack(
     'voice-it',
     'Voice Italian (Paola, female)',

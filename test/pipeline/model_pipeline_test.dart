@@ -355,7 +355,7 @@ void main() {
         roundTrip(
           language: 'nl',
           text: 'Waar is het treinstation, alstublieft?',
-          asrModel: Catalog.recognizers['asr-nl']!,
+          asrModel: Catalog.recognizers['asr-nl-2']!,
           // "treinstation" is sometimes heard as "reinstation".
           expected: ['station'],
         );
@@ -384,7 +384,7 @@ void main() {
         roundTrip(
           language: 'uk',
           text: 'Де знаходиться залізничний вокзал?',
-          asrModel: Catalog.recognizers['asr-uk']!,
+          asrModel: Catalog.recognizers['asr-uk-2']!,
           // The Ukrainian voice is the hardest to understand (decision 0033):
           // the last word comes back as "вокзо" or "вобзол" from run to run.
           expected: ['залізничн'],
@@ -447,7 +447,9 @@ void main() {
         final lengths = <int>[];
         final recognizer = OfflineBufferedRecognizer(
           _RecordingDecoder(
-            SherpaOfflineDecoder(model, _packDir(model.packId)),
+            SilencePaddedDecoder(
+              SherpaOfflineDecoder(model, _packDir(model.packId)),
+            ),
             lengths,
           ),
           partialInterval: const Duration(milliseconds: 500),
@@ -478,7 +480,10 @@ void main() {
           .split(RegExp(r'\s+'))
           .where((w) => w.isNotEmpty)
           .toList();
-      expect(_wordDistance(words(windows.$1), words(whole.$1)), lessThan(3));
+      // 2 to 4 of about 80 words differ from run to run (the voice is
+      // synthesized with noise). Against what was said, long utterances have
+      // fewer errors in windows with silence around them (decision 0039).
+      expect(_wordDistance(words(windows.$1), words(whole.$1)), lessThan(7));
       expect(words(windows.$1).length, greaterThan(50));
       expect(windows.$2, lessThan(whole.$2 * 0.6));
     },

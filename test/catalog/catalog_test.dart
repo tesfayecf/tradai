@@ -331,7 +331,9 @@ void main() {
         'exported by this project (decision 0033)', () {
       expect(fastConformerLanguages, ['it', 'nl', 'ru', 'uk']);
       for (final code in fastConformerLanguages) {
-        final id = 'asr-$code';
+        final retrained = retrainedAsrLanguages.contains(code);
+        final id = retrained ? 'asr-$code-2' : 'asr-$code';
+        expect(fastConformerPackId(code), id);
         expect(Catalog.language(code).asrPackId, id);
         final model = Catalog.recognizerFor(code, useNemotron: false);
         expect(model.packId, id);
@@ -346,12 +348,13 @@ void main() {
         expect([
           for (final s in pack.sources) (s as FileSource).path,
         ], model.files);
-        // Dutch's encoder was quantized again into asr-4 (decision 0035).
+        // Dutch and Ukrainian were trained further (decision 0041): their old
+        // packs are gone, and the licence names what they were trained on.
+        expect(pack.licence.contains('trained further on FLEURS'), retrained);
+        if (retrained) expect(Catalog.packs, isNot(contains('asr-$code')));
         for (final source in pack.sources) {
           final path = (source as FileSource).path;
-          final release = code == 'nl' && path == 'encoder.int8.onnx'
-              ? 'asr-4'
-              : 'asr-3';
+          final release = retrained ? 'asr-5' : 'asr-3';
           expect(
             source.url,
             'https://github.com/tesfayecf/tradai/releases/download/$release/'
@@ -386,7 +389,7 @@ void main() {
         spanishAsrPackId,
         frenchAsrPackId,
         germanAsrPackId,
-        for (final code in fastConformerLanguages) 'asr-$code',
+        for (final code in fastConformerLanguages) fastConformerPackId(code),
       ]) {
         expect(Catalog.recognizers[id]!.windowed, isTrue, reason: id);
       }
@@ -837,7 +840,7 @@ void main() {
         'https://huggingface.co/Helsinki-NLP/opus-mt-uk-en',
       );
       expect(
-        source('asr-uk'),
+        source('asr-uk-2'),
         'https://huggingface.co/nvidia/stt_ua_fastconformer_hybrid_large_pc',
       );
     });
