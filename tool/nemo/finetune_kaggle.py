@@ -267,8 +267,11 @@ def main():
                          accumulate_grad_batches=accumulate, gradient_clip_val=1.0, logger=False,
                          enable_checkpointing=False, enable_progress_bar=False, callbacks=[Clock()],
                          limit_val_batches=0, num_sanity_val_steps=0)
-    with open_dict(model.cfg):  # NVIDIA's own lists; Italian's are on a server of theirs, and end the run
-        model.cfg.validation_ds = model.cfg.test_ds = None
+    # Without NVIDIA's own lists while it trains: Italian's are on a server of theirs, and end the run. transcribe()
+    # reads these settings, so they come back afterwards.
+    lists = {k: model.cfg[k] for k in ("validation_ds", "test_ds")}
+    with open_dict(model.cfg):
+        model.cfg.update({k: None for k in lists})
     model.set_trainer(trainer)
     model.setup_training_data(model.cfg.train_ds)
     with open_dict(model.cfg):
@@ -278,6 +281,9 @@ def main():
         if isinstance(module, torch.nn.modules.batchnorm._BatchNorm):
             module.momentum = 0.01  # small batches: keep close to the original's statistics
     trainer.fit(model)
+    with open_dict(model.cfg):
+        model.cfg.update(lists)
+    model.save_to(str(OUT / "trained.nemo"))  # before anything else can fail
     model.to("cuda")
 
     tuned = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
@@ -291,6 +297,7 @@ def main():
         mix(w)
         results[w] = score(f"w={w}", "dev")
     best = min(results, key=results.get)
+    (OUT / "trained.nemo").unlink()
     print(LANGUAGE, "best on dev", best, results, flush=True)
     model.save_to(str(OUT / f"tuned-{best}.nemo")) if best == WEIGHTS[-1] else (mix(best), model.save_to(str(OUT / f"tuned-{best}.nemo")))
     mix(0.0)
