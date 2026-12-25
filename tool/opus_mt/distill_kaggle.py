@@ -182,6 +182,23 @@ def grams(text):
     return {tuple(w)} if len(w) < 4 else {tuple(w[i:i + 4]) for i in range(len(w) - 3)}
 
 
+def human(pair, before="2022-04-01"):
+    """Translations people wrote for each other's sentences on Tatoeba (CC BY 2.0 FR), without those of the tests and without
+    any added since [before]: newer ones are a test that neither the published models nor the students have seen."""
+    global SRC, TGT
+    SRC, TGT = pair.split("-")
+    a, b = ISO[SRC], ISO[TGT]
+    base = "https://downloads.tatoeba.org/exports/per_language"
+    read = lambda name: (line.split("\t") for line in bz2.decompress(get(f"{base}/{name}.tsv.bz2")).decode().splitlines())
+    text = [{r[0]: r[2] for r in read(f"{c}/{c}_sentences_detailed") if len(r) > 4 and r[4][:10] < before} for c in (a, b)]
+    tests = [x for split in ("dev", "devtest") for x in flores(split)] + tatoeba_tests()
+    banned = [set().union(*(grams(x[side]) for x in tests)) for side in (0, 1)]  # one sentence has many translations
+    found = [(text[0][x], text[1][y]) for x, y in read(f"{a}/{a}-{b}_links") if x in text[0] and y in text[1]]
+    kept = [(s, t) for s, t in found if not grams(s) & banned[0] and not grams(t) & banned[1]]
+    print(pair, len(found), "human translations,", len(kept), "not like a test sentence", flush=True)
+    return kept
+
+
 def mounted(name):
     return sorted(Path("/kaggle/input").rglob(name))
 
@@ -253,7 +270,8 @@ def teach():
     def translate(texts, beam):
         found = translator.translate_batch(
             [head + p + ["</s>"] for p in spm[0].encode(texts, out_type=str)], beam_size=beam, max_batch_size=6144,
-            batch_type="tokens", max_decoding_length=200)
+            batch_type="tokens", max_decoding_length=200,
+            disable_unk=True)  # or it writes "unknown" where its pieces lack a sign, and the student learns to
         return [spm[1].decode(r.hypotheses[0]).strip() for r in found]
 
     import sacrebleu
@@ -367,14 +385,21 @@ def student(name, device, tests, pair):
     paths = [p for p in mounted("pairs.tsv.gz") if f"mt-{pair.replace('-', '')}-pairs" in str(p)] or mounted("pairs.tsv.gz")
     if not paths:
         raise SystemExit("no pairs.tsv.gz: mount the teaching kernel")
-    sources, targets = [], []
+    sources, targets, kinds = [], [], []
     for path in paths:
         with gzip.open(path, "rt", encoding="utf-8") as f:
             for line in f:
                 kind, s, t = line.rstrip("\n").split("\t")
-                sources.append(s); targets.append(t)
+                sources.append(s); targets.append(t); kinds.append(kind)
                 if LIMIT and len(sources) >= 20 * LIMIT:
                     break
+    # HUMAN=4: people's translations of everyday sentences, four times each, instead of the teacher's. A teacher can be
+    # worse than the published model on those: English -> Ukrainian lost 2.8 chrF points on them.
+    repeat = int(os.environ.get("HUMAN", 0))
+    if repeat:
+        extra = human(pair)[: 200 if LIMIT else None] * repeat
+        rest = [(s, t) for s, t, k in zip(sources, targets, kinds) if k != "tatoeba"]
+        sources, targets = map(list, zip(*rest, *extra))
     with ProcessPoolExecutor(2) as pool:
         ids = []
         for spm, side in (("source.spm", sources), ("target.spm", targets)):
