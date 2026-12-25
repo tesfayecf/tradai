@@ -26,10 +26,10 @@ void main() {
     });
 
     test('a small share of the probability is refused, a fair one is not', () {
-      LanguageGuess guess(double share) => LanguageGuess.fromScores({
-        'es': math.log(share),
-        'en': math.log(1 - share),
-      }, ['es']);
+      LanguageGuess guess(double share) => LanguageGuess.fromScores(
+        {'es': math.log(share), 'en': math.log(1 - share)},
+        ['es'],
+      );
       expect(guess(0.18).isOther, isTrue);
       expect(guess(0.22).isOther, isFalse);
     });
