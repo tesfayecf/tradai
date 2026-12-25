@@ -402,6 +402,8 @@ def student(name, device, tests, pair):
     for path in paths:
         with gzip.open(path, "rt", encoding="utf-8") as f:
             for line in f:
+                if "⁇" in line:  # the "unknown" of a teacher: the tokenizer makes two question marks of it
+                    continue
                 kind, s, t = line.rstrip("\n").split("\t")
                 sources.append(s); targets.append(t); kinds.append(kind)
                 if LIMIT and len(sources) >= 20 * LIMIT:
