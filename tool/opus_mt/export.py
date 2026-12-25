@@ -7,6 +7,7 @@ decoder holds the first step and the steps with past key values in one file, cho
 
     python -I tool/opus_mt/export.py Helsinki-NLP/opus-mt-en-sk OUT_DIR
     python -I tool/opus_mt/export.py Helsinki-NLP/opus-mt_tiny_eng-cat OUT_DIR
+    python -I tool/opus_mt/export.py models/kaggle/mt-es-1/short OUT_DIR    # a model of distill_kaggle.py
 """
 
 import json
@@ -45,7 +46,8 @@ def export(repo: str, out: Path) -> None:
                 extra_options={"EnableSubgraph": True},
             )
     for name in FILES:
-        shutil.copy(hf_hub_download(repo, name), out / name)
+        local = Path(repo) / name
+        shutil.copy(local if local.exists() else hf_hub_download(repo, name), out / name)
     sizes = {p.name: p.stat().st_size for p in sorted(out.iterdir())}
     print(json.dumps({"repo": repo, "sizes": sizes}))
 

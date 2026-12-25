@@ -9,7 +9,7 @@
 # public data only. Needs ~/.kaggle/access_token of a phone-verified account (30 GPU hours a week, two
 # kernels at a time: it waits for a free place) and the Kaggle CLI (VIRTUAL_ENV=.sdk/lid-venv uv pip install kaggle). Run it in tmux.
 # WATCH=1 only waits for a run that was already pushed. CPU=1 runs without a GPU, to try a script out.
-# SOURCE_RUN=RUN mounts the output of an earlier run under /kaggle/input. Kaggle does not mount that of a
+# SOURCE_RUN=RUN[,RUN] mounts the output of earlier runs under /kaggle/input. Kaggle does not mount that of a
 # run that failed: DATASET=NAME mounts one of the user's own datasets instead.
 set -euo pipefail
 { # Read whole before it runs: it waits for hours, and may be edited meanwhile.
@@ -24,7 +24,7 @@ gpu=true; accelerator=(--accelerator NvidiaTeslaT4)
 cat > "$work/kernel/kernel-metadata.json" <<J
 {"id":"$user/$slug","title":"$slug","code_file":"train.py","language":"python","kernel_type":"script",
  "is_private":true,"enable_gpu":$gpu,"enable_internet":true,"dataset_sources":[${DATASET:+\"$user/$DATASET\"}],"model_sources":[],
- "kernel_sources":[${SOURCE_RUN:+\"$user/tradai-$SOURCE_RUN\"}]}
+ "kernel_sources":[${SOURCE_RUN:+\"$user/tradai-${SOURCE_RUN//,/\",\"$user/tradai-}\"}]}
 J
 until [ -n "${WATCH:-}" ]; do
   "$kaggle" kernels push -p "$work/kernel" "${accelerator[@]}" 2>&1 | tee "$work/push.log" || true
