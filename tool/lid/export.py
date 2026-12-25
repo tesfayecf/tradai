@@ -5,9 +5,10 @@ bands, trained on VoxLingua107, that scores 107 languages. The exported file tak
 audio, so the app needs no feature code: the short-time Fourier transform is written as a
 convolution, followed by SpeechBrain's own mel filters, decibels and mean normalization.
 
-    python -I tool/lid/export.py MODEL_DIR OUT_DIR
+    python -I tool/lid/export.py MODEL_DIR OUT_DIR [TUNED.pt]
 
-MODEL_DIR holds the repository's embedding_model.ckpt, classifier.ckpt and label_encoder.txt.
+MODEL_DIR holds the repository's embedding_model.ckpt, classifier.ckpt and label_encoder.txt. TUNED.pt,
+from tool/lid/train_kaggle.py, replaces the weights of the first two.
 OUT_DIR gets model.onnx (input `audio` [1, samples], output `scores` [1, 107], log-softmax),
 model.int8.onnx (the same with 8-bit weights) and labels.txt (one language code per line, in output
 order). The script fails when the float export differs from SpeechBrain on audio of several lengths.
@@ -30,7 +31,7 @@ from speechbrain.lobes.models.Xvector import Classifier
 LANGUAGES = 107
 
 
-def load(source):
+def load(source, tuned=None):
     embedding = ecapa.ECAPA_TDNN(
         60, channels=[1024] * 4 + [3072], kernel_sizes=[5, 3, 3, 3, 1],
         dilations=[1, 2, 3, 4, 1], attention_channels=128, lin_neurons=256)
@@ -38,8 +39,9 @@ def load(source):
         input_shape=[None, None, 256], activation=torch.nn.LeakyReLU, lin_blocks=1,
         lin_neurons=512, out_neurons=LANGUAGES)
     for module, name in ((embedding, "embedding_model"), (classifier, "classifier")):
-        module.load_state_dict(
-            torch.load(source / f"{name}.ckpt", weights_only=True, map_location="cpu"))
+        weights = (torch.load(source / f"{name}.ckpt", weights_only=True, map_location="cpu") if tuned is None
+                   else torch.load(tuned, weights_only=True, map_location="cpu")[name.removesuffix("_model")])
+        module.load_state_dict(weights)
         module.eval()
     return Fbank(n_mels=60).eval(), embedding, classifier
 
@@ -73,7 +75,7 @@ class Identifier(torch.nn.Module):
         return self.classifier(self.embedding(db - db.mean(1, keepdim=True))).squeeze(1)
 
 
-def main(source, target):
+def main(source, target, tuned=None):
     source, target = Path(source), Path(target)
     target.mkdir(parents=True, exist_ok=True)
     labels = {}
@@ -84,7 +86,7 @@ def main(source, target):
     assert sorted(labels) == list(range(LANGUAGES))
     (target / "labels.txt").write_text("".join(f"{labels[i]}\n" for i in range(LANGUAGES)))
 
-    fbank, embedding, classifier = load(source)
+    fbank, embedding, classifier = load(source, tuned)
     # One utterance fills its batch, so the padding mask is all ones; the original's would be
     # traced with a fixed length.
     ecapa.length_to_mask = lambda length, max_len=None, dtype=None, device=None: torch.ones(
@@ -117,6 +119,6 @@ def main(source, target):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2])
+    main(*sys.argv[1:])
