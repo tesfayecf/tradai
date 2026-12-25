@@ -1,0 +1,252 @@
+"""Fine-tunes NVIDIA's FastConformer of one language on a Kaggle GPU, for fewer word errors.
+
+Trains on FLEURS (CC BY 4.0) and Common Voice 17 (CC0) with noise and SpecAugment, and scores the
+original, the trained model and mixes of their weights on the dev sets, then on the test sets.
+VoxPopuli (Dutch only) is never trained on: it tells whether a gain holds on another kind of
+recording. The size and the speed of the model do not change. The tokenizer has no digits, so clips
+whose text has any are not trained on, and the scores are given with and without them.
+
+Pushed by tool/kaggle.sh. Writes tuned-<weight>.nemo (the best mix on dev) and texts.json (what every
+model wrote) to /kaggle/working.
+"""
+import csv
+import json
+import os
+import re
+import subprocess
+import sys
+import tarfile
+import time
+import urllib.request
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+LANGUAGE = os.environ.get("LANGUAGE_CODE", "nl")
+HOURS = float(os.environ.get("HOURS", 3.5))
+LIMIT = int(os.environ.get("LIMIT", 0))
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "nemo_toolkit[asr]==3.0.0", "soundfile"], check=True)
+
+import numpy as np  # noqa: E402
+import soundfile as sf  # noqa: E402
+
+RATE = 16000
+HUB = "https://huggingface.co"
+OUT = Path("/kaggle/working")
+DATA = Path("/tmp/data")
+MODEL = {"nl": "nvidia/stt_nl_fastconformer_hybrid_large_pc", "uk": "nvidia/stt_ua_fastconformer_hybrid_large_pc"}[LANGUAGE]
+FLEURS = {"nl": "nl_nl", "uk": "uk_ua"}[LANGUAGE]
+COUNTS = {"fleurs": {"train": 4000, "dev": 200, "test": 1000}, "cv": {"train": 16000, "dev": 300, "test": 800}}
+WEIGHTS = [0.0, 0.3, 0.5, 0.7, 1.0]
+
+
+def rows(url):
+    with urllib.request.urlopen(url, timeout=120) as r:
+        text = r.read().decode("utf-8")
+    return [line.split("\t") for line in text.splitlines()]
+
+
+def write(job):
+    """A clip as 16 kHz WAV and its manifest line, or None."""
+    path, text, target = job
+    try:
+        audio, rate = sf.read(path, dtype="float32", always_2d=True)
+        audio = audio[:, 0]
+        if rate != RATE:
+            import torch
+            import torchaudio
+            torch.set_num_threads(1)
+            audio = torchaudio.functional.resample(torch.from_numpy(audio.copy()), rate, RATE).numpy()
+        sf.write(target, audio, RATE, subtype="PCM_16")
+        Path(path).unlink()
+    except Exception:  # a damaged file of a corpus
+        return None
+    return {"audio_filepath": str(target), "duration": len(audio) / RATE, "text": text}
+
+
+def clean(text):
+    """The writing of the model's own training text: plain quotes and dashes, no brackets."""
+    text = re.sub("[’‘`´ʼ]", "'", text)
+    text = re.sub('[“”„«»"()\\[\\]…]', "", text)
+    text = re.sub("[–—]", "-", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def corpus(name, split, pool):
+    count = LIMIT or COUNTS[name][split]
+    if name == "fleurs":
+        base = f"{HUB}/datasets/google/fleurs/resolve/main/data/{FLEURS}"
+        texts = {r[1]: r[2] for r in rows(f"{base}/{split}.tsv") if len(r) > 2}
+        url = f"{base}/audio/{split}.tar.gz"
+    else:
+        base = f"{HUB}/datasets/fsicoli/common_voice_17_0/resolve/main"
+        table = rows(f"{base}/transcript/{LANGUAGE}/{split}.tsv")
+        path, sentence = table[0].index("path"), table[0].index("sentence")
+        texts = {r[path]: r[sentence] for r in table[1:] if len(r) > sentence}
+        url = f"{base}/audio/{LANGUAGE}/{split}/{LANGUAGE}_{split}_0.tar"
+    raw, wav = DATA / f"raw-{name}-{split}", DATA / f"{name}-{split}"
+    raw.mkdir(parents=True, exist_ok=True); wav.mkdir(parents=True, exist_ok=True)
+    work = []
+    with urllib.request.urlopen(url, timeout=120) as r, tarfile.open(fileobj=r, mode="r|*") as tar:
+        for m in tar:
+            file = Path(m.name).name
+            if not m.isfile() or file not in texts:
+                continue
+            (raw / file).write_bytes(tar.extractfile(m).read())
+            work.append((str(raw / file), clean(texts[file]), str(wav / (Path(file).stem + ".wav"))))
+            if len(work) >= count:
+                break
+    items = [x for x in pool.map(write, work, chunksize=32) if x and x["text"]]
+    print(name, split, len(items), "clips", round(sum(x["duration"] for x in items) / 3600, 2), "h", flush=True)
+    return items
+
+
+def vox(pool):
+    import pyarrow.parquet as pq
+    path = "/tmp/vox.parquet"
+    urllib.request.urlretrieve(f"{HUB}/datasets/facebook/voxpopuli/resolve/main/{LANGUAGE}/test-00000-of-00001.parquet", path)
+    wav = DATA / "vox-test"; wav.mkdir(parents=True, exist_ok=True)
+    work = []
+    for batch in pq.ParquetFile(path).iter_batches(64, columns=["audio", "normalized_text"]):
+        for item in batch.to_pylist():
+            if len(work) < (LIMIT or 600) and item["normalized_text"]:
+                raw = wav / f"{len(work)}.raw"
+                raw.write_bytes(item["audio"]["bytes"])
+                work.append((str(raw), item["normalized_text"], str(wav / f"{len(work)}.wav")))
+    return [x for x in pool.map(write, work, chunksize=32) if x]
+
+
+def norm(text):
+    return re.sub(r"[^\w\s]", " ", clean(text).lower().replace("'", "")).split()
+
+
+def edits(a, b):
+    d = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        prev, d[0] = d[0], i
+        for j, y in enumerate(b, 1):
+            prev, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, prev + (x != y))
+    return d[len(b)]
+
+
+def main():
+    import lightning.pytorch as pl
+    import nemo.collections.asr as nemo_asr
+    import torch
+    from omegaconf import OmegaConf, open_dict
+
+    print(torch.cuda.get_device_name(), flush=True)
+    with ProcessPoolExecutor(4) as pool:
+        sets = {(n, s): corpus(n, s, pool) for n in COUNTS for s in COUNTS[n]}
+        if LANGUAGE == "nl":
+            sets["vox", "test"] = vox(pool)
+
+    model = nemo_asr.models.ASRModel.from_pretrained(MODEL)
+    model.change_decoding_strategy(decoder_type="rnnt")
+    known = set("".join(model.tokenizer.vocab).replace("▁", " ").replace("##", "")) | {" "}
+
+    train = []
+    for name, repeat in (("fleurs", 2), ("cv", 1)):
+        kept = [x for x in sets[name, "train"] if set(x["text"]) <= known and 1 <= x["duration"] <= 18]
+        print(name, "train kept", len(kept), "of", len(sets[name, "train"]), flush=True)
+        train += kept * repeat
+    manifest = DATA / "train.json"
+    manifest.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in train))
+
+    texts = {}
+
+    def score(label, split, keep=True):
+        """The mean word error rate over the kinds of recording, in %."""
+        model.eval()
+        rates = []
+        for (name, s), items in sets.items():
+            if s != split:
+                continue
+            with torch.inference_mode(), torch.autocast("cuda", dtype=torch.float16):
+                found = model.transcribe([x["audio_filepath"] for x in items], batch_size=32, verbose=False)
+            if isinstance(found, tuple):
+                found = found[0]
+            found = [getattr(f, "text", f) for f in found]
+            pairs = [(norm(x["text"]), norm(f)) for x, f in zip(items, found)]
+            wrong = np.array([edits(a, b) for a, b in pairs]); words = np.array([len(a) for a, _ in pairs])
+            plain = np.array([not re.search(r"\d", x["text"]) for x in items])
+            rates.append(100 * wrong[plain].sum() / words[plain].sum())
+            print(f"{label:12} {split:5} {name:7} WER {100 * wrong.sum() / words.sum():6.2f}  without digits "
+                  f"{rates[-1]:6.2f}  ({len(items)} clips)", flush=True)
+            if keep:
+                texts[f"{label}|{split}|{name}"] = [[Path(x["audio_filepath"]).name, x["text"], f]
+                                                    for x, f in zip(items, found)]
+        return float(np.mean(rates))
+
+    score("original", "dev")
+    original = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+
+    seconds = sum(x["duration"] for x in train)
+    batch, accumulate = 16, 2
+    with open_dict(model.cfg):
+        model.cfg.train_ds = OmegaConf.create({
+            "manifest_filepath": str(manifest), "sample_rate": RATE, "batch_size": batch, "shuffle": True,
+            "num_workers": 4, "pin_memory": True, "max_duration": 18, "min_duration": 1, "use_start_end_token": False,
+            "trim_silence": False,
+            "augmentor": {"white_noise": {"prob": 0.4, "min_level": -60, "max_level": -30},
+                          "gain": {"prob": 0.5, "min_gain_dbfs": -15, "max_gain_dbfs": 5}}})
+    steps = 60 if LIMIT else int(6 * len(train) / batch / accumulate)  # the clock ends it earlier
+    print(f"{seconds / 3600:.1f} h an epoch, at most {steps} steps, {HOURS} h", flush=True)
+
+    class Clock(pl.Callback):
+        """Lowers the learning rate with the time that is left, so the run always ends annealed."""
+
+        def __init__(self):
+            self.start = time.time()
+
+        def on_train_batch_start(self, trainer, module, *_):
+            step = trainer.global_step
+            done = max((time.time() - self.start) / 3600 / HOURS, step / max(steps, 1))
+            rate = 5e-5 * min(1, (step + 1) / 300) * max(0.02, 0.5 * (1 + np.cos(np.pi * min(1, done))))
+            for group in trainer.optimizers[0].param_groups:
+                group["lr"] = rate
+            if done >= 1:
+                trainer.should_stop = True
+
+        def on_train_batch_end(self, trainer, module, outputs, *_):
+            if trainer.global_step % 200 == 0 and trainer.fit_loop.batch_progress.current.ready % accumulate == 0:
+                loss = outputs["loss"] if isinstance(outputs, dict) else outputs
+                print(f"step {trainer.global_step} loss {float(loss):.3f} {(time.time() - self.start) / 60:.0f} min", flush=True)
+
+    trainer = pl.Trainer(devices=1, accelerator="gpu", precision="16-mixed", max_steps=steps, max_epochs=-1,
+                         accumulate_grad_batches=accumulate, gradient_clip_val=1.0, logger=False,
+                         enable_checkpointing=False, enable_progress_bar=False, callbacks=[Clock()],
+                         limit_val_batches=0, num_sanity_val_steps=0)
+    model.set_trainer(trainer)
+    model.setup_training_data(model.cfg.train_ds)
+    with open_dict(model.cfg):
+        model.cfg.optim = OmegaConf.create({"name": "adamw", "lr": 5e-5, "betas": [0.9, 0.98], "weight_decay": 1e-3})
+    model.setup_optimization(model.cfg.optim)
+    for module in model.modules():
+        if isinstance(module, torch.nn.modules.batchnorm._BatchNorm):
+            module.momentum = 0.01  # small batches: keep close to the original's statistics
+    trainer.fit(model)
+    model.to("cuda")
+
+    tuned = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+
+    def mix(w):
+        model.load_state_dict({k: ((1 - w) * v + w * tuned[k]) if v.is_floating_point() else v
+                               for k, v in original.items()})
+
+    results = {}
+    for w in WEIGHTS[1:]:
+        mix(w)
+        results[w] = score(f"w={w}", "dev")
+    best = min(results, key=results.get)
+    print("best on dev", best, results, flush=True)
+    model.save_to(str(OUT / f"tuned-{best}.nemo")) if best == WEIGHTS[-1] else (mix(best), model.save_to(str(OUT / f"tuned-{best}.nemo")))
+    mix(0.0)
+    score("original", "test")
+    mix(best)
+    score(f"w={best}", "test")
+    (OUT / "texts.json").write_text(json.dumps(texts, ensure_ascii=False))
+    print("TRAINING-DONE", flush=True)
+
+
+if __name__ == "__main__":
+    main()

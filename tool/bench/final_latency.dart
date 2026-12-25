@@ -30,6 +30,9 @@
 // many seconds per second of audio (times [slowdown]) instead of timing it. Its captions and windows,
 // which follow its decode times, then do not depend on how busy the computer is, and the texts of two
 // runs compare like for like; the waits it prints are still measured.
+//
+// With TRADAI_EDGE_SILENCE, for example 0.2, an offline recognizer decodes the audio with that many
+// seconds of digital silence before and after it.
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -75,8 +78,10 @@ void main(List<String> args) {
   final model = Catalog.recognizerFor(language, useNemotron: false);
   final fixedCost = Platform.environment['TRADAI_DECODE_COST'];
   var simulatedMicros = 0;
+  final edge = double.parse(Platform.environment['TRADAI_EDGE_SILENCE'] ?? '0');
   OfflineDecoder wrap(OfflineDecoder decoder) {
-    var wrapped = slow > 1 ? _SlowDecoder(decoder, slow) : decoder;
+    final padded = edge > 0 ? _PaddedDecoder(decoder, edge) : decoder;
+    var wrapped = slow > 1 ? _SlowDecoder(padded, slow) : padded;
     if (fixedCost != null) {
       final cost = double.parse(fixedCost) * slow;
       wrapped = _CostDecoder(wrapped, cost, (us) => simulatedMicros += us);
@@ -277,7 +282,35 @@ Float32List _readWav(Uint8List bytes) {
   throw const FormatException('no data chunk');
 }
 
-/// An [OfflineDecoder] that takes [factor] times as long, by waiting.
+/// An [OfflineDecoder] that hears [seconds] of silence around the audio.
+class _PaddedDecoder implements OfflineDecoder {
+  _PaddedDecoder(this._inner, this.seconds);
+
+  final OfflineDecoder _inner;
+  final double seconds;
+
+  @override
+  OfflineDecoding decode(Float32List samples, int sampleRate) {
+    final edge = (seconds * sampleRate).round();
+    final result = _inner.decode(
+      Float32List(samples.length + 2 * edge)
+        ..setRange(edge, edge + samples.length, samples),
+      sampleRate,
+    );
+    return OfflineDecoding(
+      result.text,
+      tokens: result.tokens,
+      timestamps: [
+        for (final t in result.timestamps)
+          (t - seconds).clamp(0.0, samples.length / sampleRate),
+      ],
+    );
+  }
+
+  @override
+  void free() => _inner.free();
+}
+
 /// Advances a simulated clock by a fixed cost per second of audio decoded.
 class _CostDecoder implements OfflineDecoder {
   _CostDecoder(this._inner, this.cost, this.advance);
@@ -297,6 +330,7 @@ class _CostDecoder implements OfflineDecoder {
   void free() => _inner.free();
 }
 
+/// An [OfflineDecoder] that takes [factor] times as long, by waiting.
 class _SlowDecoder implements OfflineDecoder {
   _SlowDecoder(this._inner, this.factor);
 
