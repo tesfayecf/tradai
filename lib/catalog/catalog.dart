@@ -375,11 +375,12 @@ const _ownModels =
 const _ownModels3 =
     'https://github.com/tesfayecf/tradai/releases/download/models-3';
 
-/// The release of the base models that replaced the tiny ones where they
-/// translate clearly better: Spanish → English and English ↔ German
-/// (decision 0035).
-const _ownModels4 =
-    'https://github.com/tesfayecf/tradai/releases/download/models-4';
+/// The release of the base models without the rows of their word tables that
+/// their two languages never use, which made them a third smaller without
+/// changing a translation (decision 0040). They have a word list for each
+/// language: `vocab.json` and `target_vocab.json`.
+const _ownModels5 =
+    'https://github.com/tesfayecf/tradai/releases/download/models-5';
 
 /// GitHub release holding our export of the punctuation model, one asset per
 /// file named `punct-romance.<file>` (see DEVELOP.md, "Exporting the
@@ -1124,8 +1125,8 @@ ModelPack _voicePack(
 
 /// An Opus-MT direction exported by this project: each file is an asset of
 /// the [release] (by default [_ownModels]) named `opus-mt-<from>-<to>.<file>`.
-/// [sizes] are those of config, vocab, source spm, target spm, encoder and
-/// decoder. [tiny] for an `opus-mt_tiny_*` model, whose name uses
+/// [sizes] are those of config, vocab, source spm, target spm, encoder,
+/// decoder and, for a base model, the target's word list. [tiny] for an `opus-mt_tiny_*` model, whose name uses
 /// three-letter codes. [licence] for a model whose card does not say
 /// Apache-2.0.
 ModelPack _ownMtPack(
@@ -1179,7 +1180,7 @@ ModelPack _mtPackFrom(
     kind: PackKind.translation,
     title: 'Translation ${from.toUpperCase()} → ${to.toUpperCase()}',
     sources: [
-      for (final (i, file) in _mtFiles.indexed)
+      for (final (i, file) in _mtFiles.take(sizes.length).indexed)
         FileSource(url: url(file), bytes: sizes[i], path: file),
     ],
     memoryBytes: sizes[4] + sizes[5],
@@ -1188,7 +1189,8 @@ ModelPack _mtPackFrom(
   );
 }
 
-/// The files of an Opus-MT pack, in the order of the sizes list.
+/// The files of an Opus-MT pack, in the order of the sizes list. The tiny
+/// models have one word list for both languages, and no last file.
 const _mtFiles = [
   'config.json',
   'vocab.json',
@@ -1196,6 +1198,7 @@ const _mtFiles = [
   'target.spm',
   'encoder_model_quantized.onnx',
   'decoder_model_merged_quantized.onnx',
+  'target_vocab.json',
 ];
 
 final List<ModelPack> _packs = [
@@ -1589,21 +1592,46 @@ final List<ModelPack> _packs = [
   // Spanish → English: the base model, 3.2 chrF points better than the tiny
   // one on FLORES (decision 0035).
   _ownMtPack('es', 'en', [
-    1438,
-    1590040,
+    1439,
+    808411,
     825924,
     801636,
-    52884781,
-    93778262,
-  ], release: _ownModels4),
+    40428845,
+    60199562,
+    623270,
+  ], release: _ownModels5),
   _tinyMtPack('en', 'ca', [957, 784700, 816635, 816635, 14894311, 19750310]),
   _tinyMtPack('ca', 'en', [957, 784803, 816709, 816709, 14894311, 19750310]),
   _tinyMtPack('es', 'ca', [957, 811007, 831362, 831362, 14894311, 19750310]),
   _tinyMtPack('ca', 'es', [957, 811522, 831666, 831666, 14894312, 19750311]),
   // Slovak: no tiny models exist.
-  _ownMtPack('en', 'sk', [1381, 1461131, 789505, 829895, 50337069, 88638054]),
-  _ownMtPack('sk', 'en', [1381, 1461131, 829895, 789505, 50337070, 88638055]),
-  _ownMtPack('sk', 'es', [1381, 1436382, 827489, 813993, 49524014, 86997651]),
+  _ownMtPack('en', 'sk', [
+    1382,
+    654729,
+    789505,
+    829895,
+    37060909,
+    59803923,
+    646517,
+  ], release: _ownModels5),
+  _ownMtPack('sk', 'en', [
+    1382,
+    690004,
+    829895,
+    789505,
+    36973870,
+    59801858,
+    606101,
+  ], release: _ownModels5),
+  _ownMtPack('sk', 'es', [
+    1382,
+    645730,
+    827489,
+    813993,
+    36088110,
+    59724383,
+    629601,
+  ], release: _ownModels5),
   // The tiny models of French, German, Italian, Dutch and Russian (decision
   // 0033); German's became base models (decision 0035).
   _tinyMtPack('en', 'fr', [
@@ -1627,18 +1655,19 @@ final List<ModelPack> _packs = [
   _ownMtPack(
     'en',
     'de',
-    [1335, 1273232, 768489, 796845, 49351981, 86650562],
-    release: _ownModels4,
+    [1411, 655834, 768489, 796845, 38427949, 59976434, 615663],
+    release: _ownModels5,
     licence: _ownOpusMtCcByLicence,
   ),
   _ownMtPack('de', 'en', [
-    1381,
-    1273232,
+    1382,
+    706473,
     796845,
     768489,
-    49351982,
-    86650563,
-  ], release: _ownModels4),
+    39214382,
+    59966105,
+    587160,
+  ], release: _ownModels5),
   _tinyMtPack('en', 'it', [
     957,
     775165,
@@ -1690,107 +1719,120 @@ final List<ModelPack> _packs = [
   // Ukrainian has no tiny model; the direct pairs of Slovak and Ukrainian
   // (decision 0033).
   _ownMtPack('en', 'uk', [
-    1381,
-    2367710,
+    1382,
+    621978,
     808645,
     1007605,
-    51136814,
-    90251601,
-  ], release: _ownModels3),
+    35923758,
+    59735746,
+    823389,
+  ], release: _ownModels5),
   _ownMtPack('uk', 'en', [
-    1381,
-    2367710,
+    1382,
+    827712,
     1007605,
     808645,
-    51136814,
-    90251601,
-  ], release: _ownModels3),
+    36174126,
+    59634512,
+    623543,
+  ], release: _ownModels5),
   _ownMtPack('sk', 'fr', [
-    1381,
-    1438888,
+    1382,
+    646346,
     826642,
     807362,
-    49586477,
-    87123676,
-  ], release: _ownModels3),
+    36153645,
+    59728514,
+    623015,
+  ], release: _ownModels5),
   _ownMtPack('fr', 'sk', [
-    1381,
-    1438888,
+    1382,
+    627155,
     807362,
     826642,
-    49586477,
-    87123676,
-  ], release: _ownModels3),
+    36155693,
+    59742976,
+    642479,
+  ], release: _ownModels5),
   _ownMtPack('uk', 'es', [
-    1381,
-    2423810,
+    1382,
+    824607,
     1008282,
     833438,
-    51316525,
-    90614183,
-  ], release: _ownModels3),
+    36034349,
+    59784296,
+    649989,
+  ], release: _ownModels5),
   _ownMtPack('es', 'uk', [
-    1394,
-    2503645,
+    1395,
+    660909,
     840419,
     1027691,
-    51583790,
-    91153410,
-  ], release: _ownModels3),
+    36165934,
+    59737812,
+    843437,
+  ], release: _ownModels5),
   _ownMtPack('uk', 'ru', [
-    1394,
-    3359419,
+    1395,
+    847330,
     1031670,
     1049819,
-    49186093,
-    86315870,
-  ], release: _ownModels3),
+    36010285,
+    59693392,
+    864974,
+  ], release: _ownModels5),
   _ownMtPack('ru', 'uk', [
-    1394,
-    3359419,
+    1395,
+    865053,
     1049819,
     1031670,
-    49186093,
-    86315870,
-  ], release: _ownModels3),
+    35994413,
+    59705788,
+    846976,
+  ], release: _ownModels5),
   _ownMtPack('uk', 'de', [
-    1394,
-    2510373,
+    1395,
+    847241,
     1031063,
     846351,
-    51616045,
-    91218488,
-  ], release: _ownModels3),
+    36029741,
+    59766735,
+    662413,
+  ], release: _ownModels5),
   _ownMtPack('de', 'uk', [
-    1394,
-    2510373,
+    1395,
+    732344,
     846351,
     1031063,
-    51616046,
-    91218489,
-  ], release: _ownModels3),
+    37804334,
+    59739878,
+    846822,
+  ], release: _ownModels5),
   _ownMtPack('uk', 'it', [
-    1394,
-    2488491,
+    1395,
+    846962,
     1030728,
     837542,
-    51586862,
-    91159608,
-  ], release: _ownModels3),
+    36031790,
+    59751241,
+    653437,
+  ], release: _ownModels5),
   _ownMtPack('uk', 'nl', [
-    1394,
-    2485216,
+    1395,
+    846720,
     1031004,
     838009,
-    51629869,
-    91246379,
-  ], release: _ownModels3),
+    36012845,
+    59762603,
+    654126,
+  ], release: _ownModels5),
   _ownMtPack('nl', 'uk', [
-    1394,
-    2485216,
+    1395,
+    658789,
     838009,
     1031004,
-    51629869,
-    91246379,
-  ], release: _ownModels3),
+    36176173,
+    59730580,
+    846634,
+  ], release: _ownModels5),
 ];

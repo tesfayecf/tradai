@@ -149,49 +149,34 @@ void main() {
       }
     });
 
-    test('keeps the larger direction before the second recognizer', () {
-      // Catalan and Ukrainian translate through English, and Catalan's
-      // recognizer brings its punctuation model: Catalan → Ukrainian (a tiny
-      // and a base model and the Ukrainian voice) leaves too little for both
-      // recognizers. French and German fit since their tiny models
-      // (decision 0033).
-      final p = plan('ca', 'uk');
-      final direction = Catalog.directionNeed('ca', 'uk');
-      expect(p.speak, direction);
-      expect(
-        p.listen,
-        lessThan(Catalog.memoryNeeds('ca', 'uk', useNemotron: false).listen),
-      );
-      final frDe = plan('fr', 'de');
-      expect(
-        frDe.listen,
-        greaterThanOrEqualTo(
-          Catalog.memoryNeeds('fr', 'de', useNemotron: false).listen,
-        ),
-      );
+    test('every pair keeps both recognizers and its larger direction loaded '
+        '(decision 0040)', () {
+      // Before the base translation models lost the rows they never use, six
+      // pairs loaded a recognizer at every change of speaker (Spanish–German
+      // and Slovak–Ukrainian among them).
+      final codes = [for (final l in Catalog.languages) l.code];
+      for (final a in codes) {
+        for (final b in codes) {
+          if (a == b) continue;
+          final p = plan(a, b);
+          expect(
+            p.listen,
+            greaterThanOrEqualTo(
+              Catalog.memoryNeeds(a, b, useNemotron: false).listen,
+            ),
+            reason: '$a $b',
+          );
+          expect(p.listen + p.speak, standard.budgetBytes);
+        }
+      }
     });
 
-    test('keeps the larger direction even below the fixed listen share '
-        '(decision 0035)', () {
-      // Two base translation models and a voice: Spanish → English → German
-      // and → Slovak, German → English → Slovak, Slovak → English →
-      // Ukrainian. Not holding one would load its models for every sentence.
-      for (final (a, b) in [
-        ('es', 'de'),
-        ('es', 'sk'),
-        ('de', 'sk'),
-        ('sk', 'uk'),
-      ]) {
-        final p = plan(a, b);
-        final direction = math.max(
-          Catalog.directionNeed(a, b),
-          Catalog.directionNeed(b, a),
-        );
-        expect(direction, greaterThan(standard.speakBudgetBytes));
-        expect(p.speak, direction, reason: '$a $b');
-        expect(p.listen, lessThan(standard.listenBudgetBytes), reason: '$a $b');
-        expect(p.listen + p.speak, standard.budgetBytes);
-      }
+    test('English and Spanish stay loaded whole, both directions '
+        '(decision 0040)', () {
+      final need = Catalog.memoryNeeds('en', 'es', useNemotron: false);
+      final p = plan('en', 'es');
+      expect(p.listen, greaterThanOrEqualTo(need.listen));
+      expect(p.speak, greaterThanOrEqualTo(need.speak));
     });
 
     test('every pair holds its larger direction on the standard tier', () {

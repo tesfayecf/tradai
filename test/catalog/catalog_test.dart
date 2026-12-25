@@ -554,20 +554,23 @@ void main() {
       ];
       const models2 = {
         'en-es', 'en-ca', 'ca-en', 'es-ca', 'ca-es', //
-        'en-sk', 'sk-en', 'sk-es',
       };
-      // The base models that replaced tiny ones (decision 0035).
-      const models4 = {'es-en', 'en-de', 'de-en'};
       for (final model in Catalog.translations.values) {
         final pair = '${model.from}-${model.to}';
-        final release = models2.contains(pair)
-            ? 'models-2'
-            : models4.contains(pair)
-            ? 'models-4'
-            : 'models-3';
         final pack = Catalog.pack(model.packId);
+        // The base models have a word list for each language, without the rows
+        // neither uses (decision 0040); the tiny ones share one.
+        final tiny = pack.source.contains('opus-mt_tiny_');
+        final release = !tiny
+            ? 'models-5'
+            : models2.contains(pair)
+            ? 'models-2'
+            : 'models-3';
         expect(pack.kind, PackKind.translation);
-        expect([for (final s in pack.sources) (s as FileSource).path], files);
+        expect(
+          [for (final s in pack.sources) (s as FileSource).path],
+          [...files, if (!tiny) 'target_vocab.json'],
+        );
         for (final source in pack.sources) {
           expect(
             source.url,
@@ -606,7 +609,7 @@ void main() {
           'https://huggingface.co/Helsinki-NLP/opus-mt-$from-$to',
           reason: pack.id,
         );
-        expect(pack.memoryBytes, greaterThan(130 * 1000 * 1000));
+        expect(pack.memoryBytes, greaterThan(95 * 1000 * 1000));
       }
       expect(Catalog.pack('mt-en-es').source, contains('opus-mt_tiny_eng-spa'));
       // The model card of opus-mt-en-de says CC BY 4.0.
