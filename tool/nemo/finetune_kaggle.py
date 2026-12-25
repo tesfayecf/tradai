@@ -267,6 +267,8 @@ def main():
                          accumulate_grad_batches=accumulate, gradient_clip_val=1.0, logger=False,
                          enable_checkpointing=False, enable_progress_bar=False, callbacks=[Clock()],
                          limit_val_batches=0, num_sanity_val_steps=0)
+    with open_dict(model.cfg):  # NVIDIA's own lists; Italian's are on a server of theirs, and end the run
+        model.cfg.validation_ds = model.cfg.test_ds = None
     model.set_trainer(trainer)
     model.setup_training_data(model.cfg.train_ds)
     with open_dict(model.cfg):
