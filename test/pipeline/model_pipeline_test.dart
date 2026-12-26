@@ -679,7 +679,7 @@ void main() {
   test(
     'SpeakWorker translates es to fr through English and speaks',
     () async {
-      _requirePacks(['mt-es-en', 'mt-en-fr', Catalog.voiceFor('fr').packId]);
+      _requirePacks(['mt-es-en-2', 'mt-en-fr', Catalog.voiceFor('fr').packId]);
       final worker = await SpeakWorker.spawn(
         SpeakConfig(
           packsDir: _env('TRADAI_PACKS_ROOT')!,

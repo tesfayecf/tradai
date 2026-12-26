@@ -382,6 +382,11 @@ const _ownModels3 =
 const _ownModels5 =
     'https://github.com/tesfayecf/tradai/releases/download/models-5';
 
+/// The release of the translation models trained further since `models-5`, in
+/// the same layout (decision 0043).
+const _ownModels6 =
+    'https://github.com/tesfayecf/tradai/releases/download/models-6';
+
 /// GitHub release holding our export of the punctuation model, one asset per
 /// file named `punct-romance.<file>` (see DEVELOP.md, "Exporting the
 /// punctuation model").
@@ -496,7 +501,14 @@ String fastConformerPackId(String code) =>
     retrainedAsrLanguages.contains(code) ? 'asr-$code-2' : 'asr-$code';
 
 /// Pack id of the translation direction [from] → [to].
-String translationPackId(String from, String to) => 'mt-$from-$to';
+String translationPackId(String from, String to) =>
+    'mt-$from-$to${_retrainedAtTheSameSize.contains('$from-$to') ? '-2' : ''}';
+
+/// The directions whose model was trained further after its release and kept
+/// the size of every large file. An update keeps the files whose size did not
+/// change, so under the old id a phone would keep the old weights and take
+/// them for the new ones (decision 0043).
+const _retrainedAtTheSameSize = {'es-en'};
 
 /// The catalog of languages and packs.
 class Catalog {
@@ -1609,15 +1621,14 @@ final List<ModelPack> _packs = [
   _tinyMtPack('en', 'es', [957, 788996, 819637, 819637, 14894312, 19750311]),
   // Spanish → English: the base model, 3.2 chrF points better than the tiny
   // one on FLORES (decision 0035).
-  _ownMtPack('es', 'en', [
-    1439,
-    808411,
-    825924,
-    801636,
-    40428845,
-    60199562,
-    623270,
-  ], release: _ownModels5),
+  // Trained further, for everyday sentences (decision 0043).
+  _ownMtPack(
+    'es',
+    'en',
+    [1356, 808411, 825924, 801636, 40428845, 60199562, 623270],
+    release: _ownModels6,
+    licence: _trainedOpusMtLicence('opus-mt-tc-big-cat_oci_spa-en'),
+  ),
   _tinyMtPack('en', 'ca', [957, 784700, 816635, 816635, 14894311, 19750310]),
   _tinyMtPack('ca', 'en', [957, 784803, 816709, 816709, 14894311, 19750310]),
   _tinyMtPack('es', 'ca', [957, 811007, 831362, 831362, 14894311, 19750310]),

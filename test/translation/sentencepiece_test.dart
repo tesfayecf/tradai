@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tradai/catalog/catalog.dart';
 import 'package:tradai/pipeline/translation/sentencepiece.dart';
 
 /// Builds protobuf wire-format messages for tiny hand-made models.
@@ -771,6 +772,12 @@ const Map<String, List<(String, List<int>, List<String>)>> _cases = {
   ],
 };
 
+/// The pack of a pair, such as `mt-en-es`, under the id the catalog gives it.
+String _packId(String pair) {
+  final [from, to] = pair.split('-');
+  return translationPackId(from, to);
+}
+
 void main() {
   group('SentencePiece ids', () {
     SentencePiece withIds() => SentencePiece.fromBytes(
@@ -901,7 +908,7 @@ void main() {
     () {
       for (final MapEntry(key: pair, value: cases) in _cases.entries) {
         test(pair, () {
-          final dir = '$root/mt-$pair';
+          final dir = '$root/${_packId(pair)}';
           final model = SentencePiece.fromBytes(
             File('$dir/source.spm').readAsBytesSync(),
           );

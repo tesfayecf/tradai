@@ -521,7 +521,7 @@ void main() {
         expect(route('ca', 'es'), ['mt-ca-es']);
         expect(route('es', 'ca'), ['mt-es-ca']);
         expect(route('sk', 'es'), ['mt-sk-es']);
-        expect(route('es', 'sk'), ['mt-es-en', 'mt-en-sk']);
+        expect(route('es', 'sk'), ['mt-es-en-2', 'mt-en-sk']);
         expect(route('fr', 'sk'), ['mt-fr-sk']);
         expect(route('sk', 'fr'), ['mt-sk-fr']);
         expect(route('de', 'sk'), ['mt-de-en', 'mt-en-sk']);
@@ -564,7 +564,9 @@ void main() {
         // The base models have a word list for each language, without the rows
         // neither uses (decision 0040); the tiny ones share one.
         final tiny = pack.source.contains('opus-mt_tiny_');
-        final release = !tiny
+        final release = pair == 'es-en'
+            ? 'models-6' // trained further (decision 0043)
+            : !tiny
             ? 'models-5'
             : models2.contains(pair)
             ? 'models-2'
@@ -618,6 +620,15 @@ void main() {
       // The model card of opus-mt-en-de says CC BY 4.0.
       expect(Catalog.pack('mt-en-de').licence, contains('CC BY 4.0'));
       expect(Catalog.pack('mt-de-en').licence, contains('Apache-2.0'));
+      // Trained further at the same size: an update keeps files whose size did
+      // not change, so the new weights need an id no phone has.
+      expect(translationPackId('es', 'en'), 'mt-es-en-2');
+      expect(translationPackId('en', 'uk'), 'mt-en-uk');
+      expect(Catalog.packs, isNot(contains('mt-es-en')));
+      expect(
+        Catalog.pack('mt-es-en-2').licence,
+        contains('opus-mt-tc-big-cat_oci_spa-en'),
+      );
       // Trained further (decision 0042): the licence names the teacher.
       expect(
         Catalog.pack('mt-en-uk').licence,
@@ -661,10 +672,10 @@ void main() {
       () {
         expect(Catalog.translationRoute('es', 'es'), isEmpty);
         expect(Catalog.translationRoute('es', 'en').map((m) => m.packId), [
-          'mt-es-en',
+          'mt-es-en-2',
         ]);
         expect(Catalog.translationRoute('es', 'fr').map((m) => m.packId), [
-          'mt-es-en',
+          'mt-es-en-2',
           'mt-en-fr',
         ]);
       },
@@ -698,7 +709,7 @@ void main() {
           frenchAsrPackId,
           'voice-es-3',
           'voice-fr-2',
-          'mt-es-en',
+          'mt-es-en-2',
           'mt-en-fr',
           'mt-fr-en',
           'mt-en-es',

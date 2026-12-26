@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tradai/catalog/catalog.dart';
 import 'package:tradai/core/ort/ort_api.dart';
 import 'package:tradai/pipeline/translation/marian_translator.dart';
 import 'package:tradai/pipeline/translation/translator.dart';
@@ -20,10 +21,14 @@ const Map<String, List<(String, String)>> _cases = {
     ),
     ('I don\'t understand.', '- No lo entiendo.'),
   ],
-  // The base models of es-en, en-de and de-en (decision 0035).
+  // The base models of es-en, en-de and de-en (decision 0035), es-en trained
+  // further (decision 0043).
   'es-en': [
     ('¿Dónde está la estación de tren?', 'Where\'s the train station?'),
-    ('Me gustaría un café con leche, por favor.', 'I\'d like a latte, please.'),
+    (
+      'Me gustaría un café con leche, por favor.',
+      'I\'d like a coffee with milk, please.',
+    ),
     ('No entiendo.', 'I don\'t understand.'),
   ],
   'en-ca': [
@@ -271,6 +276,12 @@ const Map<String, List<(String, String)>> _cases = {
   ],
 };
 
+/// The pack of a pair, such as `mt-en-es`, under the id the catalog gives it.
+String _packId(String pair) {
+  final [from, to] = pair.split('-');
+  return translationPackId(from, to);
+}
+
 void main() {
   final libraryPath = Platform.environment['TRADAI_ORT_LIB'];
   final root = Platform.environment['TRADAI_PACKS_ROOT'];
@@ -287,7 +298,7 @@ void main() {
 
     for (final MapEntry(key: pair, value: cases) in _cases.entries) {
       test('translates $pair like the reference', () {
-        final translator = MarianTranslator('$root/mt-$pair', ort);
+        final translator = MarianTranslator('$root/${_packId(pair)}', ort);
         addTearDown(translator.dispose);
         for (final (text, expected) in cases) {
           expect(translator.translate(text), expected, reason: text);
