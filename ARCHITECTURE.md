@@ -294,4 +294,4 @@ and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tes
 0035 quality over speed (float depthwise convolutions, base translation models, full windows),
 0036 a second of audio before speech, measured on whole test sets,
 0037 an automatic mode that finds out the language, 0038 its language identifier trained further, 0039 silence around every offline decode,
-0040 base translation models without the words they never use.
+0040 base translation models without the words they never use, 0041 Dutch, Ukrainian and Italian recognizers trained further.

@@ -164,6 +164,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0038 the identifier trained further](_agents/decisions/0038-the-language-identifier-trained-further.md) | Training or exporting the language identifier, changing `LanguageGuess`'s limits, or replacing a pack's files with others of the same size |
 | [0039 silence around every offline decode](_agents/decisions/0039-silence-around-every-offline-decode.md) | Changing what audio an offline recognizer decodes, or comparing recognizers through the pipeline |
 | [0040 base translation models without unused words](_agents/decisions/0040-base-translation-models-without-the-words-they-never-use.md) | Exporting, trimming or replacing a base translation model, or its word lists |
+| [0041 Dutch, Ukrainian and Italian trained further](_agents/decisions/0041-dutch-ukrainian-and-italian-recognizers-trained-further.md) | Training a recognizer further, choosing its training or test recordings, or changing the Dutch, Ukrainian or Italian recognizer |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

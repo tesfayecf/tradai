@@ -35,6 +35,9 @@ every clip of each FLEURS test set, with the paired bootstrap 95 % interval of t
 | Ukrainian | 750 | 25.19 | 25.38 | +0.19 [−0.33, +0.70] | +0.7 % |
 | All words | 157 944 | 11.06 | 10.43 | | −5.6 % |
 
+- **Long utterances, decoded in windows, gain more than short ones**: over the nine languages 11.06 → 10.13 % on the clips
+  longer than 12 s and 10.99 → 10.71 % on those up to 10 s; no language loses on either. The windows' text agrees a little
+  less with a decode of the whole utterance (2 to 4 of 80 words in `model_pipeline_test.dart`), not with what was said.
 - **As recorded**, on the first 150 clips of each language, Dutch (−2.67), Italian (−2.37), German (−0.94) and Spanish
   (−0.72) gain, with intervals below zero, and the other five show no difference.
 - **A small sample misleads here.** On 150 clips Russian seemed to lose (+0.69 [+0.04, +1.35]); on all 775 it does not.

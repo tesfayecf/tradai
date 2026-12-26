@@ -236,14 +236,11 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   The other languages' recognizers were not measured with and without restoration (the
   FastConformers write punctuation themselves); the model's languages include Spanish, French, Italian, Portuguese, Romanian and
   Catalan, not Slovak.
-- **Dutch and Ukrainian recognize less accurately (2026-12-12).** NVIDIA's FastConformers make
-  26.2 % (Dutch) and 27.4 % word errors (Ukrainian) on FLEURS against about 11 % for the other
-  languages; Nemotron, on 6 GB phones, makes 16.8 % and 21.3 %. No better model with a usable
-  licence was found ([decision 0033](../decisions/0033-italian-dutch-russian-and-ukrainian.md)).
-  Keeping the depthwise convolutions of the Dutch encoder in float took 1.65 points off (24.68 to
-  23.03 % on the first 200 utterances); the float encoder would take 1.09 more, at 456 MB; for
-  Ukrainian the same change did nothing, the float encoder took 0.68 off
-  ([decision 0035](../decisions/0035-quality-over-speed-for-recognizers-and-translation.md)).
+- **Dutch and Ukrainian recognize less accurately (2026-12-12, improved 2026-12-25).** Trained further
+  ([decision 0041](../decisions/0041-dutch-ukrainian-and-italian-recognizers-trained-further.md)), they make 17.7 and
+  22.3 % word errors on FLEURS through the pipeline, against 6 to 13 % for the other languages. Most of the gain
+  is on speech like the training data; on parliament speech Dutch gained 0.5 points. Everyday conversation is not
+  measured, and Ukrainian lost 0.9 points on Common Voice. A larger teacher for pseudo-labels was not tried.
 - **English → Ukrainian sometimes answers in Russian (2026-12-12).** The base `opus-mt-en-uk`
   translates "I don't understand." as "Я не понимаю."; on FLORES it happened in 1 of 200
   sentences. Short phrases seem more affected; not measured on conversation.
