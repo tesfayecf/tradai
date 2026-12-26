@@ -460,7 +460,11 @@ SHOTS=build/shots flutter test test/screens_preview_test.dart   # the folder mus
 ```
 
 `SHOTS_LANGUAGE=de` (or another language code) renders the interface in that language, to check
-that its texts fit.
+that its texts fit. `SHOTS_SIZE=400x860` sets the screen size in dp and `SHOTS_SCALE=3` the pixels
+per dp; `SHOTS_FALLBACK_FONT` names a font file for the glyphs Roboto lacks, such as arrows; and
+`SHOTS_PLAIN_NAMES=1` leaves out the product names of other companies, for images that are published.
+The images of the Google Play listing are made from these screens
+([`store/README.md`](store/README.md)).
 
 ## Common tasks
 
