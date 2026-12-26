@@ -375,11 +375,12 @@ const _ownModels =
 const _ownModels3 =
     'https://github.com/tesfayecf/tradai/releases/download/models-3';
 
-/// The release of the base models that replaced the tiny ones where they
-/// translate clearly better: Spanish → English and English ↔ German
-/// (decision 0035).
-const _ownModels4 =
-    'https://github.com/tesfayecf/tradai/releases/download/models-4';
+/// The release of the base models without the rows of their word tables that
+/// their two languages never use, which made them a third smaller without
+/// changing a translation (decision 0040). They have a word list for each
+/// language: `vocab.json` and `target_vocab.json`.
+const _ownModels5 =
+    'https://github.com/tesfayecf/tradai/releases/download/models-5';
 
 /// GitHub release holding our export of the punctuation model, one asset per
 /// file named `punct-romance.<file>` (see DEVELOP.md, "Exporting the
@@ -398,11 +399,15 @@ const _ownAsr2 = 'https://github.com/tesfayecf/tradai/releases/download/asr-2';
 const _ownAsr3 = 'https://github.com/tesfayecf/tradai/releases/download/asr-3';
 const _ownAsr4 = 'https://github.com/tesfayecf/tradai/releases/download/asr-4';
 
-/// GitHub release holding our export of the language identifier, one asset
-/// per file named `lang-id.<file>` (see DEVELOP.md, "Exporting the language
-/// identifier").
+/// The release of the recognizers this project trained further, in the same
+/// layout: Italian, Dutch and Ukrainian (decision 0041).
+const _ownAsr5 = 'https://github.com/tesfayecf/tradai/releases/download/asr-5';
+
+/// GitHub release holding our language identifier, trained further by this
+/// project (decision 0038), one asset per file named `lang-id.<file>` (see
+/// DEVELOP.md, "Exporting the language identifier").
 const _ownLanguageId =
-    'https://github.com/tesfayecf/tradai/releases/download/lang-1';
+    'https://github.com/tesfayecf/tradai/releases/download/lang-2';
 
 /// GitHub release holding our exports of the Piper voices retrained by the
 /// Piper project (decision 0026), one asset per file named
@@ -457,8 +462,10 @@ const nemotronPackId = 'asr-nemotron-3.5-streaming';
 /// Pack id of the offline Catalan recognizer.
 const catalanAsrPackId = 'asr-ca';
 
-/// Pack id of the spoken language identifier of the automatic mode.
-const languageIdPackId = 'lang-id';
+/// Pack id of the spoken language identifier of the automatic mode. The files
+/// of `lang-id`, before it was trained further, have the same sizes, so only
+/// a new id makes a phone download the new ones (decision 0038).
+const languageIdPackId = 'lang-id-2';
 
 /// Pack id of the Romance punctuation model.
 const punctuationPackId = 'punct-romance';
@@ -476,9 +483,17 @@ const frenchAsrPackId = 'asr-fr-2';
 const germanAsrPackId = 'asr-de-2';
 
 /// The languages whose recognizer is NVIDIA's FastConformer exported by this
-/// project into the release `asr-3` (decision 0033); the pack of each is
-/// `asr-<code>`.
+/// project (decision 0033); the pack of each is [fastConformerPackId].
 const fastConformerLanguages = ['it', 'nl', 'ru', 'uk'];
+
+/// Those of [fastConformerLanguages] whose recognizer this project trained
+/// further (decision 0041). Their files can have the sizes of the old ones,
+/// so the packs have ids of their own.
+const retrainedAsrLanguages = {'it', 'nl', 'uk'};
+
+/// Pack id of the recognizer of one of [fastConformerLanguages].
+String fastConformerPackId(String code) =>
+    retrainedAsrLanguages.contains(code) ? 'asr-$code-2' : 'asr-$code';
 
 /// Pack id of the translation direction [from] → [to].
 String translationPackId(String from, String to) => 'mt-$from-$to';
@@ -544,14 +559,14 @@ class Catalog {
       code: 'it',
       englishName: 'Italian',
       nativeName: 'Italiano',
-      asrPackId: 'asr-it',
+      asrPackId: 'asr-it-2',
       femaleVoicePackId: 'voice-it',
     ),
     Language(
       code: 'nl',
       englishName: 'Dutch',
       nativeName: 'Nederlands',
-      asrPackId: 'asr-nl',
+      asrPackId: 'asr-nl-2',
       femaleVoicePackId: 'voice-nl',
       maleVoicePackId: 'voice-nl-male',
     ),
@@ -566,7 +581,7 @@ class Catalog {
       code: 'uk',
       englishName: 'Ukrainian',
       nativeName: 'Українська',
-      asrPackId: 'asr-uk',
+      asrPackId: 'asr-uk-2',
       femaleVoicePackId: 'voice-uk',
     ),
   ];
@@ -616,8 +631,8 @@ class Catalog {
       windowed: true,
     ),
     for (final code in fastConformerLanguages)
-      'asr-$code': AsrModel.nemoTransducer(
-        packId: 'asr-$code',
+      fastConformerPackId(code): AsrModel.nemoTransducer(
+        packId: fastConformerPackId(code),
         encoder: 'encoder.int8.onnx',
         decoder: 'decoder.int8.onnx',
         joiner: 'joiner.int8.onnx',
@@ -995,6 +1010,14 @@ const _ownOpusMtLicence =
 /// The licence of `opus-mt-en-de`, whose model card says CC BY 4.0.
 const _ownOpusMtCcByLicence =
     'Opus-MT by Helsinki-NLP (CC BY 4.0), ONNX export by this project.';
+
+/// The licence of a base model this project trained further on the
+/// translations of a larger one, [teacher], and of people (decision 0042).
+String _trainedOpusMtLicence(String teacher) =>
+    'Opus-MT by Helsinki-NLP (Apache-2.0), trained further by this project on '
+    'translations by $teacher (CC BY 4.0) and from Tatoeba (CC BY 2.0 FR); '
+    'ONNX export by this project.';
+
 const _piperLicence = 'Piper voice; see the MODEL_CARD in the pack.';
 
 /// What a retrained Piper voice owes to the voice it was fine-tuned from
@@ -1032,19 +1055,18 @@ ModelPack _asrPack(
   highTierOnly: highTierOnly,
 );
 
-/// The pack `asr-<code>` of NVIDIA's FastConformer for [code], exported by
-/// this project into the release `asr-3` (decision 0033): [name] is the
-/// language in English, [nvidia] the code in the model's name (Ukrainian's
-/// is `ua`), [sizes] those of the encoder, decoder, joiner and tokens. An
-/// encoder quantized again comes from [encoderRelease] (decision 0035).
+/// The pack of NVIDIA's FastConformer for [code], exported by this project
+/// into the release `asr-3` (decision 0033) or, trained further, into `asr-5`
+/// (decision 0041): [name] is the language in English, [nvidia] the code in
+/// the model's name (Ukrainian's is `ua`), [sizes] those of the encoder,
+/// decoder, joiner and tokens.
 ModelPack _ownAsrPack(
   String code,
   String name,
   String nvidia,
-  List<int> sizes, {
-  String encoderRelease = _ownAsr3,
-}) => ModelPack(
-  id: 'asr-$code',
+  List<int> sizes,
+) => ModelPack(
+  id: fastConformerPackId(code),
   kind: PackKind.asr,
   title: 'Speech recognition $name',
   sources: [
@@ -1055,14 +1077,18 @@ ModelPack _ownAsrPack(
       'tokens.txt',
     ].indexed)
       FileSource(
-        url: '${i == 0 ? encoderRelease : _ownAsr3}/asr-$code.$file',
+        url:
+            '${retrainedAsrLanguages.contains(code) ? _ownAsr5 : _ownAsr3}'
+            '/asr-$code.$file',
         bytes: sizes[i],
         path: file,
       ),
   ],
   memoryBytes: sizes[0] + sizes[1] + sizes[2],
   licence:
-      'NVIDIA STT $name FastConformer Hybrid Large PC (CC BY 4.0); its '
+      'NVIDIA STT $name FastConformer Hybrid Large PC (CC BY 4.0)'
+      '${retrainedAsrLanguages.contains(code) ? ', trained further on FLEURS '
+                '(CC BY 4.0) and Common Voice (CC0)' : ''}; its '
       'transducer branch exported to ONNX and quantized to int8 by this '
       'project.',
   source:
@@ -1122,8 +1148,8 @@ ModelPack _voicePack(
 
 /// An Opus-MT direction exported by this project: each file is an asset of
 /// the [release] (by default [_ownModels]) named `opus-mt-<from>-<to>.<file>`.
-/// [sizes] are those of config, vocab, source spm, target spm, encoder and
-/// decoder. [tiny] for an `opus-mt_tiny_*` model, whose name uses
+/// [sizes] are those of config, vocab, source spm, target spm, encoder,
+/// decoder and, for a base model, the target's word list. [tiny] for an `opus-mt_tiny_*` model, whose name uses
 /// three-letter codes. [licence] for a model whose card does not say
 /// Apache-2.0.
 ModelPack _ownMtPack(
@@ -1177,7 +1203,7 @@ ModelPack _mtPackFrom(
     kind: PackKind.translation,
     title: 'Translation ${from.toUpperCase()} → ${to.toUpperCase()}',
     sources: [
-      for (final (i, file) in _mtFiles.indexed)
+      for (final (i, file) in _mtFiles.take(sizes.length).indexed)
         FileSource(url: url(file), bytes: sizes[i], path: file),
     ],
     memoryBytes: sizes[4] + sizes[5],
@@ -1186,7 +1212,8 @@ ModelPack _mtPackFrom(
   );
 }
 
-/// The files of an Opus-MT pack, in the order of the sizes list.
+/// The files of an Opus-MT pack, in the order of the sizes list. The tiny
+/// models have one word list for both languages, and no last file.
 const _mtFiles = [
   'config.json',
   'vocab.json',
@@ -1194,6 +1221,7 @@ const _mtFiles = [
   'target.spm',
   'encoder_model_quantized.onnx',
   'decoder_model_merged_quantized.onnx',
+  'target_vocab.json',
 ];
 
 final List<ModelPack> _packs = [
@@ -1232,8 +1260,9 @@ final List<ModelPack> _packs = [
     ],
     memoryBytes: 22660729,
     licence:
-        'SpeechBrain lang-id-voxlingua107-ecapa (Apache-2.0), converted to '
-        'ONNX and quantized to int8 by this project.',
+        'SpeechBrain lang-id-voxlingua107-ecapa (Apache-2.0), trained further '
+        'on FLEURS (CC BY 4.0), Common Voice and VoxPopuli (both CC0), '
+        'converted to ONNX and quantized to int8 by this project.',
     source: 'https://huggingface.co/speechbrain/lang-id-voxlingua107-ecapa',
   ),
   // sherpa-onnx's conversion, its float encoder quantized again by this
@@ -1502,15 +1531,10 @@ final List<ModelPack> _packs = [
     'Piper voice lili; dataset CC0, $_hifiBase.',
   ),
   // Italian, Dutch, Russian and Ukrainian (decision 0033).
-  _ownAsrPack('it', 'Italian', 'it', [131113043, 3628183, 1078454, 4365]),
-  _ownAsrPack('nl', 'Dutch', 'nl', [
-    131320886,
-    3955863,
-    1408183,
-    10807,
-  ], encoderRelease: _ownAsr4),
+  _ownAsrPack('it', 'Italian', 'it', [131320206, 3628183, 1078454, 4365]),
+  _ownAsrPack('nl', 'Dutch', 'nl', [131320886, 3955863, 1408183, 10807]),
   _ownAsrPack('ru', 'Russian', 'ru', [131113736, 3955863, 1408181, 14791]),
-  _ownAsrPack('uk', 'Ukrainian', 'ua', [131113745, 3628184, 1078454, 5544]),
+  _ownAsrPack('uk', 'Ukrainian', 'ua', [131320910, 3628184, 1078454, 5544]),
   _ownVoicePack(
     'voice-it',
     'Voice Italian (Paola, female)',
@@ -1586,21 +1610,46 @@ final List<ModelPack> _packs = [
   // Spanish → English: the base model, 3.2 chrF points better than the tiny
   // one on FLORES (decision 0035).
   _ownMtPack('es', 'en', [
-    1438,
-    1590040,
+    1439,
+    808411,
     825924,
     801636,
-    52884781,
-    93778262,
-  ], release: _ownModels4),
+    40428845,
+    60199562,
+    623270,
+  ], release: _ownModels5),
   _tinyMtPack('en', 'ca', [957, 784700, 816635, 816635, 14894311, 19750310]),
   _tinyMtPack('ca', 'en', [957, 784803, 816709, 816709, 14894311, 19750310]),
   _tinyMtPack('es', 'ca', [957, 811007, 831362, 831362, 14894311, 19750310]),
   _tinyMtPack('ca', 'es', [957, 811522, 831666, 831666, 14894312, 19750311]),
   // Slovak: no tiny models exist.
-  _ownMtPack('en', 'sk', [1381, 1461131, 789505, 829895, 50337069, 88638054]),
-  _ownMtPack('sk', 'en', [1381, 1461131, 829895, 789505, 50337070, 88638055]),
-  _ownMtPack('sk', 'es', [1381, 1436382, 827489, 813993, 49524014, 86997651]),
+  _ownMtPack('en', 'sk', [
+    1382,
+    654729,
+    789505,
+    829895,
+    37060909,
+    59803923,
+    646517,
+  ], release: _ownModels5),
+  _ownMtPack('sk', 'en', [
+    1382,
+    690004,
+    829895,
+    789505,
+    36973870,
+    59801858,
+    606101,
+  ], release: _ownModels5),
+  _ownMtPack('sk', 'es', [
+    1382,
+    645730,
+    827489,
+    813993,
+    36088110,
+    59724383,
+    629601,
+  ], release: _ownModels5),
   // The tiny models of French, German, Italian, Dutch and Russian (decision
   // 0033); German's became base models (decision 0035).
   _tinyMtPack('en', 'fr', [
@@ -1624,18 +1673,19 @@ final List<ModelPack> _packs = [
   _ownMtPack(
     'en',
     'de',
-    [1335, 1273232, 768489, 796845, 49351981, 86650562],
-    release: _ownModels4,
+    [1411, 655834, 768489, 796845, 38427949, 59976434, 615663],
+    release: _ownModels5,
     licence: _ownOpusMtCcByLicence,
   ),
   _ownMtPack('de', 'en', [
-    1381,
-    1273232,
+    1382,
+    706473,
     796845,
     768489,
-    49351982,
-    86650563,
-  ], release: _ownModels4),
+    39214382,
+    59966105,
+    587160,
+  ], release: _ownModels5),
   _tinyMtPack('en', 'it', [
     957,
     775165,
@@ -1686,108 +1736,120 @@ final List<ModelPack> _packs = [
   ], release: _ownModels3),
   // Ukrainian has no tiny model; the direct pairs of Slovak and Ukrainian
   // (decision 0033).
-  _ownMtPack('en', 'uk', [
-    1381,
-    2367710,
-    808645,
-    1007605,
-    51136814,
-    90251601,
-  ], release: _ownModels3),
+  // Trained further, for its answers in Russian (decision 0042).
+  _ownMtPack(
+    'en',
+    'uk',
+    [1299, 621978, 808645, 1007605, 35923758, 59735746, 823389],
+    release: _ownModels5,
+    licence: _trainedOpusMtLicence('opus-mt-tc-big-en-zle'),
+  ),
   _ownMtPack('uk', 'en', [
-    1381,
-    2367710,
+    1382,
+    827712,
     1007605,
     808645,
-    51136814,
-    90251601,
-  ], release: _ownModels3),
+    36174126,
+    59634512,
+    623543,
+  ], release: _ownModels5),
   _ownMtPack('sk', 'fr', [
-    1381,
-    1438888,
+    1382,
+    646346,
     826642,
     807362,
-    49586477,
-    87123676,
-  ], release: _ownModels3),
+    36153645,
+    59728514,
+    623015,
+  ], release: _ownModels5),
   _ownMtPack('fr', 'sk', [
-    1381,
-    1438888,
+    1382,
+    627155,
     807362,
     826642,
-    49586477,
-    87123676,
-  ], release: _ownModels3),
+    36155693,
+    59742976,
+    642479,
+  ], release: _ownModels5),
   _ownMtPack('uk', 'es', [
-    1381,
-    2423810,
+    1382,
+    824607,
     1008282,
     833438,
-    51316525,
-    90614183,
-  ], release: _ownModels3),
+    36034349,
+    59784296,
+    649989,
+  ], release: _ownModels5),
   _ownMtPack('es', 'uk', [
-    1394,
-    2503645,
+    1395,
+    660909,
     840419,
     1027691,
-    51583790,
-    91153410,
-  ], release: _ownModels3),
+    36165934,
+    59737812,
+    843437,
+  ], release: _ownModels5),
   _ownMtPack('uk', 'ru', [
-    1394,
-    3359419,
+    1395,
+    847330,
     1031670,
     1049819,
-    49186093,
-    86315870,
-  ], release: _ownModels3),
+    36010285,
+    59693392,
+    864974,
+  ], release: _ownModels5),
   _ownMtPack('ru', 'uk', [
-    1394,
-    3359419,
+    1395,
+    865053,
     1049819,
     1031670,
-    49186093,
-    86315870,
-  ], release: _ownModels3),
+    35994413,
+    59705788,
+    846976,
+  ], release: _ownModels5),
   _ownMtPack('uk', 'de', [
-    1394,
-    2510373,
+    1395,
+    847241,
     1031063,
     846351,
-    51616045,
-    91218488,
-  ], release: _ownModels3),
+    36029741,
+    59766735,
+    662413,
+  ], release: _ownModels5),
   _ownMtPack('de', 'uk', [
-    1394,
-    2510373,
+    1395,
+    732344,
     846351,
     1031063,
-    51616046,
-    91218489,
-  ], release: _ownModels3),
+    37804334,
+    59739878,
+    846822,
+  ], release: _ownModels5),
   _ownMtPack('uk', 'it', [
-    1394,
-    2488491,
+    1395,
+    846962,
     1030728,
     837542,
-    51586862,
-    91159608,
-  ], release: _ownModels3),
+    36031790,
+    59751241,
+    653437,
+  ], release: _ownModels5),
   _ownMtPack('uk', 'nl', [
-    1394,
-    2485216,
+    1395,
+    846720,
     1031004,
     838009,
-    51629869,
-    91246379,
-  ], release: _ownModels3),
+    36012845,
+    59762603,
+    654126,
+  ], release: _ownModels5),
   _ownMtPack('nl', 'uk', [
-    1394,
-    2485216,
+    1395,
+    658789,
     838009,
     1031004,
-    51629869,
-    91246379,
-  ], release: _ownModels3),
+    36176173,
+    59730580,
+    846634,
+  ], release: _ownModels5),
 ];

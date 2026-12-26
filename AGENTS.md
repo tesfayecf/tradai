@@ -60,7 +60,7 @@ silently removes the protection).
   only: each phone recognizes its own person and the other phone translates and speaks. With
   headphones the microphone stays on while the translation plays.
 - The automatic mode (`lib/ui/automatic_screen.dart`) finds out which of up to three mapped languages
-  each utterance is in, with our export of SpeechBrain's ECAPA identifier (`lib/pipeline/language_identifier.dart`,
+  each utterance is in, with SpeechBrain's ECAPA identifier, trained further by us (`lib/pipeline/language_identifier.dart`,
   `automatic_recognizer.dart`), and refuses the others ([decision 0037](_agents/decisions/0037-an-automatic-mode-that-finds-out-the-language.md)).
 
 ## Quick start for agents
@@ -161,6 +161,11 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0035 quality over speed](_agents/decisions/0035-quality-over-speed-for-recognizers-and-translation.md) | Changing the quantization of a recognizer, choosing a tiny or a base translation model, the windows' decode budget, or how the memory plan splits a pair |
 | [0036 a second of audio before speech](_agents/decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md) | Changing the pre-roll, the detector's settings or what audio an offline recognizer decodes, or benchmarking the pipeline's word errors (`final_latency.dart`) |
 | [0037 automatic mode](_agents/decisions/0037-an-automatic-mode-that-finds-out-the-language.md) | Changing the automatic mode, the language identifier or its thresholds, or how many mappings it takes |
+| [0038 the identifier trained further](_agents/decisions/0038-the-language-identifier-trained-further.md) | Training or exporting the language identifier, changing `LanguageGuess`'s limits, or replacing a pack's files with others of the same size |
+| [0039 silence around every offline decode](_agents/decisions/0039-silence-around-every-offline-decode.md) | Changing what audio an offline recognizer decodes, or comparing recognizers through the pipeline |
+| [0040 base translation models without unused words](_agents/decisions/0040-base-translation-models-without-the-words-they-never-use.md) | Exporting, trimming or replacing a base translation model, or its word lists |
+| [0041 Dutch, Ukrainian and Italian trained further](_agents/decisions/0041-dutch-ukrainian-and-italian-recognizers-trained-further.md) | Training a recognizer further, choosing its training or test recordings, or changing the Dutch, Ukrainian or Italian recognizer |
+| [0042 translation models trained further](_agents/decisions/0042-translation-models-trained-further.md) | Training a translation model further, choosing its teacher, its text or its tests, or changing the English → Ukrainian model |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

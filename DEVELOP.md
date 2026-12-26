@@ -197,15 +197,17 @@ python -I tool/punct/reference.py out/punct-romance "on és l'estació de tren" 
 
 The identifier of the automatic mode ([decision 0037](_agents/decisions/0037-an-automatic-mode-that-finds-out-the-language.md))
 is Hugging Face's `speechbrain/lang-id-voxlingua107-ecapa` (revision
-`0253049ae131d6a4be1c4f0d8b0ff483a0f8c8e9`). `tool/lid/export.py` writes it as an ONNX model that takes
+`0253049ae131d6a4be1c4f0d8b0ff483a0f8c8e9`), trained further on a free Kaggle GPU by
+`tool/lid/train_kaggle.py` ([decision 0038](_agents/decisions/0038-the-language-identifier-trained-further.md)). `tool/lid/export.py` writes it as an ONNX model that takes
 raw audio, checks it against SpeechBrain and quantizes it; `tool/bench/lid_bench.py` measures it on the
 FLEURS sets in `models/fleurs-*` (see its header). `model.int8.onnx` and `labels.txt` are uploaded to the
-release `lang-1` as `lang-id.model.int8.onnx` and `lang-id.labels.txt`, with its licence files:
+release `lang-2` as `lang-id.model.int8.onnx` and `lang-id.labels.txt`, with its licence files:
 
 ```bash
 uv venv --python 3.12 .sdk/lid-venv
 VIRTUAL_ENV=.sdk/lid-venv uv pip install --index-strategy unsafe-best-match -r tool/lid/requirements.txt
-.sdk/lid-venv/bin/python -I tool/lid/export.py original/ out/lang-id
+tool/kaggle.sh lid-3 tool/lid/train_kaggle.py STEPS=7000     # needs a Kaggle account: see its header
+.sdk/lid-venv/bin/python -I tool/lid/export.py original/ out/lang-id models/kaggle/lid-3/tuned-0.5.pt
 .sdk/lid-venv/bin/python -I tool/bench/lid_bench.py score out/lang-id/model.int8.onnx models en,es,ca scores.npz
 ```
 
@@ -242,6 +244,15 @@ done
 for p in es-en en-de de-en; do
   py tool/opus_mt/export.py Helsinki-NLP/opus-mt-$p out4/mt-$p
 done
+# models-5, every base model without the rows of its word table that it never uses (decision 0040). A new
+# base model is first counted on a Kaggle GPU (its header says how), and its counts go into used_pieces.json:
+for p in es-en en-de de-en en-sk sk-en sk-es en-uk uk-en sk-fr fr-sk uk-es es-uk uk-ru ru-uk uk-de de-uk uk-it uk-nl nl-uk; do
+  py tool/opus_mt/trim.py packs/mt-$p out5/mt-$p tool/opus_mt/used_pieces.json $p
+done
+# English to Ukrainian, trained further on a Kaggle GPU (tool/opus_mt/distill_kaggle.py, decision 0042):
+py tool/opus_mt/blend.py Helsinki-NLP/opus-mt-en-uk models/kaggle/mt-uk-3/base 0.5 blend/en-uk
+py tool/opus_mt/export.py $PWD/blend/en-uk raw/mt-en-uk
+py tool/opus_mt/trim.py raw/mt-en-uk out5/mt-en-uk tool/opus_mt/used_pieces.json en-uk
 ```
 
 `export.py` converts the model with opset 14 into an encoder and a merged decoder (the first step
@@ -262,8 +273,8 @@ py tool/opus_mt/reference.py out/mt-en-es "Hello, how are you today?"
 ```
 
 Upload the files as assets of their release, each named `opus-mt-<pair>.<file>`, which is what
-`_ownMtPack` in `lib/catalog/catalog.dart` downloads (`models-2` for English, Spanish, Catalan and
-Slovak, `models-4` for the base Spanish → English and English ↔ German, `models-3` for the rest), and
+`_ownMtPack` in `lib/catalog/catalog.dart` downloads (`models-5` for the base models, with a
+`target_vocab.json`; of the tiny ones `models-2` for English, Spanish and Catalan, `models-3` for the rest), and
 put the file sizes in the catalog.
 A release's assets never change once an app version uses them: new exports go into a new release.
 (`models-1`, used by version 0.1.2 and earlier, holds the first Catalan and Slovak exports.) The app
@@ -351,7 +362,8 @@ int8 archive. Put the four files in
 compare them with the benchmark (`asr_bench.py FLEURS_DIR 80 nemo=out/asr-ca ...`, on the FLEURS
 archive of the language, such as `data/ca_es/audio/test.tar.gz`), and upload the files as assets of
 their release, each named `asr-<language>.<file>`: Catalan in `asr-1`, French in `asr-2`, Italian,
-Dutch, Russian and Ukrainian in `asr-3`, the encoders quantized again in `asr-4`. That is
+Dutch, Russian and Ukrainian in `asr-3`, the encoders quantized again in `asr-4`, Dutch, Ukrainian and Italian trained further
+(`tool/nemo/finetune_kaggle.py`, [decision 0041](_agents/decisions/0041-dutch-ukrainian-and-italian-recognizers-trained-further.md)) in `asr-5`. That is
 what the catalog downloads; put their sizes in the catalog. A release's assets never change once an
 app version uses them, so a new export goes into a new release.
 Attach the licence files to the release too (see "Licence files of our releases").
@@ -363,8 +375,8 @@ the files, and to say what was modified. Each release of our own exports therefo
 model files, `LICENSE-<name>.txt` (the verbatim licence text) and `NOTICE.md` (the original model, its
 author, source, revision and licence, and what we changed). The files are in `tool/licences/`, kept
 with the export scripts because they describe what those scripts do: the two licence texts at the top
-(`LICENSE-Apache-2.0.txt` for `models-2`, `models-3`, `punct-1` and `lang-1`, `LICENSE-CC-BY-4.0.txt` for `asr-1`
-to `asr-4`, both for `models-4`, whose `opus-mt-en-de` is CC BY 4.0, with `SHA256SUMS`) and a
+(`LICENSE-Apache-2.0.txt` for `models-2`, `models-3`, `punct-1`, `lang-1` and `lang-2`, `LICENSE-CC-BY-4.0.txt` for `asr-1`
+to `asr-5`, both for `models-4` and `models-5`, whose `opus-mt-en-de` is CC BY 4.0, with `SHA256SUMS`) and a
 `NOTICE.md` in a folder named after each release. Change a `NOTICE.md` when an
 export script changes what it does, and add one for every new release of our own exports.
 
@@ -378,7 +390,7 @@ tool/upload_release_licences.sh --upload punct-1   # attach to one release
 ```
 
 Adding a licence file does not change the model files, which never change once an app version uses
-them. A new release (such as a `models-5`) gets its files with the same command; add its `NOTICE.md`
+them. A new release (such as a `models-6`) gets its files with the same command; add its `NOTICE.md`
 and its licences to the script first.
 
 ### Device test

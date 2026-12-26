@@ -331,7 +331,9 @@ void main() {
         'exported by this project (decision 0033)', () {
       expect(fastConformerLanguages, ['it', 'nl', 'ru', 'uk']);
       for (final code in fastConformerLanguages) {
-        final id = 'asr-$code';
+        final retrained = retrainedAsrLanguages.contains(code);
+        final id = retrained ? 'asr-$code-2' : 'asr-$code';
+        expect(fastConformerPackId(code), id);
         expect(Catalog.language(code).asrPackId, id);
         final model = Catalog.recognizerFor(code, useNemotron: false);
         expect(model.packId, id);
@@ -346,12 +348,13 @@ void main() {
         expect([
           for (final s in pack.sources) (s as FileSource).path,
         ], model.files);
-        // Dutch's encoder was quantized again into asr-4 (decision 0035).
+        // All but Russian were trained further (decision 0041): their old
+        // packs are gone, and the licence names what they were trained on.
+        expect(pack.licence.contains('trained further on FLEURS'), retrained);
+        if (retrained) expect(Catalog.packs, isNot(contains('asr-$code')));
         for (final source in pack.sources) {
           final path = (source as FileSource).path;
-          final release = code == 'nl' && path == 'encoder.int8.onnx'
-              ? 'asr-4'
-              : 'asr-3';
+          final release = retrained ? 'asr-5' : 'asr-3';
           expect(
             source.url,
             'https://github.com/tesfayecf/tradai/releases/download/$release/'
@@ -386,7 +389,7 @@ void main() {
         spanishAsrPackId,
         frenchAsrPackId,
         germanAsrPackId,
-        for (final code in fastConformerLanguages) 'asr-$code',
+        for (final code in fastConformerLanguages) fastConformerPackId(code),
       ]) {
         expect(Catalog.recognizers[id]!.windowed, isTrue, reason: id);
       }
@@ -554,20 +557,23 @@ void main() {
       ];
       const models2 = {
         'en-es', 'en-ca', 'ca-en', 'es-ca', 'ca-es', //
-        'en-sk', 'sk-en', 'sk-es',
       };
-      // The base models that replaced tiny ones (decision 0035).
-      const models4 = {'es-en', 'en-de', 'de-en'};
       for (final model in Catalog.translations.values) {
         final pair = '${model.from}-${model.to}';
-        final release = models2.contains(pair)
-            ? 'models-2'
-            : models4.contains(pair)
-            ? 'models-4'
-            : 'models-3';
         final pack = Catalog.pack(model.packId);
+        // The base models have a word list for each language, without the rows
+        // neither uses (decision 0040); the tiny ones share one.
+        final tiny = pack.source.contains('opus-mt_tiny_');
+        final release = !tiny
+            ? 'models-5'
+            : models2.contains(pair)
+            ? 'models-2'
+            : 'models-3';
         expect(pack.kind, PackKind.translation);
-        expect([for (final s in pack.sources) (s as FileSource).path], files);
+        expect(
+          [for (final s in pack.sources) (s as FileSource).path],
+          [...files, if (!tiny) 'target_vocab.json'],
+        );
         for (final source in pack.sources) {
           expect(
             source.url,
@@ -606,12 +612,17 @@ void main() {
           'https://huggingface.co/Helsinki-NLP/opus-mt-$from-$to',
           reason: pack.id,
         );
-        expect(pack.memoryBytes, greaterThan(130 * 1000 * 1000));
+        expect(pack.memoryBytes, greaterThan(95 * 1000 * 1000));
       }
       expect(Catalog.pack('mt-en-es').source, contains('opus-mt_tiny_eng-spa'));
       // The model card of opus-mt-en-de says CC BY 4.0.
       expect(Catalog.pack('mt-en-de').licence, contains('CC BY 4.0'));
       expect(Catalog.pack('mt-de-en').licence, contains('Apache-2.0'));
+      // Trained further (decision 0042): the licence names the teacher.
+      expect(
+        Catalog.pack('mt-en-uk').licence,
+        allOf(contains('Apache-2.0'), contains('opus-mt-tc-big-en-zle')),
+      );
     });
 
     test('the Slovak recognizer comes from a fixed Hugging Face revision', () {
@@ -834,7 +845,7 @@ void main() {
         'https://huggingface.co/Helsinki-NLP/opus-mt-uk-en',
       );
       expect(
-        source('asr-uk'),
+        source('asr-uk-2'),
         'https://huggingface.co/nvidia/stt_ua_fastconformer_hybrid_large_pc',
       );
     });
@@ -861,6 +872,16 @@ void main() {
       }
       expect(Catalog.pack(vadPackId).licence, contains('Silero Team'));
       expect(Catalog.pack(nemotronPackId).licence, contains('OpenMDW-1.1'));
+    });
+
+    test('the retrained language identifier has an id of its own: its files '
+        'have the sizes of the old ones (decision 0038)', () {
+      final pack = Catalog.pack(languageIdPackId);
+      expect(pack.id, isNot('lang-id'));
+      expect(Catalog.packs, isNot(contains('lang-id')));
+      for (final source in pack.sources) {
+        expect(source.url, contains('/releases/download/lang-2/lang-id.'));
+      }
     });
 
     test('file sources stay inside their pack and sizes are positive', () {

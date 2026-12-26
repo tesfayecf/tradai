@@ -25,6 +25,15 @@ void main() {
       expect(guess.isSure, isTrue);
     });
 
+    test('a small share of the probability is refused, a fair one is not', () {
+      LanguageGuess guess(double share) => LanguageGuess.fromScores(
+        {'es': math.log(share), 'en': math.log(1 - share)},
+        ['es'],
+      );
+      expect(guess(0.18).isOther, isTrue);
+      expect(guess(0.22).isOther, isFalse);
+    });
+
     test('hopeless candidates give no NaN', () {
       final guess = LanguageGuess.fromScores({'en': 0, 'es': -5000}, ['es']);
       expect(guess.confidence, 0);

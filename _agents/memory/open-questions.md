@@ -5,6 +5,11 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 
 ## Deferred work
 
+- **Languages the app lacks are refused only half of the time (2026-12-25).** In the automatic mode,
+  speech in 14 other languages of FLEURS was refused in 51 % of the sets of three languages after 3 s,
+  53 % with the identifier of [decision 0038](../decisions/0038-the-language-identifier-trained-further.md);
+  the rest goes to a recognizer and comes out as nonsense. The share counts the app's languages only; the
+  model also scores 97 others, which might tell, but the further training did not cover their scores.
 - **The automatic mode is not tried on a phone (2026-12-24).** Measured on the development machine
   with read speech (FLEURS) only ([decision 0037](../decisions/0037-an-automatic-mode-that-finds-out-the-language.md)): not known are
   the identifier's time on ARM, its accuracy on real conversation, accents and rooms, and the wait when
@@ -149,12 +154,6 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   text cut short ("kde je vlaková stanica? poprosím si kávu s mojej kom", without "ďakujem"); it
   passed alone and in the full run again, on this branch and on `master`.
 
-- **Silence around every offline decode (2026-12-16).** At a speaking level with room tone
-  around the speech, the NeMo recognizers lost first and last words: Dutch had 2.7 more points of
-  word errors than as recorded. On one clip, 0.2 s of digital silence at both ends of the decoded
-  audio brought the words back. Measure it on the whole test sets, as recorded and at a speaking
-  level (`final_latency.dart` `0.1:0`), for 0.2 and 0.5 s, with the wait, before adding it to
-  `SherpaOfflineDecoder` ([decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)).
 - **Italian's encoder with its depthwise convolutions in float (2026-12-16).** Decoded whole, the
   full Italian test set had 0.17 fewer points of word errors ([−0.29, −0.06]); the check through
   the pipeline was not finished, so Italian keeps its encoder ([decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)).
@@ -237,17 +236,15 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   The other languages' recognizers were not measured with and without restoration (the
   FastConformers write punctuation themselves); the model's languages include Spanish, French, Italian, Portuguese, Romanian and
   Catalan, not Slovak.
-- **Dutch and Ukrainian recognize less accurately (2026-12-12).** NVIDIA's FastConformers make
-  26.2 % (Dutch) and 27.4 % word errors (Ukrainian) on FLEURS against about 11 % for the other
-  languages; Nemotron, on 6 GB phones, makes 16.8 % and 21.3 %. No better model with a usable
-  licence was found ([decision 0033](../decisions/0033-italian-dutch-russian-and-ukrainian.md)).
-  Keeping the depthwise convolutions of the Dutch encoder in float took 1.65 points off (24.68 to
-  23.03 % on the first 200 utterances); the float encoder would take 1.09 more, at 456 MB; for
-  Ukrainian the same change did nothing, the float encoder took 0.68 off
-  ([decision 0035](../decisions/0035-quality-over-speed-for-recognizers-and-translation.md)).
-- **English → Ukrainian sometimes answers in Russian (2026-12-12).** The base `opus-mt-en-uk`
-  translates "I don't understand." as "Я не понимаю."; on FLORES it happened in 1 of 200
-  sentences. Short phrases seem more affected; not measured on conversation.
+- **Dutch and Ukrainian recognize less accurately (2026-12-12, improved 2026-12-25).** Trained further
+  ([decision 0041](../decisions/0041-dutch-ukrainian-and-italian-recognizers-trained-further.md)), they make 17.7 and
+  22.3 % word errors on FLEURS through the pipeline, against 6 to 13 % for the other languages. Most of the gain
+  is on speech like the training data; on parliament speech Dutch gained 0.5 points. Everyday conversation is not
+  measured, and Ukrainian lost 0.9 points on Common Voice. A larger teacher for pseudo-labels was not tried.
+- **English → Ukrainian writes "??" now and then (2026-12-26).** Trained further
+  ([decision 0042](../decisions/0042-translation-models-trained-further.md)), it no longer answers in Russian (a detector flagged 48 of 1,292
+  everyday sentences before, 2 now, both false alarms), but in 2 of 1,012 written sentences it writes "??" for a dash or a quotation
+  mark, which its teacher did not know. None in 3,292 everyday sentences.
 - **Ukrainian voice, and voices for Italian and Russian (2026-12-12).** `uk_UA-lada` has a
   round-trip word-error rate of 40.5 %, partly espeak's Ukrainian, and reads quote marks aloud.
   Italian has no male voice and Russian no female one with a licence chain that can be walked

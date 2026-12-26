@@ -43,7 +43,10 @@ def score(model, root, codes, out, clips=60, snr=None):
     random = np.random.default_rng(0)
     scores, truth, took = [], [], {s: [] for s in SECONDS}
     for code in codes.split(","):
-        files = sorted((Path(root) / f"fleurs-{FOLDERS[code]}").rglob("*.wav"))
+        folder = Path(root) / f"fleurs-{FOLDERS[code]}"
+        if (folder / "test").is_dir():  # the identifier was trained on the training set (decision 0038)
+            folder = folder / "test"
+        files = sorted(folder.rglob("*.wav"))
         for i in np.linspace(0, len(files) - 1, int(clips)):
             audio, rate = sf.read(files[int(i)], dtype="float32", always_2d=True)
             assert rate == 16000

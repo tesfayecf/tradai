@@ -21,6 +21,24 @@ class _FakeDecoder implements OfflineDecoder {
   void free() => freed = true;
 }
 
+/// Returns tokens at fixed [times].
+class _TimedDecoder implements OfflineDecoder {
+  _TimedDecoder(this.times);
+
+  final List<double> times;
+
+  @override
+  OfflineDecoding decode(Float32List samples, int sampleRate) =>
+      OfflineDecoding(
+        '',
+        tokens: [for (final _ in times) 'a'],
+        timestamps: times,
+      );
+
+  @override
+  void free() {}
+}
+
 Float32List _seconds(double seconds, {double value = 0.1}) =>
     Float32List((seconds * 16000).round())
       ..fillRange(0, (seconds * 16000).round(), value);
@@ -225,6 +243,47 @@ void main() {
       recognizer.finish();
       recognizer.accept(_seconds(2));
       expect(recognizer.finish(), 'text 32000');
+    });
+  });
+
+  group('silence around the audio', () {
+    test('is on both sides and does not touch the audio', () {
+      late Float32List heard;
+      decoder.answer = (samples) {
+        heard = samples;
+        return 'text';
+      };
+      final result = SilencePaddedDecoder(
+        decoder,
+        seconds: 0.2,
+      ).decode(_seconds(1), 16000);
+      expect(result.text, 'text');
+      expect(heard, hasLength(16000 + 2 * 3200));
+      expect(heard.sublist(0, 3200), everyElement(0));
+      expect(heard.sublist(3200, 19200), everyElement(closeTo(0.1, 1e-6)));
+      expect(heard.sublist(19200), everyElement(0));
+    });
+
+    test('the times count from the start of the audio', () {
+      final padded = SilencePaddedDecoder(
+        _TimedDecoder([0.1, 0.2, 0.7, 1.3]),
+        seconds: 0.2,
+      );
+      final times = padded.decode(_seconds(1), 16000).timestamps;
+      expect(times[0], 0); // in the silence before
+      expect(times[1], closeTo(0, 1e-9));
+      expect(times[2], closeTo(0.5, 1e-9));
+      expect(times[3], 1); // in the silence after
+    });
+
+    test('none leaves the audio as it is', () {
+      SilencePaddedDecoder(decoder, seconds: 0).decode(_seconds(1), 16000);
+      expect(decoder.decodedLengths, [16000]);
+    });
+
+    test('free releases the decoder', () {
+      SilencePaddedDecoder(decoder).free();
+      expect(decoder.freed, isTrue);
     });
   });
 

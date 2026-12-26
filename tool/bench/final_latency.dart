@@ -30,6 +30,9 @@
 // many seconds per second of audio (times [slowdown]) instead of timing it. Its captions and windows,
 // which follow its decode times, then do not depend on how busy the computer is, and the texts of two
 // runs compare like for like; the waits it prints are still measured.
+//
+// With TRADAI_EDGE_SILENCE, for example 0, an offline recognizer decodes the audio with that many
+// seconds of digital silence before and after it, instead of the app's (decision 0039).
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -75,6 +78,7 @@ void main(List<String> args) {
   final model = Catalog.recognizerFor(language, useNemotron: false);
   final fixedCost = Platform.environment['TRADAI_DECODE_COST'];
   var simulatedMicros = 0;
+  final edge = Platform.environment['TRADAI_EDGE_SILENCE'];
   OfflineDecoder wrap(OfflineDecoder decoder) {
     var wrapped = slow > 1 ? _SlowDecoder(decoder, slow) : decoder;
     if (fixedCost != null) {
@@ -89,6 +93,9 @@ void main(List<String> args) {
     '$packs/${model.packId}',
     language: language,
     paddingSeconds: padding,
+    edgeSilenceSeconds: edge == null
+        ? SilencePaddedDecoder.defaultSeconds
+        : double.parse(edge),
     wrapDecoder: wrap,
     microseconds: fixedCost == null ? null : () => simulatedMicros,
   )..setLanguage(language);
@@ -277,7 +284,6 @@ Float32List _readWav(Uint8List bytes) {
   throw const FormatException('no data chunk');
 }
 
-/// An [OfflineDecoder] that takes [factor] times as long, by waiting.
 /// Advances a simulated clock by a fixed cost per second of audio decoded.
 class _CostDecoder implements OfflineDecoder {
   _CostDecoder(this._inner, this.cost, this.advance);
@@ -297,6 +303,7 @@ class _CostDecoder implements OfflineDecoder {
   void free() => _inner.free();
 }
 
+/// An [OfflineDecoder] that takes [factor] times as long, by waiting.
 class _SlowDecoder implements OfflineDecoder {
   _SlowDecoder(this._inner, this.factor);
 

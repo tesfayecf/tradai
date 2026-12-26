@@ -8,8 +8,9 @@ import 'package:tradai/pipeline/translation/translator.dart';
 /// Source text and the greedy translation produced by the Python reference
 /// (`tool/opus_mt/reference.py`: transformers' `MarianTokenizer` with ONNX
 /// Runtime) for each model. The tiny models came from subtitles and sometimes
-/// start a line with a dialogue dash, as in en-es and en-it. The base en-uk
-/// model sometimes answers in Russian, as in its last case (decision 0033).
+/// start a line with a dialogue dash, as in en-es and en-it. The en-uk model
+/// was trained further so that it no longer answers in Russian, as the published
+/// one did to "I don't understand." (decision 0042).
 const Map<String, List<(String, String)>> _cases = {
   'en-es': [
     ('Hello, how are you today?', 'Hola, ¿cómo estás hoy?'),
@@ -169,12 +170,13 @@ const Map<String, List<(String, String)>> _cases = {
     ),
   ],
   'en-uk': [
-    ('Hello, how are you today?', 'Привіт, як справи?'),
+    ('Hello, how are you today?', 'Привіт, як справи сьогодні?'),
     // Long sentences decode slightly differently with the app's ONNX Runtime
     // (1.28) than with the reference's (1.32), as for en-sk.
     ('Good morning.', 'Доброго ранку.'),
     ('What time is it?', 'Котра година?'),
-    ('I don\'t understand.', 'Я не понимаю.'),
+    ('I don\'t understand.', 'Я не розумію.'),
+    ('Where is the train station?', 'Де вокзал?'),
   ],
   'uk-en': [
     ('Де залізничний вокзал?', 'Where\'s the train station?'),
