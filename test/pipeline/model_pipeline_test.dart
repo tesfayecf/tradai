@@ -341,7 +341,7 @@ void main() {
         roundTrip(
           language: 'it',
           text: "Dov'è la stazione dei treni, per favore?",
-          asrModel: Catalog.recognizers['asr-it']!,
+          asrModel: Catalog.recognizers['asr-it-2']!,
           expected: ['stazione'],
         );
       },

@@ -400,7 +400,7 @@ const _ownAsr3 = 'https://github.com/tesfayecf/tradai/releases/download/asr-3';
 const _ownAsr4 = 'https://github.com/tesfayecf/tradai/releases/download/asr-4';
 
 /// The release of the recognizers this project trained further, in the same
-/// layout: Dutch and Ukrainian (decision 0041).
+/// layout: Italian, Dutch and Ukrainian (decision 0041).
 const _ownAsr5 = 'https://github.com/tesfayecf/tradai/releases/download/asr-5';
 
 /// GitHub release holding our language identifier, trained further by this
@@ -489,7 +489,7 @@ const fastConformerLanguages = ['it', 'nl', 'ru', 'uk'];
 /// Those of [fastConformerLanguages] whose recognizer this project trained
 /// further (decision 0041). Their files can have the sizes of the old ones,
 /// so the packs have ids of their own.
-const retrainedAsrLanguages = {'nl', 'uk'};
+const retrainedAsrLanguages = {'it', 'nl', 'uk'};
 
 /// Pack id of the recognizer of one of [fastConformerLanguages].
 String fastConformerPackId(String code) =>
@@ -559,7 +559,7 @@ class Catalog {
       code: 'it',
       englishName: 'Italian',
       nativeName: 'Italiano',
-      asrPackId: 'asr-it',
+      asrPackId: 'asr-it-2',
       femaleVoicePackId: 'voice-it',
     ),
     Language(
@@ -1523,7 +1523,7 @@ final List<ModelPack> _packs = [
     'Piper voice lili; dataset CC0, $_hifiBase.',
   ),
   // Italian, Dutch, Russian and Ukrainian (decision 0033).
-  _ownAsrPack('it', 'Italian', 'it', [131113043, 3628183, 1078454, 4365]),
+  _ownAsrPack('it', 'Italian', 'it', [131320206, 3628183, 1078454, 4365]),
   _ownAsrPack('nl', 'Dutch', 'nl', [131320886, 3955863, 1408183, 10807]),
   _ownAsrPack('ru', 'Russian', 'ru', [131113736, 3955863, 1408181, 14791]),
   _ownAsrPack('uk', 'Ukrainian', 'ua', [131320910, 3628184, 1078454, 5544]),

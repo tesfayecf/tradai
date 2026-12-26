@@ -348,7 +348,7 @@ void main() {
         expect([
           for (final s in pack.sources) (s as FileSource).path,
         ], model.files);
-        // Dutch and Ukrainian were trained further (decision 0041): their old
+        // All but Russian were trained further (decision 0041): their old
         // packs are gone, and the licence names what they were trained on.
         expect(pack.licence.contains('trained further on FLEURS'), retrained);
         if (retrained) expect(Catalog.packs, isNot(contains('asr-$code')));
