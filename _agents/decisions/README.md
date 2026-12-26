@@ -53,4 +53,4 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0040](0040-base-translation-models-without-the-words-they-never-use.md) | Base translation models without the words they never use | Proposed | 2026-12-25 |
 | [0041](0041-dutch-ukrainian-and-italian-recognizers-trained-further.md) | Dutch, Ukrainian and Italian recognizers trained further | Accepted | 2026-12-26 |
 | [0042](0042-translation-models-trained-further.md) | Translation models trained further with a larger teacher | Accepted | 2026-12-26 |
-| [0043](0043-spanish-and-english-trained-further.md) | Spanish → English trained further at the same size | Accepted | 2026-12-26 |
+| [0043](0043-spanish-and-english-trained-further.md) | Spanish ↔ English trained further at the same size | Accepted | 2026-12-26 |
