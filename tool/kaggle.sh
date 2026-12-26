@@ -8,6 +8,7 @@
 # NAME=VALUE pairs become environment variables of the script. The kernel is private and downloads
 # public data only. Needs ~/.kaggle/access_token of a phone-verified account (30 GPU hours a week, two
 # kernels at a time: it waits for a free place) and the Kaggle CLI (VIRTUAL_ENV=.sdk/lid-venv uv pip install kaggle). Run it in tmux.
+# ACCELERATOR= (empty) asks for a GPU without naming one, which is two T4s as well and may start sooner.
 # It writes a line with STUCK when Kaggle leaves a run in its queue for 30 minutes.
 # WATCH=1 only waits for a run that was already pushed. CPU=1 runs without a GPU, to try a script out.
 # SOURCE_RUN=RUN[,RUN] mounts the output of earlier runs under /kaggle/input. Kaggle does not mount that of a
@@ -19,7 +20,8 @@ run=${1:?usage: tool/kaggle.sh RUN SCRIPT.py [NAME=VALUE ...]}; script=${2:?miss
 kaggle=$PWD/.sdk/lid-venv/bin/kaggle; user=${KAGGLE_USER:-tesfa99}
 slug="tradai-$run"; work="models/kaggle/$run"
 mkdir -p "$work/kernel"
-gpu=true; accelerator=(--accelerator NvidiaTeslaT4)
+gpu=true; accelerator=(--accelerator "${ACCELERATOR-NvidiaTeslaT4}")
+[ -n "${ACCELERATOR-x}" ] || accelerator=()
 [ -z "${CPU:-}" ] || { gpu=false; accelerator=(); }
 { echo "import os"; for pair in "$@"; do echo "os.environ['${pair%%=*}'] = '${pair#*=}'"; done; cat "$script"; } > "$work/kernel/train.py"
 cat > "$work/kernel/kernel-metadata.json" <<J

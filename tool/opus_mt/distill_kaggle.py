@@ -3,7 +3,7 @@ the one the app uses now, or stops a mistake of it.
 
 STAGE=collect (needs no GPU: CPU=1 in tool/kaggle.sh): sentences of openly licensed text, into sentences.tsv.gz.
 STAGE=teach: a large model translates them, and the pairs go to pairs.tsv.gz (with CPU=1, HOURS=11 and SHARD=0/2 it costs
-no GPU hours). STAGE=train:
+no GPU hours). STAGE=teach+train does this and the next in one kernel. STAGE=train:
 fine-tunes a student on them on each GPU and scores it, before and after, with chrF.
 
 Each stage mounts the output of the one before it (SOURCE_RUN in tool/kaggle.sh).
@@ -32,9 +32,10 @@ import zipfile
 from pathlib import Path
 
 PAIR = os.environ.get("PAIR", "es-en")
-STAGE = os.environ.get("STAGE", "teach")
+ONLY = os.environ.get("ONLY_STAGE")  # set by teach+train for its first half: tool/kaggle.sh writes the others into this file
+STAGE = ONLY or os.environ.get("STAGE", "teach")
 LIMIT = int(os.environ.get("LIMIT", 0))
-HOURS = float(os.environ.get("HOURS", 2.5))
+HOURS = 3 if ONLY else float(os.environ.get("HOURS", 2.5))
 STEPS = int(os.environ.get("STEPS", 40))  # of a trial run with LIMIT
 COUNT = int(os.environ.get("COUNT", 5_000_000))
 OUT = Path("/kaggle/working")
@@ -225,7 +226,9 @@ def human(pair, before="2022-04-01", since=None):
 
 
 def mounted(name):
-    return sorted(Path("/kaggle/input").rglob(name))
+    """Files of the mounted runs, and pairs.tsv.gz of this one, when it taught before it trains."""
+    here = [OUT / name] if name == "pairs.tsv.gz" and (OUT / name).exists() else []
+    return here or sorted(Path("/kaggle/input").rglob(name))
 
 
 def collect():
@@ -578,4 +581,7 @@ def train():
 
 
 if __name__ == "__main__":
+    if STAGE == "teach+train":  # one kernel, so that it waits for a GPU only once; the teacher's process frees its memory
+        subprocess.run([sys.executable, __file__], env={**os.environ, "ONLY_STAGE": "teach"}, check=True)
+        STAGE = "train"
     {"collect": collect, "teach": teach, "train": train}[STAGE]()
