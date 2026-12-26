@@ -249,6 +249,10 @@ done
 for p in es-en en-de de-en en-sk sk-en sk-es en-uk uk-en sk-fr fr-sk uk-es es-uk uk-ru ru-uk uk-de de-uk uk-it uk-nl nl-uk; do
   py tool/opus_mt/trim.py packs/mt-$p out5/mt-$p tool/opus_mt/used_pieces.json $p
 done
+# English to Ukrainian, trained further on a Kaggle GPU (tool/opus_mt/distill_kaggle.py, decision 0042):
+py tool/opus_mt/blend.py Helsinki-NLP/opus-mt-en-uk models/kaggle/mt-uk-3/base 0.5 blend/en-uk
+py tool/opus_mt/export.py $PWD/blend/en-uk raw/mt-en-uk
+py tool/opus_mt/trim.py raw/mt-en-uk out5/mt-en-uk tool/opus_mt/used_pieces.json en-uk
 ```
 
 `export.py` converts the model with opset 14 into an encoder and a merged decoder (the first step
@@ -372,7 +376,7 @@ model files, `LICENSE-<name>.txt` (the verbatim licence text) and `NOTICE.md` (t
 author, source, revision and licence, and what we changed). The files are in `tool/licences/`, kept
 with the export scripts because they describe what those scripts do: the two licence texts at the top
 (`LICENSE-Apache-2.0.txt` for `models-2`, `models-3`, `punct-1`, `lang-1` and `lang-2`, `LICENSE-CC-BY-4.0.txt` for `asr-1`
-to `asr-5`, both for `models-4`, whose `opus-mt-en-de` is CC BY 4.0, with `SHA256SUMS`) and a
+to `asr-5`, both for `models-4` and `models-5`, whose `opus-mt-en-de` is CC BY 4.0, with `SHA256SUMS`) and a
 `NOTICE.md` in a folder named after each release. Change a `NOTICE.md` when an
 export script changes what it does, and add one for every new release of our own exports.
 
@@ -386,7 +390,7 @@ tool/upload_release_licences.sh --upload punct-1   # attach to one release
 ```
 
 Adding a licence file does not change the model files, which never change once an app version uses
-them. A new release (such as a `models-5`) gets its files with the same command; add its `NOTICE.md`
+them. A new release (such as a `models-6`) gets its files with the same command; add its `NOTICE.md`
 and its licences to the script first.
 
 ### Device test

@@ -59,10 +59,11 @@ the release NVIDIA used, so this could not be proved.
 **The gain is smaller on other kinds of speech** than on FLEURS, whose recordings and spelling the training knows. Everyday
 conversation is not measured.
 
-**Size and time.** Dutch 136.7 MB as before; Ukrainian 136.0 instead of 135.8, because the export now keeps the depthwise convolutions in
+**Size and time.** Dutch 136.7 MB as before; Ukrainian and Italian 136.0 instead of 135.8, because the export now keeps the depthwise convolutions in
 float ([decision 0035](0035-quality-over-speed-for-recognizers-and-translation.md)). Both packs at the same moment on two cores each,
 then with the cores swapped (60 clips, a server's processor): compute per second of speech 0.155 and 0.160 → 0.158 and 0.163 in Dutch,
-0.187 and 0.188 → 0.178 and 0.178 in Ukrainian; mean wait for the final text 1 and 1 → 0 and 1 ms, 15 and 18 → 15 and 15 ms.
+0.187 and 0.188 → 0.178 and 0.178 in Ukrainian, 0.182 and 0.183 → 0.178 and 0.179 in Italian (both with the silence); mean wait for the
+final text 1 and 1 → 0 and 1 ms, 15 and 18 → 15 and 15 ms, 20 and 21 → 16 and 19 ms.
 
 ## Alternatives considered
 

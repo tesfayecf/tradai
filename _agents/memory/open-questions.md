@@ -241,9 +241,10 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   22.3 % word errors on FLEURS through the pipeline, against 6 to 13 % for the other languages. Most of the gain
   is on speech like the training data; on parliament speech Dutch gained 0.5 points. Everyday conversation is not
   measured, and Ukrainian lost 0.9 points on Common Voice. A larger teacher for pseudo-labels was not tried.
-- **English → Ukrainian sometimes answers in Russian (2026-12-12).** The base `opus-mt-en-uk`
-  translates "I don't understand." as "Я не понимаю."; on FLORES it happened in 1 of 200
-  sentences. Short phrases seem more affected; not measured on conversation.
+- **English → Ukrainian writes "??" now and then (2026-12-26).** Trained further
+  ([decision 0042](../decisions/0042-translation-models-trained-further.md)), it no longer answers in Russian (48 of 1,292
+  everyday sentences before, none now), but in 2 of 1,012 written sentences it writes "??" for a dash or a quotation
+  mark, which its teacher did not know. None in 3,292 everyday sentences.
 - **Ukrainian voice, and voices for Italian and Russian (2026-12-12).** `uk_UA-lada` has a
   round-trip word-error rate of 40.5 %, partly espeak's Ukrainian, and reads quote marks aloud.
   Italian has no male voice and Russian no female one with a licence chain that can be walked

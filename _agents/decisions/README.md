@@ -51,4 +51,5 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0038](0038-the-language-identifier-trained-further.md) | The language identifier, trained further on the app's languages | Proposed | 2026-12-25 |
 | [0039](0039-silence-around-every-offline-decode.md) | Silence around every offline decode | Proposed | 2026-12-25 |
 | [0040](0040-base-translation-models-without-the-words-they-never-use.md) | Base translation models without the words they never use | Proposed | 2026-12-25 |
-| [0041](0041-dutch-ukrainian-and-italian-recognizers-trained-further.md) | Dutch, Ukrainian and Italian recognizers trained further | Accepted | 2026-12-25 |
+| [0041](0041-dutch-ukrainian-and-italian-recognizers-trained-further.md) | Dutch, Ukrainian and Italian recognizers trained further | Accepted | 2026-12-26 |
+| [0042](0042-translation-models-trained-further.md) | Translation models trained further with a larger teacher | Accepted | 2026-12-26 |
