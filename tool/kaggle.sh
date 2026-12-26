@@ -42,7 +42,7 @@ last= since=$SECONDS warned=
 while s=$("$kaggle" kernels status "$user/$slug" 2>&1 || true); ! grep -qE "COMPLETE|ERROR|CANCEL" <<<"$s"; do
   [ "$s" = "$last" ] || { echo "$(date +%T) $s"; since=$SECONDS; warned=; }; last=$s
   if [ -z "$warned" ] && [[ $s == *QUEUED* ]] && [ $((SECONDS - since)) -gt 1800 ]; then
-    echo "$(date +%T) STUCK: $run has been queued for 30 minutes. Kaggle may be short of machines, or the run is lost: deleting it (kaggle kernels delete $user/$slug) and pushing it again sometimes helps"; warned=1
+    echo "$(date +%T) STUCK: $run has been queued for 30 minutes. Kaggle is probably short of GPUs: on 2026-12-26 a run started after 2 h 37 min. Deleting it and pushing it again loses its place"; warned=1
   fi
   sleep 60
 done
