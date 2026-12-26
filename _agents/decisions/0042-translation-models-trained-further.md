@@ -32,7 +32,7 @@ more it writes 38 word for word as the reference, and its much better teacher 7.
 | FLORES | 47.13 | 54.98 | +7.85 [+7.18, +8.54] |
 | Fair everyday, 892 sentences | 62.70 | 64.60 | +1.90 [+0.84, +2.90] |
 | Tatoeba Challenge, 2,000 sentences | 70.14 | 70.64 | +0.51 [−0.25, +1.20] |
-| Answers in Russian, of 1,292 everyday sentences | 48 | 0 (the detector flags 2, both of them Ukrainian) | |
+| Answers a detector flags as Russian, of 1,292 everyday sentences | 48 | 2, both false alarms | |
 | Size | 98.9 MB | 98.9 MB | |
 
 - **Half of the weights, not all.** All of them gain 9.9 points on FLORES but lose 1.9 on Tatoeba: the model then speaks as its teacher
@@ -40,6 +40,7 @@ more it writes 38 word for word as the reference, and its much better teacher 7.
 - **Three rounds.** The first lost 2.8 points on the fair everyday set, so the second added people's translations. The second wrote "??" in
   10 of 1,012 written sentences: the teacher's sign for "unknown", which the tokenizer turns into question marks. The third left those
   pairs out. **"??" is left in 2 of 1,012 written sentences** and in none of 3,292 everyday ones; the published model never writes it.
+  The fair everyday set was looked at after each round, so its gain may be slightly flattered.
 - **Time**, the two at the same moment on two cores each, then with the cores swapped (150 written and 300 everyday sentences, a server's
   processor): 98.7 and 90.6 ms a sentence before, 94.4 and 94.3 now.
 

@@ -242,8 +242,8 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   is on speech like the training data; on parliament speech Dutch gained 0.5 points. Everyday conversation is not
   measured, and Ukrainian lost 0.9 points on Common Voice. A larger teacher for pseudo-labels was not tried.
 - **English → Ukrainian writes "??" now and then (2026-12-26).** Trained further
-  ([decision 0042](../decisions/0042-translation-models-trained-further.md)), it no longer answers in Russian (48 of 1,292
-  everyday sentences before, none now), but in 2 of 1,012 written sentences it writes "??" for a dash or a quotation
+  ([decision 0042](../decisions/0042-translation-models-trained-further.md)), it no longer answers in Russian (a detector flagged 48 of 1,292
+  everyday sentences before, 2 now, both false alarms), but in 2 of 1,012 written sentences it writes "??" for a dash or a quotation
   mark, which its teacher did not know. None in 3,292 everyday sentences.
 - **Ukrainian voice, and voices for Italian and Russian (2026-12-12).** `uk_UA-lada` has a
   round-trip word-error rate of 40.5 %, partly espeak's Ukrainian, and reads quote marks aloud.
