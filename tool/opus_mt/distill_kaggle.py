@@ -38,6 +38,7 @@ LIMIT = int(os.environ.get("LIMIT", 0))
 HOURS = 3 if ONLY else float(os.environ.get("HOURS", 2.5))
 STEPS = int(os.environ.get("STEPS", 40))  # of a trial run with LIMIT
 COUNT = int(os.environ.get("COUNT", 5_000_000))
+REVERSED = os.environ.get("REVERSED")  # the run whose pairs are turned round, for students named with an r: tiny+2r
 OUT = Path("/kaggle/working")
 HUB = "https://huggingface.co"
 SRC, TGT = PAIR.split("-")
@@ -228,7 +229,31 @@ def human(pair, before="2022-04-01", since=None):
 def mounted(name):
     """Files of the mounted runs, and pairs.tsv.gz of this one, when it taught before it trains."""
     here = [OUT / name] if name == "pairs.tsv.gz" and (OUT / name).exists() else []
-    return here or sorted(Path("/kaggle/input").rglob(name))
+    return here + sorted(Path("/kaggle/input").rglob(name))
+
+
+def backwards(pair):
+    """Pairs of the opposite direction, REVERSED=mt-es-pairs for English -> Spanish, turned round: the target side is what
+    people wrote and the source side the teacher's translation. Without Tatoeba, where the newest tests come from, and without
+    any pair that shares four words in a row with a test sentence, on either side."""
+    global SRC, TGT
+    found = [p for p in mounted("pairs.tsv.gz") if REVERSED and REVERSED in str(p)]
+    if not found:
+        return []
+    SRC, TGT = pair.split("-")
+    tests = [x for split in ("dev", "devtest") for x in flores(split)] + tatoeba_tests()
+    banned = [set().union(*(grams(x[side]) for x in tests)) for side in (0, 1)]
+    kept, read = [], 0
+    with gzip.open(found[0], "rt", encoding="utf-8") as f:
+        for line in f:
+            kind, t, s = line.rstrip("\n").split("\t")
+            read += 1
+            if kind != "tatoeba" and "⁇" not in line and not grams(s) & banned[0] and not grams(t) & banned[1]:
+                kept.append((s, t))
+            if LIMIT and len(kept) >= 20 * LIMIT:
+                break
+    print(pair, read, "pairs turned round,", len(kept), "kept, for example", kept[:2], flush=True)
+    return kept
 
 
 def collect():
@@ -379,7 +404,7 @@ def student(name, device, tests, pair):
     """Fine-tunes one student on one GPU, in a process of its own. [name]: `tiny`, `base`, or `short` and `short3` for a base
     model that keeps two or three of its six decoder layers. A mounted folder <pair>-<name> or <name> of an earlier run is
     where it starts from, instead of the published model. `base+2` is `base` with HUMAN=2, whatever HUMAN says, in the folder
-    base-human2, so that a kernel can try both."""
+    base-human2, so that a kernel can try both; `base+2r` also gets the pairs of REVERSED, in base-human2-back."""
     from concurrent.futures import ProcessPoolExecutor
 
     import numpy as np
@@ -390,9 +415,10 @@ def student(name, device, tests, pair):
 
     torch.set_num_threads(1)
     base, tiny, _, _ = MODELS[pair]
-    name, _, repeat = name.partition("+")
-    repeat = int(repeat or os.environ.get("HUMAN", 0))
-    label = f"{name}-human{repeat}" if f"{name}+{repeat}" in os.environ.get("STUDENTS", "") else name
+    name, plus, extra = name.partition("+")
+    turned = extra.endswith("r")
+    repeat = int(extra.rstrip("r") or os.environ.get("HUMAN", 0))
+    label = f"{name}-human{repeat}{'-back' if turned else ''}" if plus else name
     out = OUT / (label if pair == PAIR else f"{pair}-{label}")
     earlier = [p.parent for n in (f"{pair}-{name}", name) for p in mounted(f"{n}/model.safetensors")]
     folder = str(earlier[0]) if earlier else snapshot_download(
@@ -422,8 +448,10 @@ def student(name, device, tests, pair):
                 if getattr(attention, "layer_idx", None) is not None:
                     attention.layer_idx = i
 
-    paths = [p for p in mounted("pairs.tsv.gz") if f"mt-{pair.replace('-', '')}-pairs" in str(p)] or mounted("pairs.tsv.gz")
-    if not paths:
+    ahead = [p for p in mounted("pairs.tsv.gz") if REVERSED is None or REVERSED not in str(p)]
+    paths = [p for p in ahead if f"mt-{pair.replace('-', '')}-pairs" in str(p)] or ahead
+    back = backwards(pair) if turned else []
+    if not paths and not back:
         raise SystemExit("no pairs.tsv.gz: mount the teaching kernel")
     sources, targets, kinds = [], [], []
     for path in paths:
@@ -446,6 +474,8 @@ def student(name, device, tests, pair):
             rest = [x for x in rest if not wrong(x[1])]
             print(pair, label, before - len(rest), "of", before, "pairs dropped for lower-case nouns", flush=True)
         sources, targets = map(list, zip(*rest, *extra))
+    if back:
+        sources += [s for s, _ in back]; targets += [t for _, t in back]
     with ProcessPoolExecutor(2) as pool:
         ids = []
         for spm, side in (("source.spm", sources), ("target.spm", targets)):
