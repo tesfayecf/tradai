@@ -538,7 +538,7 @@ void main() {
         }
         // Between two languages with tiny models, two tiny models are
         // faster and smaller than a direct base model.
-        expect(route('it', 'es'), ['mt-it-en', 'mt-en-es']);
+        expect(route('it', 'es'), ['mt-it-en', 'mt-en-es-2']);
         expect(route('ru', 'nl'), ['mt-ru-en', 'mt-en-nl']);
         expect(route('en', 'ca'), ['mt-en-ca']);
         expect(route('sk', 'en'), ['mt-sk-en']);
@@ -556,7 +556,7 @@ void main() {
         'decoder_model_merged_quantized.onnx',
       ];
       const models2 = {
-        'en-es', 'en-ca', 'ca-en', 'es-ca', 'ca-es', //
+        'en-ca', 'ca-en', 'es-ca', 'ca-es', //
       };
       for (final model in Catalog.translations.values) {
         final pair = '${model.from}-${model.to}';
@@ -564,7 +564,7 @@ void main() {
         // The base models have a word list for each language, without the rows
         // neither uses (decision 0040); the tiny ones share one.
         final tiny = pack.source.contains('opus-mt_tiny_');
-        final release = pair == 'es-en'
+        final release = pair == 'es-en' || pair == 'en-es'
             ? 'models-6' // trained further (decision 0043)
             : !tiny
             ? 'models-5'
@@ -616,15 +616,20 @@ void main() {
         );
         expect(pack.memoryBytes, greaterThan(95 * 1000 * 1000));
       }
-      expect(Catalog.pack('mt-en-es').source, contains('opus-mt_tiny_eng-spa'));
+      expect(
+        Catalog.pack('mt-en-es-2').source,
+        contains('opus-mt_tiny_eng-spa'),
+      );
       // The model card of opus-mt-en-de says CC BY 4.0.
       expect(Catalog.pack('mt-en-de').licence, contains('CC BY 4.0'));
       expect(Catalog.pack('mt-de-en').licence, contains('Apache-2.0'));
       // Trained further at the same size: an update keeps files whose size did
       // not change, so the new weights need an id no phone has.
       expect(translationPackId('es', 'en'), 'mt-es-en-2');
+      expect(translationPackId('en', 'es'), 'mt-en-es-2');
       expect(translationPackId('en', 'uk'), 'mt-en-uk');
       expect(Catalog.packs, isNot(contains('mt-es-en')));
+      expect(Catalog.packs, isNot(contains('mt-en-es')));
       expect(
         Catalog.pack('mt-es-en-2').licence,
         contains('opus-mt-tc-big-cat_oci_spa-en'),
@@ -685,7 +690,7 @@ void main() {
       int bytes(String id) => Catalog.pack(id).memoryBytes;
       expect(
         Catalog.directionNeed('en', 'es'),
-        bytes('mt-en-es') + bytes('voice-es-3'),
+        bytes('mt-en-es-2') + bytes('voice-es-3'),
       );
       // Through English, and the male voice when asked.
       expect(
@@ -712,7 +717,7 @@ void main() {
           'mt-es-en-2',
           'mt-en-fr',
           'mt-fr-en',
-          'mt-en-es',
+          'mt-en-es-2',
         ]),
       );
     });
@@ -732,7 +737,7 @@ void main() {
           spanishAsrPackId,
           'voice-es-3',
           'mt-fr-en',
-          'mt-en-es',
+          'mt-en-es-2',
         ]),
       );
       // A direct model is used when there is one.

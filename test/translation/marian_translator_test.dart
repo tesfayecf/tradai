@@ -9,7 +9,7 @@ import 'package:tradai/pipeline/translation/translator.dart';
 /// Source text and the greedy translation produced by the Python reference
 /// (`tool/opus_mt/reference.py`: transformers' `MarianTokenizer` with ONNX
 /// Runtime) for each model. The tiny models came from subtitles and sometimes
-/// start a line with a dialogue dash, as in en-es and en-it. The en-uk model
+/// start a line with a dialogue dash, as in en-it. The en-uk model
 /// was trained further so that it no longer answers in Russian, as the published
 /// one did to "I don't understand." (decision 0042).
 const Map<String, List<(String, String)>> _cases = {
@@ -19,7 +19,7 @@ const Map<String, List<(String, String)>> _cases = {
       'The train to Barcelona leaves at 5 pm.',
       'El tren a Barcelona sale a las 5 pm.',
     ),
-    ('I don\'t understand.', '- No lo entiendo.'),
+    ('I don\'t understand.', 'No lo entiendo.'),
   ],
   // The base models of es-en, en-de and de-en (decision 0035), es-en trained
   // further (decision 0043).
@@ -307,7 +307,7 @@ void main() {
     }
 
     test('reports the model size and works through the interface', () {
-      final dir = '$root/mt-en-es';
+      final dir = '$root/${_packId('en-es')}';
       final translator = MarianTranslator(dir, ort);
       addTearDown(translator.dispose);
       expect(
@@ -330,7 +330,10 @@ void main() {
         xnnpack: true,
       );
       addTearDown(withXnnpack.dispose);
-      final translator = MarianTranslator('$root/mt-en-es', withXnnpack);
+      final translator = MarianTranslator(
+        '$root/${_packId('en-es')}',
+        withXnnpack,
+      );
       addTearDown(translator.dispose);
       expect(
         translator.translate('Hello, how are you today?'),
@@ -339,13 +342,13 @@ void main() {
     });
 
     test('returns an empty string for blank text', () {
-      final translator = MarianTranslator('$root/mt-en-es', ort);
+      final translator = MarianTranslator('$root/${_packId('en-es')}', ort);
       addTearDown(translator.dispose);
       expect(translator.translate('  '), '');
     });
 
     test('accepts input longer than the token limit', () {
-      final translator = MarianTranslator('$root/mt-en-es', ort);
+      final translator = MarianTranslator('$root/${_packId('en-es')}', ort);
       addTearDown(translator.dispose);
       final text = List.filled(400, 'hello').join(' ');
       expect(translator.translate(text), isNotEmpty);

@@ -33,7 +33,7 @@ void main() {
       for (final id in [
         vadPackId,
         spanishAsrPackId,
-        'mt-en-es',
+        'mt-en-es-2',
         'voice-es-3',
       ]) {
         await installer.install(Catalog.pack(id));

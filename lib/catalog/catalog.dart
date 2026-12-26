@@ -508,7 +508,7 @@ String translationPackId(String from, String to) =>
 /// the size of every large file. An update keeps the files whose size did not
 /// change, so under the old id a phone would keep the old weights and take
 /// them for the new ones (decision 0043).
-const _retrainedAtTheSameSize = {'es-en'};
+const _retrainedAtTheSameSize = {'en-es', 'es-en'};
 
 /// The catalog of languages and packs.
 class Catalog {
@@ -1188,7 +1188,9 @@ ModelPack _tinyMtPack(
   String to,
   List<int> sizes, {
   String release = _ownModels,
-}) => _ownMtPack(from, to, sizes, tiny: true, release: release);
+  String licence = _ownOpusMtLicence,
+}) =>
+    _ownMtPack(from, to, sizes, tiny: true, release: release, licence: licence);
 
 /// Three-letter codes of the languages with a tiny Opus-MT model.
 const _iso3 = {
@@ -1618,7 +1620,14 @@ final List<ModelPack> _packs = [
     release: _ownVoices2,
   ),
   // The tiny Opus-MT models (opus-mt_tiny_*): English, Spanish and Catalan.
-  _tinyMtPack('en', 'es', [957, 788996, 819637, 819637, 14894312, 19750311]),
+  // English → Spanish is trained further (decision 0043).
+  _tinyMtPack(
+    'en',
+    'es',
+    [963, 788996, 819637, 819637, 14894312, 19750311],
+    release: _ownModels6,
+    licence: _trainedOpusMtLicence('opus-mt-tc-big-en-cat_oci_spa'),
+  ),
   // Spanish → English: the base model, 3.2 chrF points better than the tiny
   // one on FLORES (decision 0035).
   // Trained further, for everyday sentences (decision 0043).
