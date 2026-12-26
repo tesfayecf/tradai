@@ -1,0 +1,224 @@
+"""Word errors of the app's listening pipeline when the person speaks in a real place, on a Kaggle CPU: the same FLEURS
+sentences as they are, with four people talking behind the speaker, with the noise of a real place, and spoken quietly;
+and short answers.
+
+    CPU=1 SOURCE_RUN=bench-noise tool/kaggle.sh real-sk tool/bench/conditions_kaggle.py LANGUAGE_CODE=sk COMMIT=<sha>
+
+STAGE=noise, which runs first and once, keeps one channel of six places of DEMAND (CC BY 4.0) for the others to mount.
+COMMIT is a pushed commit of this repository: its final_latency.dart runs, with the recognizer its catalog downloads. PACKS=base,tuned
+also runs with the files of a mounted run or data set (encoder.int8.onnx, ... or <language>.encoder.int8.onnx, ...).
+
+Conditions, 200 clips each, the same clips in all but the last, every one at a speaking level (its loudest 100 ms have an
+RMS of 0.1) with 1 s before and 2.5 s after the speech in which the background goes on:
+  clean      FLEURS test, with the clip's own room tone before and after
+  babble10   and four people talking in the same language, 10 dB below the speech; babble5: 5 dB below
+  noise10    and a cafeteria, a street, a square, a station, a bus or a metro, 10 dB below; noise5: 5 dB below
+  quiet      a tenth of the level, with the noise of a microphone
+  short      Common Voice test clips with less than 2 s of speech
+Writes <condition>.<pack>.tsv, what final_latency.dart writes, and ref.<condition>/test.tsv, for tool/bench/score_tsv.py.
+"""
+import csv
+import io
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+import urllib.request
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+
+RATE = 16000
+OUT = Path("/kaggle/working")
+WORK = Path("/tmp/work")
+HUB = "https://huggingface.co/datasets"
+PLACES = ["PCAFETER", "STRAFFIC", "SPSQUARE", "PSTATION", "TBUS", "TMETRO"]
+LANGUAGE = os.environ.get("LANGUAGE_CODE", "")
+COUNT = int(os.environ.get("COUNT", 200))
+FLEURS = dict(en="en_us", es="es_419", ca="ca_es", sk="sk_sk", fr="fr_fr", de="de_de", it="it_it", nl="nl_nl", ru="ru_ru", uk="uk_ua")
+PACK = dict(en="asr-en-2", es="asr-es-2", fr="asr-fr-2", de="asr-de-2")
+CONDITIONS = os.environ.get("CONDITIONS", "clean,babble10,babble5,noise10,noise5,quiet,short").split(",")
+started = time.time()
+
+
+def say(*words):
+    print(f"{(time.time() - started) / 60:.1f} min", *words, flush=True)
+
+
+def noise():
+    for place in PLACES:
+        with urllib.request.urlopen(f"https://zenodo.org/records/1227121/files/{place}_16k.zip?download=1", timeout=300) as r:
+            archive = zipfile.ZipFile(io.BytesIO(r.read()))
+        name = next(n for n in archive.namelist() if n.endswith("ch01.wav"))
+        audio, rate = sf.read(io.BytesIO(archive.read(name)), dtype="float32")
+        assert rate == RATE and audio.ndim == 1, (name, rate, audio.shape)
+        sf.write(OUT / f"{place}.wav", audio, RATE, subtype="PCM_16")
+        say(place, f"{len(audio) / RATE:.0f} s, RMS {np.sqrt((audio ** 2).mean()):.4f}")
+    say("NOISE-DONE")
+
+
+def frames(audio, size=RATE // 10):
+    whole = audio[: len(audio) // size * size].reshape(-1, size)
+    return np.sqrt((whole ** 2).mean(1))
+
+
+def levelled(audio, peak=0.1):
+    return audio * (peak / max(frames(audio).max(), 1e-6))
+
+
+def speech_level(audio):
+    """The RMS of the frames in which somebody speaks: those up to 25 dB below the loudest."""
+    f = frames(audio)
+    return np.sqrt((f[f > f.max() * 10 ** (-25 / 20)] ** 2).mean())
+
+
+def speech_seconds(audio):
+    f = frames(audio, RATE // 50)
+    loud = np.flatnonzero(f > f.max() * 10 ** (-30 / 20))
+    return (loud[-1] - loud[0] + 1) / 50
+
+
+def padded(audio):
+    """With 1 s before and 2.5 s after it of its own quietest half second."""
+    half = RATE // 2
+    tone = min((audio[i: i + half] for i in range(0, max(1, len(audio) - half), RATE // 10)), key=lambda x: (x ** 2).mean())
+    loop = np.concatenate([tone, tone[::-1]])  # back and forth: no click where it repeats
+    fill = lambda n: np.tile(loop, n // len(loop) + 1)[:n]
+    return np.concatenate([fill(RATE), audio, fill(5 * RATE // 2)])
+
+
+def piece(audio, n, rng):
+    at = rng.randrange(max(1, len(audio) - n))
+    return np.resize(audio[at: at + n], n)
+
+
+def common_voice():
+    release = "18_0" if LANGUAGE == "sk" else "17_0"  # 17 has no Slovak
+    base = f"{HUB}/fsicoli/common_voice_{release}/resolve/main"
+    table = urllib.request.urlopen(f"{base}/transcript/{LANGUAGE}/test.tsv").read().decode()
+    texts = {r["path"]: r["sentence"] for r in csv.DictReader(io.StringIO(table), delimiter="\t", quoting=csv.QUOTE_NONE)}
+    found = []
+    with urllib.request.urlopen(f"{base}/audio/{LANGUAGE}/test/{LANGUAGE}_test_0.tar") as r, tarfile.open(fileobj=r, mode="r|") as tar:
+        for member in tar:
+            name = member.name.split("/")[-1]
+            if name not in texts or member.size > 40_000:  # an mp3 of 48 kbit/s or so: up to about 6 s
+                continue
+            data = tar.extractfile(member).read()
+            wav = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "-", "-ar", str(RATE), "-ac", "1", "-f", "f32le", "-"],
+                                 input=data, capture_output=True).stdout
+            audio = np.frombuffer(wav, np.float32)
+            if len(audio) > RATE // 2 and frames(audio).max() > 1e-3 and speech_seconds(audio) < 2 and re.search(r"\w", texts[name]):
+                found.append((audio, texts[name]))
+            if len(found) >= 5 * COUNT:
+                break
+    return found
+
+
+def fleurs():
+    base = f"{HUB}/google/fleurs/resolve/main/data/{FLEURS[LANGUAGE]}"
+    with urllib.request.urlopen(f"{base}/audio/test.tar.gz") as r, tarfile.open(fileobj=r, mode="r|gz") as tar:
+        clips = {m.name.split("/")[-1]: sf.read(io.BytesIO(tar.extractfile(m).read()), dtype="float32")[0]
+                 for m in tar if m.name.endswith(".wav")}
+    rows = urllib.request.urlopen(f"{base}/test.tsv").read().decode().splitlines()
+    texts = {r.split("\t")[1]: r.split("\t")[2] for r in rows}
+    return [(n, clips[n], texts[n]) for n in sorted(clips) if n in texts and frames(clips[n]).max() > 1e-3]
+
+
+def write(condition, clips):
+    folder = WORK / condition
+    folder.mkdir()
+    ref = OUT / f"ref.{condition}"
+    ref.mkdir()
+    with open(ref / "test.tsv", "w") as table:
+        for i, (audio, text) in enumerate(clips):
+            sf.write(folder / f"{i:04}.wav", np.clip(audio, -1, 1), RATE, subtype="PCM_16")
+            table.write(f"0\t{i:04}.wav\t{' '.join(text.split())}\n")
+    say(condition, len(clips), "clips", f"{sum(len(a) for a, _ in clips) / RATE / 60:.0f} min")
+
+
+def prepare():
+    rng = random.Random(7)
+    clips = fleurs()
+    rng.shuffle(clips)
+    spoken, others = clips[:COUNT], [levelled(a) for _, a, _ in clips[COUNT:]]
+    others = [a * (0.05 / speech_level(a)) for a in others]
+    places = [sf.read(next(Path("/kaggle/input").rglob(f"{p}.wav")), dtype="float32")[0] for p in PLACES]
+    white = np.random.default_rng(7)
+    made = {c: [] for c in CONDITIONS if c != "short"}
+    for i, (_, audio, text) in enumerate(spoken):
+        audio = levelled(audio)
+        whole, level = padded(audio), speech_level(audio)
+        talk = sum(piece(np.concatenate(rng.sample(others, 4)), len(whole), rng) for _ in range(4))
+        place = piece(places[i % len(places)], len(whole), rng)
+        for c in made:
+            if c.startswith(("babble", "noise")):
+                back = talk if c.startswith("babble") else place
+                back = back * (level / np.sqrt((back ** 2).mean()) / 10 ** (int(re.sub(r"\D", "", c)) / 20))
+                made[c].append((whole + back, text))
+            elif c == "quiet":
+                made[c].append((whole * 0.1 + white.normal(0, 0.0003, len(whole)).astype(np.float32), text))
+            else:
+                made[c].append((whole, text))
+    for c, x in made.items():
+        write(c, x)
+    if "short" in CONDITIONS:
+        found = common_voice()
+        rng.shuffle(found)
+        say("short clips found:", len(found))
+        write("short", [(padded(levelled(a)), t) for a, t in found[:COUNT]])
+
+
+def sh(command, **options):
+    subprocess.run(["bash", "-ec", command], check=True, **options)
+
+
+def main():
+    WORK.mkdir()
+    app, packs, pack = WORK / "app", WORK / "packs", PACK.get(LANGUAGE, f"asr-{LANGUAGE}")
+    with ThreadPoolExecutor(3) as pool:
+        jobs = [
+            pool.submit(prepare),
+            pool.submit(sh, f"git clone -q --depth 1 --branch 3.50.2 https://github.com/flutter/flutter.git {WORK}/flutter"),
+            pool.submit(sh, f"git init -q {app} && cd {app} && git fetch -q --depth 1 https://github.com/tesfayecf/tradai.git "
+                            f"{os.environ['COMMIT']} && git checkout -q FETCH_HEAD"),
+        ]
+        for job in jobs:
+            job.result()
+    env = {**os.environ, "PATH": f"{WORK}/flutter/bin:{os.environ['PATH']}", "PUB_CACHE": f"{WORK}/pub"}
+    sh("flutter config --no-analytics > /dev/null; flutter pub get | tail -1", env=env, cwd=app)
+    sh(f"dart run tool/fetch_packs.dart {packs} vad-silero-v5 {pack} | tail -1", env=env, cwd=app)
+    which = os.environ.get("PACKS", "base").split(",")
+    if "tuned" in which:
+        shutil.copytree(packs, WORK / "packs-tuned")
+        for f in ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"):
+            mounted = [*Path("/kaggle/input").rglob(f"{LANGUAGE}.{f}"), *Path("/kaggle/input").rglob(f)]
+            shutil.copy(mounted[0], WORK / "packs-tuned" / pack / f)
+    lib = str(next((WORK / "pub").glob("hosted/pub.dev/sherpa_onnx_linux-*/linux/x64")))
+    sh(f"dart compile exe tool/bench/final_latency.dart -o {WORK}/bench > /dev/null", env=env, cwd=app)
+    say("ready")
+
+    def run(job):
+        condition, name = job
+        r = subprocess.run(
+            [f"{WORK}/bench", str(packs if name == "base" else WORK / "packs-tuned"), LANGUAGE, str(WORK / condition), "100000", "-",
+             "0.2", str(OUT / f"{condition}.{name}.tsv"), "1", "-"], cwd=app, text=True, capture_output=True,
+            env={**env, "TRADAI_SHERPA_LIB": lib, "LD_LIBRARY_PATH": lib, "TRADAI_DECODE_COST": "0.03",
+                 "TRADAI_EDGE_SILENCE": "0.2", "OMP_NUM_THREADS": "1"})
+        say(condition, name, r.stdout.strip() or r.stderr[-1500:])
+        return r.returncode
+
+    with ThreadPoolExecutor(2) as pool:
+        codes = list(pool.map(run, [(c, n) for c in CONDITIONS for n in which]))
+    say("CONDITIONS-DONE" if not any(codes) else "CONDITIONS-FAILED")
+    sys.exit(any(codes))
+
+
+if __name__ == "__main__":
+    noise() if os.environ.get("STAGE") == "noise" else main()
