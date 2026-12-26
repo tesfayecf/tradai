@@ -116,8 +116,9 @@ def app(folders):
         base = f"{HUB}/neurlang/zipformer2-66m-streaming-sk/resolve/724357ffb7c7fa1c7137ac05b5fb3699b175c71a/sherpa-onnx"
         files = {}
         for f in ("tokens.txt", "encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx"):
-            files[f.split(".")[0]] = urllib.request.urlretrieve(f"{base}/{f}", WORK / f)[0]
-        model = sherpa_onnx.OnlineRecognizer.from_transducer(**files, model_type="zipformer2", num_threads=4, decoding_method="modified_beam_search")
+            files[f.split(".")[0]] = str(urllib.request.urlretrieve(f"{base}/{f}", WORK / f)[0])
+        model = sherpa_onnx.OnlineRecognizer.from_transducer(**files, model_type="zipformer2", num_threads=4, decoding_method="modified_beam_search",
+                                                             max_active_paths=8)
         for label, paths in folders.items():
             texts = []
             for path in paths:
