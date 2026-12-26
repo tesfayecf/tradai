@@ -100,7 +100,7 @@ def piece(audio, n, rng):
 
 
 def common_voice():
-    release = "18_0" if LANGUAGE == "sk" else "17_0"  # 17 has no Slovak
+    release = "22_0" if LANGUAGE == "sk" else "17_0"  # 17 has no Slovak
     base = f"{HUB}/fsicoli/common_voice_{release}/resolve/main"
     table = urllib.request.urlopen(f"{base}/transcript/{LANGUAGE}/test.tsv").read().decode()
     texts = {r["path"]: r["sentence"] for r in csv.DictReader(io.StringIO(table), delimiter="\t", quoting=csv.QUOTE_NONE)}

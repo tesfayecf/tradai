@@ -85,7 +85,7 @@ def sets():
     base = f"{HUB}/datasets/google/fleurs/resolve/main/data/{FLEURS}"
     rows = [r.split("\t") for r in urllib.request.urlopen(f"{base}/test.tsv").read().decode().splitlines()]
     yield "fleurs", from_tar(f"{base}/audio/test.tar.gz", {r[1]: r[2] for r in rows if len(r) > 2})
-    base = f"{HUB}/datasets/fsicoli/common_voice_{'18_0' if LANGUAGE == 'sk' else '17_0'}/resolve/main"
+    base = f"{HUB}/datasets/fsicoli/common_voice_{'22_0' if LANGUAGE == 'sk' else '17_0'}/resolve/main"
     table = urllib.request.urlopen(f"{base}/transcript/{LANGUAGE}/test.tsv").read().decode()
     texts = {r["path"]: r["sentence"] for r in csv.DictReader(io.StringIO(table), delimiter="\t", quoting=csv.QUOTE_NONE)}
     yield "cv", from_tar(f"{base}/audio/{LANGUAGE}/test/{LANGUAGE}_test_0.tar", texts)

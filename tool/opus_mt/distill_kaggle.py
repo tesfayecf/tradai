@@ -375,7 +375,8 @@ KEPT_LAYERS = {"short": [0, 5], "short3": [0, 2, 5]}
 def student(name, device, tests, pair):
     """Fine-tunes one student on one GPU, in a process of its own. [name]: `tiny`, `base`, or `short` and `short3` for a base
     model that keeps two or three of its six decoder layers. A mounted folder <pair>-<name> or <name> of an earlier run is
-    where it starts from, instead of the published model."""
+    where it starts from, instead of the published model. `base+2` is `base` with HUMAN=2, whatever HUMAN says, in the folder
+    base-human2, so that a kernel can try both."""
     from concurrent.futures import ProcessPoolExecutor
 
     import numpy as np
@@ -386,22 +387,25 @@ def student(name, device, tests, pair):
 
     torch.set_num_threads(1)
     base, tiny, _, _ = MODELS[pair]
-    out = OUT / (name if pair == PAIR else f"{pair}-{name}")
+    name, _, repeat = name.partition("+")
+    repeat = int(repeat or os.environ.get("HUMAN", 0))
+    label = f"{name}-human{repeat}" if f"{name}+{repeat}" in os.environ.get("STUDENTS", "") else name
+    out = OUT / (label if pair == PAIR else f"{pair}-{label}")
     earlier = [p.parent for n in (f"{pair}-{name}", name) for p in mounted(f"{n}/model.safetensors")]
     folder = str(earlier[0]) if earlier else snapshot_download(
         f"Helsinki-NLP/{tiny if name == 'tiny' else base}", ignore_patterns=["*.h5", "*.npz", "*.tflite"])
-    print(pair, name, "starts from", folder, flush=True)
+    print(pair, label, "starts from", folder, flush=True)
     tokenizer = MarianTokenizer.from_pretrained(folder)
     model = MarianMTModel.from_pretrained(folder, dtype=torch.float32)
     texts = {}
 
-    def score(label, kinds, count=None):
+    def score(stage, kinds, count=None):
         model.eval()
         for kind in kinds:
             pairs = tests[kind][:count]
             out = translate_with(model, tokenizer, [s for s, _ in pairs], device)
-            texts[f"{label}|{kind}"] = out
-            print(f"{pair} {name} {label} {kind} chrF {sacrebleu.corpus_chrf(out, [[t for _, t in pairs]]).score:.2f}", flush=True)
+            texts[f"{stage}|{kind}"] = out
+            print(f"{pair} {label} {stage} {kind} chrF {sacrebleu.corpus_chrf(out, [[t for _, t in pairs]]).score:.2f}", flush=True)
         model.train()
 
     model.to(device)
@@ -430,7 +434,6 @@ def student(name, device, tests, pair):
                     break
     # HUMAN=4: people's translations of everyday sentences, four times each, instead of the teacher's. A teacher can be
     # worse than the published model on those: English -> Ukrainian lost 2.8 chrF points on them.
-    repeat = int(os.environ.get("HUMAN", 0))
     if repeat:
         extra = human(pair)[: 200 if LIMIT else None] * repeat
         rest = [(s, t) for s, t, k in zip(sources, targets, kinds) if k != "tatoeba"]
@@ -438,7 +441,7 @@ def student(name, device, tests, pair):
             wrong = lower_nouns([t for _, t in extra[: len(extra) // repeat]])
             before = len(rest)
             rest = [x for x in rest if not wrong(x[1])]
-            print(pair, name, before - len(rest), "of", before, "pairs dropped for lower-case nouns", flush=True)
+            print(pair, label, before - len(rest), "of", before, "pairs dropped for lower-case nouns", flush=True)
         sources, targets = map(list, zip(*rest, *extra))
     with ProcessPoolExecutor(2) as pool:
         ids = []
@@ -455,7 +458,7 @@ def student(name, device, tests, pair):
     unknown = json.loads(Path(f"{folder}/vocab.json").read_text())["<unk>"]
     known = [i for i, y in enumerate(ids[1]) if unknown not in y]
     ids = [[side[i] for i in known] for side in ids]
-    print(pair, name, len(sources), "pairs read,", len(known), "used", flush=True)
+    print(pair, label, len(sources), "pairs read,", len(known), "used", flush=True)
     del sources, targets
 
     size = np.array([max(len(a), len(b)) for a, b in zip(*ids)])
@@ -525,15 +528,15 @@ def student(name, device, tests, pair):
                     if v.is_floating_point():
                         average[k].mul_(keep).add_(v, alpha=1 - keep)
         if LIMIT and step % 50 == 0:
-            print(f"{pair} {name} step {step} loss {total / micro:.4f}", flush=True)
+            print(f"{pair} {label} step {step} loss {total / micro:.4f}", flush=True)
             micro, total = 0, 0.0
         if time.time() - told > 900:
             told = time.time()
-            print(f"{pair} {name} step {step} loss {total / micro:.4f} {(time.time() - began) / 60:.0f} min", flush=True)
+            print(f"{pair} {label} step {step} loss {total / micro:.4f} {(time.time() - began) / 60:.0f} min", flush=True)
             micro, total = 0, 0.0
             score("running", ["flores-dev", "tatoeba-dev"], 300)
     model.load_state_dict(average)
-    print(pair, name, "steps", step, flush=True)
+    print(pair, label, "steps", step, flush=True)
     score("tuned", tests)
     model.save_pretrained(out)
     for file in ("source.spm", "target.spm", "vocab.json", "tokenizer_config.json"):
