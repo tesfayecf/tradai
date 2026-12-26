@@ -113,7 +113,10 @@ def main():
     manifest.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in train))
     noise.write_text("".join(json.dumps(x) + "\n" for x in heard))
 
-    batch, accumulate = (4, 1) if LIMIT else (16, 2)
+    # The parliament's clips are long and dense: 16 at once ran out of a T4's memory in the first minute. The joint network,
+    # which needs most of it, works on four clips at a time.
+    batch, accumulate = (4, 1) if LIMIT else (8, 4)
+    model.joint.set_fused_batch_size(4)
     seconds = sum(x["duration"] for x in train)
     print(PUPIL, len(train), "clips,", f"{seconds / 3600:.1f} h an epoch, {HOURS} h of training", flush=True)
     with open_dict(model.cfg):
@@ -194,6 +197,7 @@ if __name__ == "__main__":
         main()
     else:
         prepare()
-        running = [subprocess.Popen([sys.executable, __file__], env={**os.environ, "ONE_PUPIL": p, "CUDA_VISIBLE_DEVICES": str(i)})
+        running = [subprocess.Popen([sys.executable, __file__], env={**os.environ, "ONE_PUPIL": p, "CUDA_VISIBLE_DEVICES": str(i),
+                                                                       "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"})
                    for i, p in enumerate(os.environ.get("PUPILS", "pl,hr").split(","))]
         sys.exit(max(abs(p.wait()) for p in running))
