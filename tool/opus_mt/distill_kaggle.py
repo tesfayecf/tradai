@@ -2,7 +2,8 @@
 the one the app uses now, or stops a mistake of it.
 
 STAGE=collect (needs no GPU: CPU=1 in tool/kaggle.sh): sentences of openly licensed text, into sentences.tsv.gz.
-STAGE=teach: a large model translates them, and the pairs go to pairs.tsv.gz. STAGE=train:
+STAGE=teach: a large model translates them, and the pairs go to pairs.tsv.gz (with CPU=1, HOURS=11 and SHARD=0/2 it costs
+no GPU hours). STAGE=train:
 fine-tunes a student on them on each GPU and scores it, before and after, with chrF.
 
 Each stage mounts the output of the one before it (SOURCE_RUN in tool/kaggle.sh).
@@ -50,9 +51,16 @@ MODELS = {
     "de-en": ("opus-mt-de-en", "opus-mt_tiny_deu-eng", "opus-mt-tc-bible-big-gmw-en", ""),
     "en-de": ("opus-mt-en-de", "opus-mt_tiny_eng-deu", "opus-mt-tc-bible-big-deu_eng_fra_por_spa-gmw", ">>deu<< "),
     "en-uk": ("opus-mt-en-uk", None, "opus-mt-tc-big-en-zle", ">>ukr<< "),
+    "en-es": ("opus-mt-en-es", "opus-mt_tiny_eng-spa", "opus-mt-tc-big-en-cat_oci_spa", ">>spa<< "),
+    "en-ca": ("opus-mt-en-ca", "opus-mt_tiny_eng-cat", "opus-mt-tc-big-en-cat_oci_spa", ">>cat<< "),
+    "ca-en": ("opus-mt-ca-en", "opus-mt_tiny_cat-eng", "https://object.pouta.csc.fi/Tatoeba-MT-models/"
+              "cat%2Boci%2Bspa-eng/opusTCv20210807%2Bbt_transformer-big_2022-03-13.zip", ""),
+    "es-ca": ("opus-mt-es-ca", "opus-mt_tiny_spa-cat", "opus-mt-tc-big-itc-itc", ">>cat<< "),
+    "ca-es": ("opus-mt-ca-es", "opus-mt_tiny_cat-spa", "opus-mt-tc-big-itc-itc", ">>spa<< "),
+    "sk-en": ("opus-mt-sk-en", None, "opus-mt-tc-big-ces_slk-en", ""),
 }
-ISO = dict(en="eng", es="spa", de="deu", uk="ukr")
-FLORES = dict(en="eng_Latn", es="spa_Latn", de="deu_Latn", uk="ukr_Cyrl")
+ISO = dict(en="eng", es="spa", de="deu", uk="ukr", ca="cat", sk="slk")
+FLORES = dict(en="eng_Latn", es="spa_Latn", de="deu_Latn", uk="ukr_Cyrl", ca="cat_Latn", sk="slk_Latn")
 
 
 def install(*names):
@@ -88,8 +96,8 @@ def tatoeba_tests():
                 if len(parts) >= 4:
                     one, two = (parts[2], parts[3]) if parts[0].startswith(a) else (parts[3], parts[2])
                     pairs.append((one, two))
-    if not pairs:
-        raise RuntimeError(f"no Tatoeba test set for {SRC}-{TGT}")
+    if not pairs:  # Slovak has none: translations added to Tatoeba since April 2022, which no published model has seen
+        pairs = human(f"{SRC}-{TGT}", since="2022-04-01")
     seen, kept = set(), []
     for s, t in pairs:
         if s not in seen:
@@ -101,7 +109,7 @@ def tatoeba_tests():
 
 # ---- sentences of the source language ----
 
-SPLIT = re.compile(r'(?<=[.!?…])["»”\')]*\s+(?=[¿¡"«“(\-–—]*[A-ZÁÉÍÓÚÑÜÄÖÅÀÈÇА-ЯІЇЄҐ])')
+SPLIT = re.compile(r'(?<=[.!?…])["»”\')]*\s+(?=[¿¡"«“(\-–—]*[A-ZÁÉÍÓÚÑÜÄÖÅÀÈÇÒÏČĎĽŇŠŤŽÝÔА-ЯІЇЄҐ])')
 
 
 def usable(s):
@@ -195,15 +203,19 @@ def lower_nouns(people):
     return lambda text: any(w[0].islower() and w in nouns for w in word.findall(text)[1:])
 
 
-def human(pair, before="2022-04-01"):
+def human(pair, before="2022-04-01", since=None):
     """Translations people wrote for each other's sentences on Tatoeba (CC BY 2.0 FR), without those of the tests and without
-    any added since [before]: newer ones are a test that neither the published models nor the students have seen."""
+    any added since [before]: newer ones are a test that neither the published models nor the students have seen. With
+    [since], only those whose two sentences were both added after it."""
     global SRC, TGT
     SRC, TGT = pair.split("-")
     a, b = ISO[SRC], ISO[TGT]
     base = "https://downloads.tatoeba.org/exports/per_language"
     read = lambda name: (line.split("\t") for line in bz2.decompress(get(f"{base}/{name}.tsv.bz2")).decode().splitlines())
-    text = [{r[0]: r[2] for r in read(f"{c}/{c}_sentences_detailed") if len(r) > 4 and r[4][:10] < before} for c in (a, b)]
+    right = (lambda day: day >= since) if since else (lambda day: day < before)
+    text = [{r[0]: r[2] for r in read(f"{c}/{c}_sentences_detailed") if len(r) > 4 and right(r[4][:10])} for c in (a, b)]
+    if since:
+        return [(text[0][x], text[1][y]) for x, y in read(f"{a}/{a}-{b}_links") if x in text[0] and y in text[1]]
     tests = [x for split in ("dev", "devtest") for x in flores(split)] + tatoeba_tests()
     banned = [set().union(*(grams(x[side]) for x in tests)) for side in (0, 1)]  # one sentence has many translations
     found = [(text[0][x], text[1][y]) for x, y in read(f"{a}/{a}-{b}_links") if x in text[0] and y in text[1]]
@@ -276,7 +288,7 @@ def teach():
     print("CTranslate2 sees", cuda, "GPUs", flush=True)
     translator = ctranslate2.Translator(
         "/tmp/teacher", device="cuda" if cuda else "cpu", device_index=list(range(cuda)) if cuda else 0,
-        compute_type="int8_float16" if cuda else "int8")
+        compute_type="int8_float16" if cuda else "int8", **({} if cuda else {"inter_threads": os.cpu_count(), "intra_threads": 1}))
     spm = [sentencepiece.SentencePieceProcessor(f"{folder}/{n}.spm") for n in ("source", "target")]
     head = [tag.strip()] if tag else []
 
@@ -301,7 +313,15 @@ def teach():
 
     with gzip.open(mounted("sentences.tsv.gz")[0], "rt", encoding="utf-8") as f:
         items = [tuple(reversed(line.rstrip("\n").split("\t"))) for line in f]
-    print(len(items), "sentences to translate", flush=True)
+    # SHARD=0/2: every second sentence, so that kernels without a GPU, which have no weekly limit, can share the work.
+    shard, shards = map(int, os.environ.get("SHARD", "0/1").split("/"))
+    items = items[shard::shards][: LIMIT or None]
+    # The sentences may have been collected for another pair, whose tests are others.
+    tests = [x for split in ("dev", "devtest") for x in flores(split)] + tatoeba_tests()[:5000]
+    banned = set().union(*(grams(s) for s, _ in tests))
+    before = len(items)
+    items = [x for x in items if not grams(x[0]) & banned]
+    print(len(items), "sentences to translate,", before - len(items), "like a test sentence left out", flush=True)
     began, done, dropped = time.time(), 0, 0
     with gzip.open(OUT / "pairs.tsv.gz", "wt", encoding="utf-8", compresslevel=3) as f:
         for at in range(0, len(items), 50_000):
