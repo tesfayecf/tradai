@@ -8,6 +8,7 @@
 # NAME=VALUE pairs become environment variables of the script. The kernel is private and downloads
 # public data only. Needs ~/.kaggle/access_token of a phone-verified account (30 GPU hours a week, two
 # kernels at a time: it waits for a free place) and the Kaggle CLI (VIRTUAL_ENV=.sdk/lid-venv uv pip install kaggle). Run it in tmux.
+# It writes a line with STUCK when Kaggle leaves a run in its queue for 30 minutes.
 # WATCH=1 only waits for a run that was already pushed. CPU=1 runs without a GPU, to try a script out.
 # SOURCE_RUN=RUN[,RUN] mounts the output of earlier runs under /kaggle/input. Kaggle does not mount that of a
 # run that failed: DATASET=NAME mounts one of the user's own datasets instead.
@@ -33,9 +34,13 @@ until [ -n "${WATCH:-}" ]; do
   sleep $((240 + RANDOM % 120))  # refused attempts count towards the rate limit too
 done
 sleep 30
-last=
+last= since=$SECONDS warned=
 while s=$("$kaggle" kernels status "$user/$slug" 2>&1 || true); ! grep -qE "COMPLETE|ERROR|CANCEL" <<<"$s"; do
-  [ "$s" = "$last" ] || echo "$(date +%T) $s"; last=$s; sleep 60
+  [ "$s" = "$last" ] || { echo "$(date +%T) $s"; since=$SECONDS; warned=; }; last=$s
+  if [ -z "$warned" ] && [[ $s == *QUEUED* ]] && [ $((SECONDS - since)) -gt 1800 ]; then
+    echo "$(date +%T) STUCK: $run has been queued for 30 minutes. Free places start within minutes: delete it (kaggle kernels delete $user/$slug) and push it again"; warned=1
+  fi
+  sleep 60
 done
 echo "$(date +%T) $s"
 for _ in 1 2 3 4 5; do  # Kaggle limits how often it may be asked
