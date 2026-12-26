@@ -7,6 +7,7 @@ pack's merged decoder and its key/value cache, step by step like `MarianTranslat
 """
 
 import json
+import os
 import sys
 
 import numpy as np
@@ -24,7 +25,10 @@ def main(pack: str, sentences: list[str]) -> None:
     head_size = config["d_model"] // heads
     layers = config["decoder_layers"]
     pad, eos = config["pad_token_id"], config["eos_token_id"]
-    tokenizer = MarianTokenizer.from_pretrained(pack)
+    # A trimmed pack (trim.py) has a word list of its own for the target language.
+    tokenizer = MarianTokenizer.from_pretrained(
+        pack, separate_vocabs=os.path.exists(f"{pack}/target_vocab.json")
+    )
     encoder = session(f"{pack}/encoder_model_quantized.onnx")
     decoder = session(f"{pack}/decoder_model_merged_quantized.onnx")
     outputs = [o.name for o in decoder.get_outputs()]
