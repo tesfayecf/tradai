@@ -1,6 +1,6 @@
-# Notice: Tradai release `asr-5` (Dutch and Ukrainian speech recognizers, trained further)
+# Notice: Tradai release `asr-5` (Dutch, Ukrainian and Italian speech recognizers, trained further)
 
-The files of this release are ONNX exports of two speech recognition models that were trained further. They are licensed under the
+The files of this release are ONNX exports of three speech recognition models that were trained further. They are licensed under the
 Creative Commons Attribution 4.0 International licence (CC BY 4.0), as the originals are. The full legal code is in
 `LICENSE-CC-BY-4.0.txt`, attached to this release; it is also at <https://creativecommons.org/licenses/by/4.0/>.
 
@@ -10,8 +10,9 @@ Creative Commons Attribution 4.0 International licence (CC BY 4.0), as the origi
 | --- | --- | --- | --- |
 | `asr-nl` | [`nvidia/stt_nl_fastconformer_hybrid_large_pc`](https://huggingface.co/nvidia/stt_nl_fastconformer_hybrid_large_pc) | NVIDIA | `609f83107265ae2357dd90645f5ac885179cb15c` |
 | `asr-uk` | [`nvidia/stt_ua_fastconformer_hybrid_large_pc`](https://huggingface.co/nvidia/stt_ua_fastconformer_hybrid_large_pc) | NVIDIA | `da51f457db742cd24faa06002a815dfdce92a78b` |
+| `asr-it` | [`nvidia/stt_it_fastconformer_hybrid_large_pc`](https://huggingface.co/nvidia/stt_it_fastconformer_hybrid_large_pc) | `10f1a5a3614bc70e9c89b183a8a460b29e1a2521` |
 
-Both are licensed CC BY 4.0.
+All three are licensed CC BY 4.0.
 
 ## What changed (modified material)
 
@@ -29,8 +30,8 @@ The assets are named `asr-<language>.<file>`. The export uses the Python package
 
 | Data set | Creator | Licence |
 | --- | --- | --- |
-| [FLEURS](https://huggingface.co/datasets/google/fleurs), the training sets of Dutch and Ukrainian | Google | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Common Voice 17, part of the training sets of Dutch and Ukrainian, as in [`fsicoli/common_voice_17_0`](https://huggingface.co/datasets/fsicoli/common_voice_17_0) | Mozilla and its contributors | CC0 1.0 |
+| [FLEURS](https://huggingface.co/datasets/google/fleurs), the training sets of Dutch, Ukrainian and Italian | Google | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Common Voice 17, part of the training sets of Dutch, Ukrainian and Italian, as in [`fsicoli/common_voice_17_0`](https://huggingface.co/datasets/fsicoli/common_voice_17_0) | Mozilla and its contributors | CC0 1.0 |
 
 No recording is part of the files.
 
