@@ -101,9 +101,14 @@ def main():
 
     babble = read("babble")
     heard, unheard = babble[: -max(5, len(babble) // 10)], babble[-max(5, len(babble) // 10):]
+    pieces = [x.split("\t")[0] for x in (DATA / "words" / "tokenizer.vocab").read_text().splitlines()]
+    known = set("".join(p for p in pieces if p != "<unk>").replace("▁", "")) | {" "}
     train = []
     for file in sorted(DATA.glob("*train*.json")):
-        train += read(file.stem) * REPEAT.get(file.stem, 1)
+        rows = read(file.stem)
+        good = [x for x in rows if set(x["text"]) <= known]  # a letter the pieces lack would teach it to write "unknown"
+        print(PUPIL, file.stem, len(rows) - len(good), "of", len(rows), "clips left out for a letter without a piece", flush=True)
+        train += good * REPEAT.get(file.stem, 1)
     manifest, noise = DATA / f"train-{PUPIL}.manifest", DATA / f"noise-{PUPIL}.manifest"
     manifest.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in train))
     noise.write_text("".join(json.dumps(x) + "\n" for x in heard))
