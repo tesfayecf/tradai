@@ -63,7 +63,7 @@ the helper, which sets the `TRADAI_*` environment variables the tests read:
 
 ```bash
 dart run tool/fetch_packs.dart models/tradai-packs vad-silero-v5 asr-en-2 asr-es-2 asr-fr-2 asr-de-2 voice-en-3 voice-en-male-2 voice-es-3 voice-fr-2 voice-fr-male-2 voice-de-2 voice-de-female-2 voice-ca-male \
-  mt-en-es mt-es-en mt-en-fr mt-fr-en mt-en-de mt-de-en \
+  mt-en-es mt-es-en-2 mt-en-fr mt-fr-en mt-en-de mt-de-en \
   asr-ca asr-sk punct-romance voice-ca-3 voice-sk-2 mt-en-ca mt-ca-en mt-es-ca mt-ca-es mt-en-sk mt-sk-en mt-sk-es
 dart run tool/fetch_packs.dart models/tradai-packs asr-nemotron-3.5-streaming   # optional, 475 MB
 tool/model_tests.sh models/tradai-packs                                         # all tests
@@ -253,6 +253,10 @@ done
 py tool/opus_mt/blend.py Helsinki-NLP/opus-mt-en-uk models/kaggle/mt-uk-3/base 0.5 blend/en-uk
 py tool/opus_mt/export.py $PWD/blend/en-uk raw/mt-en-uk
 py tool/opus_mt/trim.py raw/mt-en-uk out5/mt-en-uk tool/opus_mt/used_pieces.json en-uk
+# models-6: Spanish to English, trained further in the same way (decision 0043):
+py tool/opus_mt/blend.py Helsinki-NLP/opus-mt-es-en models/kaggle/mt-es-base/base-human2 0.7 blend/es-en
+py tool/opus_mt/export.py $PWD/blend/es-en raw/mt-es-en
+py tool/opus_mt/trim.py raw/mt-es-en out6/mt-es-en tool/opus_mt/used_pieces.json es-en
 ```
 
 `export.py` converts the model with opset 14 into an encoder and a merged decoder (the first step
@@ -273,7 +277,7 @@ py tool/opus_mt/reference.py out/mt-en-es "Hello, how are you today?"
 ```
 
 Upload the files as assets of their release, each named `opus-mt-<pair>.<file>`, which is what
-`_ownMtPack` in `lib/catalog/catalog.dart` downloads (`models-5` for the base models, with a
+`_ownMtPack` in `lib/catalog/catalog.dart` downloads (`models-5` and `models-6` for the base models, with a
 `target_vocab.json`; of the tiny ones `models-2` for English, Spanish and Catalan, `models-3` for the rest), and
 put the file sizes in the catalog.
 A release's assets never change once an app version uses them: new exports go into a new release.
@@ -375,7 +379,7 @@ the files, and to say what was modified. Each release of our own exports therefo
 model files, `LICENSE-<name>.txt` (the verbatim licence text) and `NOTICE.md` (the original model, its
 author, source, revision and licence, and what we changed). The files are in `tool/licences/`, kept
 with the export scripts because they describe what those scripts do: the two licence texts at the top
-(`LICENSE-Apache-2.0.txt` for `models-2`, `models-3`, `punct-1`, `lang-1` and `lang-2`, `LICENSE-CC-BY-4.0.txt` for `asr-1`
+(`LICENSE-Apache-2.0.txt` for `models-2`, `models-3`, `models-6`, `punct-1`, `lang-1` and `lang-2`, `LICENSE-CC-BY-4.0.txt` for `asr-1`
 to `asr-5`, both for `models-4` and `models-5`, whose `opus-mt-en-de` is CC BY 4.0, with `SHA256SUMS`) and a
 `NOTICE.md` in a folder named after each release. Change a `NOTICE.md` when an
 export script changes what it does, and add one for every new release of our own exports.
@@ -390,7 +394,7 @@ tool/upload_release_licences.sh --upload punct-1   # attach to one release
 ```
 
 Adding a licence file does not change the model files, which never change once an app version uses
-them. A new release (such as a `models-6`) gets its files with the same command; add its `NOTICE.md`
+them. A new release (such as a `models-7`) gets its files with the same command; add its `NOTICE.md`
 and its licences to the script first.
 
 ### Device test
