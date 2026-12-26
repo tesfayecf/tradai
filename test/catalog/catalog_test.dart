@@ -618,6 +618,11 @@ void main() {
       // The model card of opus-mt-en-de says CC BY 4.0.
       expect(Catalog.pack('mt-en-de').licence, contains('CC BY 4.0'));
       expect(Catalog.pack('mt-de-en').licence, contains('Apache-2.0'));
+      // Trained further (decision 0042): the licence names the teacher.
+      expect(
+        Catalog.pack('mt-en-uk').licence,
+        allOf(contains('Apache-2.0'), contains('opus-mt-tc-big-en-zle')),
+      );
     });
 
     test('the Slovak recognizer comes from a fixed Hugging Face revision', () {

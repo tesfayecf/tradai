@@ -1010,6 +1010,14 @@ const _ownOpusMtLicence =
 /// The licence of `opus-mt-en-de`, whose model card says CC BY 4.0.
 const _ownOpusMtCcByLicence =
     'Opus-MT by Helsinki-NLP (CC BY 4.0), ONNX export by this project.';
+
+/// The licence of a base model this project trained further on the
+/// translations of a larger one, [teacher], and of people (decision 0042).
+String _trainedOpusMtLicence(String teacher) =>
+    'Opus-MT by Helsinki-NLP (Apache-2.0), trained further by this project on '
+    'translations by $teacher (CC BY 4.0) and from Tatoeba (CC BY 2.0 FR); '
+    'ONNX export by this project.';
+
 const _piperLicence = 'Piper voice; see the MODEL_CARD in the pack.';
 
 /// What a retrained Piper voice owes to the voice it was fine-tuned from
@@ -1728,15 +1736,14 @@ final List<ModelPack> _packs = [
   ], release: _ownModels3),
   // Ukrainian has no tiny model; the direct pairs of Slovak and Ukrainian
   // (decision 0033).
-  _ownMtPack('en', 'uk', [
-    1382,
-    621978,
-    808645,
-    1007605,
-    35923758,
-    59735746,
-    823389,
-  ], release: _ownModels5),
+  // Trained further, for its answers in Russian (decision 0042).
+  _ownMtPack(
+    'en',
+    'uk',
+    [1299, 621978, 808645, 1007605, 35923758, 59735746, 823389],
+    release: _ownModels5,
+    licence: _trainedOpusMtLicence('opus-mt-tc-big-en-zle'),
+  ),
   _ownMtPack('uk', 'en', [
     1382,
     827712,
