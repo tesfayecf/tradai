@@ -10,7 +10,7 @@ Creative Commons Attribution 4.0 International licence (CC BY 4.0), as the origi
 | --- | --- | --- | --- |
 | `asr-nl` | [`nvidia/stt_nl_fastconformer_hybrid_large_pc`](https://huggingface.co/nvidia/stt_nl_fastconformer_hybrid_large_pc) | NVIDIA | `609f83107265ae2357dd90645f5ac885179cb15c` |
 | `asr-uk` | [`nvidia/stt_ua_fastconformer_hybrid_large_pc`](https://huggingface.co/nvidia/stt_ua_fastconformer_hybrid_large_pc) | NVIDIA | `da51f457db742cd24faa06002a815dfdce92a78b` |
-| `asr-it` | [`nvidia/stt_it_fastconformer_hybrid_large_pc`](https://huggingface.co/nvidia/stt_it_fastconformer_hybrid_large_pc) | `10f1a5a3614bc70e9c89b183a8a460b29e1a2521` |
+| `asr-it` | [`nvidia/stt_it_fastconformer_hybrid_large_pc`](https://huggingface.co/nvidia/stt_it_fastconformer_hybrid_large_pc) | NVIDIA | `10f1a5a3614bc70e9c89b183a8a460b29e1a2521` |
 
 All three are licensed CC BY 4.0.
 
