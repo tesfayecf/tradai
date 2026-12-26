@@ -1,6 +1,6 @@
 """Fine-tunes NVIDIA's FastConformer of one language on a Kaggle GPU, for fewer word errors.
 
-Trains on FLEURS (CC BY 4.0) and Common Voice 17 (CC0) with noise and SpecAugment, and scores the
+Trains on FLEURS (CC BY 4.0) and Common Voice 17 (CC0) with noise, other people talking behind and SpecAugment, and scores the
 original, the trained model and mixes of their weights on the dev sets, then on the test sets.
 Another kind of recording, never trained on here, tells whether a gain holds: VoxPopuli's test set, or
 where it has none Yehor/broadcast-speech-uk (Ukrainian television, whose texts are subtitles that cover only
@@ -157,6 +157,38 @@ def unseen(name, pool):
     return kept(name, work, [x for x in pool.map(write, work, chunksize=32) if x])
 
 
+def talk(clips, name, count, seed):
+    """[count] pieces of 20 s in which three to six people of [clips] talk at once, as a manifest."""
+    folder = DATA / name
+    folder.mkdir(parents=True, exist_ok=True)
+    rng, made = np.random.default_rng(seed), []
+    for i in range(count):
+        total = np.zeros(20 * RATE, np.float32)
+        for _ in range(rng.integers(3, 7)):
+            voice = np.concatenate([sf.read(clips[k]["audio_filepath"], dtype="float32")[0] for k in rng.integers(0, len(clips), 4)])
+            total += np.resize(voice, len(total)) * (0.05 * rng.uniform(0.5, 1.2) / max(1e-4, float(np.sqrt((voice ** 2).mean()))))
+        path = str(folder / f"{i}.wav")
+        sf.write(path, total / max(1, abs(total).max()), RATE)
+        made.append({"audio_filepath": path, "duration": 20.0, "text": "-"})
+    return made
+
+
+def among_people(items, others, name):
+    """The clips with people talking 10 dB below the speaker, who go on 1 s before and 2.5 s after, as in tool/bench/conditions_kaggle.py."""
+    folder = DATA / name
+    folder.mkdir(parents=True, exist_ok=True)
+    made = []
+    for i, x in enumerate(items):
+        audio = sf.read(x["audio_filepath"], dtype="float32")[0]
+        whole = np.concatenate([np.zeros(RATE, np.float32), audio, np.zeros(5 * RATE // 2, np.float32)])
+        back = np.resize(sf.read(others[i % len(others)]["audio_filepath"], dtype="float32")[0], len(whole))
+        back = back * np.sqrt((audio ** 2).mean() / max(1e-9, float((back ** 2).mean()))) / 10 ** 0.5
+        path = str(folder / f"{i}.wav")
+        sf.write(path, np.clip(whole + back, -1, 1), RATE)
+        made.append({**x, "audio_filepath": path, "duration": len(whole) / RATE})
+    return made
+
+
 def norm(text):
     return re.sub(r"[^\w\s]", " ", clean(text).lower().replace("'", "")).split()
 
@@ -183,13 +215,18 @@ def main():
         sets.update({(n, s): corpus(n, s, pool) for n in COUNTS if n in SETS
                      for s in (["dev", "test"] if EVALUATE == "mixes" else ["test"] if EVALUATE else COUNTS[n])})
 
+    if ("fleurs", "dev") in sets:  # the first round made the recognizers write down the people behind; nobody had measured it
+        for s in ("dev", "test"):
+            voices = sets["cv", s] if ("cv", s) in sets else sets["fleurs", s]
+            sets["people", s] = among_people(sets["fleurs", s][:200], talk(voices, f"others-{s}", 10 if LIMIT else 60, 11), f"people-{s}")
+
     if EVALUATE == "tuned":
         saved = sorted(Path("/kaggle/input").rglob("tuned-*.nemo"))[0]
         model = nemo_asr.models.ASRModel.restore_from(str(saved), map_location="cuda" if gpu else "cpu")
     else:
         model = nemo_asr.models.ASRModel.from_pretrained(MODEL)
     model.change_decoding_strategy(decoder_type="rnnt")
-    texts = {}
+    texts, by_set = {}, {}
 
     def score(label, split, keep=True):
         """The mean word error rate over the kinds of recording, in %."""
@@ -212,6 +249,7 @@ def main():
             if keep:
                 texts[f"{label}|{split}|{name}"] = [[Path(x["audio_filepath"]).name, x["text"], f]
                                                     for x, f in zip(items, found)]
+        by_set[label] = rates
         return float(np.mean(rates))
 
     def save():
@@ -239,21 +277,27 @@ def main():
             good = [x for x in sets[name, "train"] if set(x["text"]) <= known and 1 <= x["duration"] <= 18]
             print(name, "train kept", len(good), "of", len(sets[name, "train"]), flush=True)
             train += good * repeat
+        behind = DATA / "behind.json"
+        behind.write_text("".join(json.dumps(x) + "\n" for x in talk(sets["cv", "train"], "behind", 20 if LIMIT else 500, 3)))
         manifest = DATA / "train.json"
         manifest.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in train))
 
         score("original", "dev")
 
         seconds = sum(x["duration"] for x in train)
-        batch, accumulate = 16, 2
+        batch, accumulate = (4, 1) if LIMIT else (16, 2)
         with open_dict(model.cfg):
             model.cfg.train_ds = OmegaConf.create({
                 "manifest_filepath": str(manifest), "sample_rate": RATE, "batch_size": batch, "shuffle": True,
                 "num_workers": 4, "pin_memory": True, "max_duration": 18, "min_duration": 1, "use_start_end_token": False,
                 "trim_silence": False,
-                "augmentor": {"white_noise": {"prob": 0.4, "min_level": -60, "max_level": -30},
+                # In half of the clips the others also go on alone, before and after the speaker: then it must write nothing.
+                "augmentor": {"silence": {"prob": 0.5, "min_start_silence_secs": 0, "max_start_silence_secs": 1,
+                                          "min_end_silence_secs": 0, "max_end_silence_secs": 2.5},
+                              "noise": {"prob": 0.4, "manifest_path": str(behind), "min_snr_db": 2, "max_snr_db": 20},
+                              "white_noise": {"prob": 0.4, "min_level": -60, "max_level": -30},
                               "gain": {"prob": 0.5, "min_gain_dbfs": -15, "max_gain_dbfs": 5}}})
-        steps = 60 if LIMIT else int(8 * len(train) / batch / accumulate)  # the clock ends it earlier
+        steps = 6 if LIMIT else int(8 * len(train) / batch / accumulate)  # the clock ends it earlier
         print(f"{seconds / 3600:.1f} h an epoch, at most {steps} steps, {HOURS} h", flush=True)
 
         class Clock(pl.Callback):
@@ -278,7 +322,7 @@ def main():
                     loss = outputs["loss"] if isinstance(outputs, dict) else outputs
                     print(f"{LANGUAGE} step {trainer.global_step} loss {float(loss):.3f} {(time.time() - self.start) / 60:.0f} min", flush=True)
 
-        trainer = pl.Trainer(devices=1, accelerator="gpu", precision="16-mixed", max_steps=steps, max_epochs=-1,
+        trainer = pl.Trainer(devices=1, accelerator="gpu" if gpu else "cpu", precision="16-mixed" if gpu else 32, max_steps=steps, max_epochs=-1,
                              accumulate_grad_batches=accumulate, gradient_clip_val=1.0, logger=False,
                              enable_checkpointing=False, enable_progress_bar=False, callbacks=[Clock()],
                              limit_val_batches=0, num_sanity_val_steps=0)
@@ -299,7 +343,8 @@ def main():
         with open_dict(model.cfg):
             model.cfg.update(lists)
         model.save_to(str(OUT / "trained.nemo"))  # before anything else can fail
-        model.to("cuda")
+        if gpu:
+            model.to("cuda")
 
         tuned = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
     # One overflow in half precision leaves the statistics of the batch normalization invalid for ever (Russian, once);
@@ -318,7 +363,10 @@ def main():
     for w in WEIGHTS[1:]:
         mix(w)
         results[w] = score(f"w={w}", "dev")
-    best = min(results, key=results.get)
+    # Only a mix that loses on no kind of speech may be released (Italian's best mean lost on VoxPopuli); then the best mean.
+    fair = [w for w in results if all(a <= b + 0.05 for a, b in zip(by_set[f"w={w}"], by_set["original"]))]
+    print(LANGUAGE, "lose on no development set:", fair or "none, so the best mean is only for a look", flush=True)
+    best = min(fair or results, key=results.get)
     (OUT / "trained.nemo").unlink(missing_ok=True)
     print(LANGUAGE, "best on dev", best, results, flush=True)
     model.save_to(str(OUT / f"tuned-{best}.nemo")) if best == WEIGHTS[-1] else (mix(best), model.save_to(str(OUT / f"tuned-{best}.nemo")))

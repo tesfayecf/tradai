@@ -115,7 +115,10 @@ def main():
         model.cfg.train_ds = OmegaConf.create({
             "manifest_filepath": str(manifest), "sample_rate": 16000, "batch_size": batch, "shuffle": True, "num_workers": 2,
             "pin_memory": True, "max_duration": 20, "min_duration": 0.8, "use_start_end_token": False, "trim_silence": False,
-            "augmentor": {"noise": {"prob": 0.4, "manifest_path": str(noise), "min_snr_db": 2, "max_snr_db": 20},
+            # In half of the clips the others also go on alone, before and after the speaker: then it must write nothing.
+            "augmentor": {"silence": {"prob": 0.5, "min_start_silence_secs": 0, "max_start_silence_secs": 1,
+                                      "min_end_silence_secs": 0, "max_end_silence_secs": 2.5},
+                          "noise": {"prob": 0.4, "manifest_path": str(noise), "min_snr_db": 2, "max_snr_db": 20},
                           "white_noise": {"prob": 0.2, "min_level": -60, "max_level": -35},
                           "gain": {"prob": 0.5, "min_gain_dbfs": -15, "max_gain_dbfs": 5}}})
 
