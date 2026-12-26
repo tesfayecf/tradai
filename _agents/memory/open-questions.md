@@ -241,6 +241,25 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   22.3 % word errors on FLEURS through the pipeline, against 6 to 13 % for the other languages. Most of the gain
   is on speech like the training data; on parliament speech Dutch gained 0.5 points. Everyday conversation is not
   measured, and Ukrainian lost 0.9 points on Common Voice. A larger teacher for pseudo-labels was not tried.
+- **People talking nearby are written down (2026-12-26).** In the app's pipeline (`tool/bench/conditions_kaggle.py`, 200 FLEURS clips a
+  condition, word errors in %), four people talking 10 dB below the speaker cost every recognizer far more than street noise or a quiet voice:
+
+  | | Clean | People, −10 dB | People, −5 dB | Place noise, −10 dB | −5 dB | Quiet voice |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Catalan | 5.8 | 17.2 | 39.4 | 6.6 | 7.6 | 6.3 |
+  | Spanish | 6.4 | 18.0 | 45.1 | 7.1 | 8.7 | 6.9 |
+  | English | 9.3 | 18.4 | 42.3 | 10.1 | 12.5 | 9.9 |
+  | French | 10.6 | 27.3 | 56.1 | 13.3 | 19.4 | 11.9 |
+  | Russian | 12.8 | 31.3 | 57.2 | 16.2 | 20.6 | 15.3 |
+  | Slovak | 11.1 | 38.3 | 63.9 | 14.0 | 19.3 | 14.3 |
+  | German | 7.9 | 49.5 | 85.8 | 12.0 | 19.1 | 9.5 |
+  | Dutch (`asr-nl-2`; the older one) | 15.8; 22.0 | 69.7; 52.3 | 94.5; 79.4 | 18.6; 22.2 | 23.1; 26.8 | 18.0; 22.3 |
+  | Italian (`asr-it-2`; the older one) | 6.0; 6.5 | 82.1; 76.7 | 114.4; 112.6 | 7.1; 7.6 | 10.0; 10.7 | 6.0; 8.9 |
+  | Ukrainian (`asr-uk-2`; the older one) | 24.3; 27.5 | 107.2; 109.8 | 124.4; 134.2 | 35.0; 40.2 | 48.6; 56.6 | 28.3; 35.8 |
+
+  So **`asr-nl-2` is worse than the model it replaced when others talk** (+17.4 [+14.6, +20.3] at −10 dB), and `asr-it-2` slightly (+5.4 [+3.7,
+  +7.1]): decision 0041 had not measured it. Telling the others apart by loudness in the segmenter was tried twice and dropped: it cost
+  clean Slovak 2 points and helped no Spanish. The next training rounds put people behind the speaker (`tool/nemo/finetune_kaggle.py`).
 - **English → Ukrainian writes "??" now and then (2026-12-26).** Trained further
   ([decision 0042](../decisions/0042-translation-models-trained-further.md)), it no longer answers in Russian (a detector flagged 48 of 1,292
   everyday sentences before, 2 now, both false alarms), but in 2 of 1,012 written sentences it writes "??" for a dash or a quotation
