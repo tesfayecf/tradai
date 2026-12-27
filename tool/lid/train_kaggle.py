@@ -30,7 +30,6 @@ RATE = 16000
 CODES = "en es fr de ca sk it nl ru uk".split()
 FLEURS = dict(en="en_us", es="es_419", fr="fr_fr", de="de_de", ca="ca_es", sk="sk_sk", it="it_it",
               nl="nl_nl", ru="ru_ru", uk="uk_ua")
-HUB = "https://huggingface.co"
 OUT = Path("/kaggle/working")
 STEPS = int(os.environ.get("STEPS", 7000))
 PER_LANGUAGE = {"train": 2500, "dev": 150, "test": 300}
@@ -103,14 +102,15 @@ def parquet(url, count):
 
 
 def jobs():
-    vox = f"{HUB}/datasets/facebook/voxpopuli/resolve/main"
+    vox = hub("datasets/facebook/voxpopuli")
+    fleurs, common_voice = hub("datasets/google/fleurs"), hub("datasets/fsicoli/common_voice_17_0")
     for code in CODES:
         for split, count in PER_LANGUAGE.items():
             yield ("fleurs", split, code), members, (
-                f"{HUB}/datasets/google/fleurs/resolve/main/data/{FLEURS[code]}/audio/{split}.tar.gz", count)
+                f"{fleurs}/data/{FLEURS[code]}/audio/{split}.tar.gz", count)
             if code != "sk":
                 yield ("cv", split, code), members, (
-                    f"{HUB}/datasets/fsicoli/common_voice_17_0/resolve/main/audio/{code}/{split}/{code}_{split}_0.tar",
+                    f"{common_voice}/audio/{code}/{split}/{code}_{split}_0.tar",
                     count, 3 if split == "train" else 1)
         if code in ("en", "de", "fr", "es", "it", "nl", "sk"):
             yield ("vox", "test", code), parquet, (f"{vox}/{code}/test-00000-of-00001.parquet", 300)
@@ -150,7 +150,7 @@ def main():
     if device == "cuda":
         torch.backends.cuda.cufft_plan_cache[0].max_size = 32
     repo = "speechbrain/lang-id-voxlingua107-ecapa"
-    revision = "0253049ae131d6a4be1c4f0d8b0ff483a0f8c8e9"
+    revision = pinned(repo)
 
     def fetch(name):
         return hf_hub_download(repo, name, revision=revision)

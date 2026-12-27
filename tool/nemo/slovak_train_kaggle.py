@@ -95,7 +95,10 @@ def main():
         model = nemo_asr.models.ASRModel.restore_from(str(started[0]), map_location="cuda" if gpu else "cpu")
         print(PUPIL, "goes on from", started[0], flush=True)
     else:
-        model = nemo_asr.models.ASRModel.from_pretrained(MODEL.format(PUPIL))
+        from huggingface_hub import hf_hub_download
+        name = MODEL.format(PUPIL)
+        original = hf_hub_download(name, f"{name.split('/')[1]}.nemo", revision=pinned(name))
+        model = nemo_asr.models.ASRModel.restore_from(original, map_location="cuda" if gpu else "cpu")
         model.change_vocabulary(new_tokenizer_dir=str(DATA / "words"), new_tokenizer_type="bpe")
     model.change_decoding_strategy(decoder_type="rnnt")
 

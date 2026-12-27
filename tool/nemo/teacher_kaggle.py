@@ -26,7 +26,6 @@ LANGUAGE = os.environ["LANGUAGE_CODE"]
 MODELS = os.environ["MODELS"].split(",")
 COUNT = int(os.environ.get("COUNT", 250))
 RATE = 16000
-HUB = "https://huggingface.co"
 FLEURS = dict(sk="sk_sk", nl="nl_nl", uk="uk_ua", ca="ca_es", es="es_419", en="en_us", de="de_de", fr="fr_fr", it="it_it", ru="ru_ru")[LANGUAGE]
 WORK = Path("/tmp/work")
 started = time.time()
@@ -69,7 +68,8 @@ def from_tar(url, texts):
 def from_parquet(path, field):
     import pyarrow.parquet as pq
     file = WORK / "set.parquet"
-    urllib.request.urlretrieve(f"{HUB}/datasets/{path}", file)
+    repo, _, inside = path.partition(":")
+    urllib.request.urlretrieve(f"{hub('datasets/' + repo)}/{inside}", file)
     found = []
     for batch in pq.ParquetFile(file).iter_batches(32, columns=["audio", field]):
         for x in batch.to_pylist():
@@ -82,26 +82,28 @@ def from_parquet(path, field):
 
 
 def sets():
-    base = f"{HUB}/datasets/google/fleurs/resolve/main/data/{FLEURS}"
+    base = f"{hub('datasets/google/fleurs')}/data/{FLEURS}"
     rows = [r.split("\t") for r in urllib.request.urlopen(f"{base}/test.tsv").read().decode().splitlines()]
     yield "fleurs", from_tar(f"{base}/audio/test.tar.gz", {r[1]: r[2] for r in rows if len(r) > 2})
-    base = f"{HUB}/datasets/fsicoli/common_voice_{'22_0' if LANGUAGE == 'sk' else '17_0'}/resolve/main"
+    base = hub(f"datasets/fsicoli/common_voice_{'22_0' if LANGUAGE == 'sk' else '17_0'}")
     table = urllib.request.urlopen(f"{base}/transcript/{LANGUAGE}/test.tsv").read().decode()
     texts = {r["path"]: r["sentence"] for r in csv.DictReader(io.StringIO(table), delimiter="\t", quoting=csv.QUOTE_NONE)}
     yield "cv", from_tar(f"{base}/audio/{LANGUAGE}/test/{LANGUAGE}_test_0.tar", texts)
     if LANGUAGE == "sk":
-        yield "parliament", from_parquet("streams-sro/trepal/resolve/main/data/test-00000-of-00001.parquet", "text")
+        yield "parliament", from_parquet("streams-sro/trepal:data/test-00000-of-00001.parquet", "text")
     if LANGUAGE == "uk":
-        yield "television", from_parquet("Yehor/broadcast-speech-uk/resolve/main/data/train-00040-of-00071.parquet", "transcription")
-        yield "dialects", from_parquet("KSE-RESEARCH-Group/ukr-dialects-audio-dataset/resolve/main/data/test-00000-of-00002.parquet", "text")
+        yield "television", from_parquet("Yehor/broadcast-speech-uk:data/train-00040-of-00071.parquet", "transcription")
+        yield "dialects", from_parquet("KSE-RESEARCH-Group/ukr-dialects-audio-dataset:data/test-00000-of-00002.parquet", "text")
     else:
-        yield "voxpopuli", from_parquet(f"facebook/voxpopuli/resolve/main/{LANGUAGE}/test-00000-of-00001.parquet", "normalized_text")
+        yield "voxpopuli", from_parquet(f"facebook/voxpopuli:{LANGUAGE}/test-00000-of-00001.parquet", "normalized_text")
 
 
 def nemo(name, folders):
     import torch
     from nemo.collections.asr.models import ASRModel
-    model = ASRModel.from_pretrained(name).eval()
+    from huggingface_hub import hf_hub_download
+    file = hf_hub_download(name, f"{name.split('/')[1]}.nemo", revision=pinned(name))
+    model = ASRModel.restore_from(file, map_location="cuda" if torch.cuda.is_available() else "cpu").eval()
     if torch.cuda.is_available():
         model = model.cuda()
     for label, files in folders.items():
@@ -113,7 +115,7 @@ def nemo(name, folders):
 def app(folders):
     import sherpa_onnx
     if LANGUAGE == "sk":  # as the app: a streaming zipformer with beam search and 1.5 s of silence at the end
-        base = f"{HUB}/neurlang/zipformer2-66m-streaming-sk/resolve/724357ffb7c7fa1c7137ac05b5fb3699b175c71a/sherpa-onnx"
+        base = f"{hub('neurlang/zipformer2-66m-streaming-sk')}/sherpa-onnx"
         files = {}
         for f in ("tokens.txt", "encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx"):
             files[f.split(".")[0]] = str(urllib.request.urlretrieve(f"{base}/{f}", WORK / f)[0])

@@ -45,7 +45,6 @@ import numpy as np  # noqa: E402
 import soundfile as sf  # noqa: E402
 
 RATE = 16000
-HUB = "https://huggingface.co"
 OUT = Path("/kaggle/working") / os.environ.get("ONE_LANGUAGE", "")
 DATA = Path("/tmp/data") / os.environ.get("ONE_LANGUAGE", "")
 OUT.mkdir(parents=True, exist_ok=True)
@@ -99,11 +98,11 @@ def kept(name, work, items):
 def corpus(name, split, pool):
     count = LIMIT or COUNTS[name][split]
     if name == "fleurs":
-        base = f"{HUB}/datasets/google/fleurs/resolve/main/data/{FLEURS}"
+        base = f"{hub('datasets/google/fleurs')}/data/{FLEURS}"
         texts = {r[1]: r[2] for r in rows(f"{base}/{split}.tsv") if len(r) > 2}
         url = f"{base}/audio/{split}.tar.gz"
     else:
-        base = f"{HUB}/datasets/fsicoli/common_voice_17_0/resolve/main"
+        base = hub("datasets/fsicoli/common_voice_17_0")
         table = rows(f"{base}/transcript/{LANGUAGE}/{split}.tsv")
         path, sentence = table[0].index("path"), table[0].index("sentence")
         texts = {r[path]: r[sentence] for r in table[1:] if len(r) > sentence}
@@ -123,29 +122,29 @@ def corpus(name, split, pool):
     return kept(f"{name} {split}", work, [x for x in pool.map(write, work, chunksize=32) if x and x["text"]])
 
 
-PODCAST = "bond005/podlodka_speech/resolve/main/data"
-DIALECTS = "KSE-RESEARCH-Group/ukr-dialects-audio-dataset/resolve/main/data"
-# Recordings of another kind: files, the column of the text, and how many clips to skip after each one used.
+PODCAST = "bond005/podlodka_speech:data"
+DIALECTS = "KSE-RESEARCH-Group/ukr-dialects-audio-dataset:data"
+# Recordings of another kind: files (data set:path), the column of the text, and how many clips to skip after each one used.
 UNSEEN = {
-    "uk": {"unseen": (["Yehor/broadcast-speech-uk/resolve/main/data/train-00040-of-00071.parquet"], "transcription", 0),
+    "uk": {"unseen": (["Yehor/broadcast-speech-uk:data/train-00040-of-00071.parquet"], "transcription", 0),
            "dialects": ([f"{DIALECTS}/test-0000{i}-of-00002.parquet" for i in range(2)], "text", 2)},
     "ru": {"unseen": ([f"{PODCAST}/{s}-00000-of-00001.parquet" for s in ("test", "validation", "train")], "transcription", 0)},
-}.get(LANGUAGE, {"unseen": ([f"facebook/voxpopuli/resolve/main/{LANGUAGE}/test-00000-of-00001.parquet"], "normalized_text", 0)})
+}.get(LANGUAGE, {"unseen": ([f"facebook/voxpopuli:{LANGUAGE}/test-00000-of-00001.parquet"], "normalized_text", 0)})
 
 
 # Its development recordings help to choose the mix: one that hurts another kind of speech should not win on dev.
 if "unseen" in UNSEEN and "voxpopuli" in UNSEEN["unseen"][0][0]:
-    UNSEEN["other"] = ([f"facebook/voxpopuli/resolve/main/{LANGUAGE}/validation-00000-of-00001.parquet"], "normalized_text", 2)
+    UNSEEN["other"] = ([f"facebook/voxpopuli:{LANGUAGE}/validation-00000-of-00001.parquet"], "normalized_text", 2)
 # Read books (Multilingual LibriSpeech, CC BY 4.0), which NVIDIA trained its German and Spanish models on and this job does not.
 if LANGUAGE in ("de", "es"):
-    BOOKS = f"facebook/multilingual_librispeech/resolve/main/{'german' if LANGUAGE == 'de' else 'spanish'}"
+    BOOKS = f"facebook/multilingual_librispeech:{'german' if LANGUAGE == 'de' else 'spanish'}"
     UNSEEN["books"] = ([f"{BOOKS}/test-00000-of-00001.parquet"], "transcript", 2)
     UNSEEN["books-dev"] = ([f"{BOOKS}/dev-00000-of-00001.parquet"], "transcript", 4)
 DEVELOPMENT = ("other", "books-dev")
 # REHEARSE=4000: that many clips of VoxPopuli's training set, with what the original model writes for them. German trained without
 # them lost 2.7 points on that kind of speech, which NVIDIA had trained it on.
 REHEARSE = int(os.environ.get("REHEARSE", 0))
-UNSEEN["rehearsal"] = ([f"facebook/voxpopuli/resolve/main/{LANGUAGE}/train-{i:05}-of-{dict(de=16, es=10).get(LANGUAGE, 0):05}.parquet"
+UNSEEN["rehearsal"] = ([f"facebook/voxpopuli:{LANGUAGE}/train-{i:05}-of-{dict(de=16, es=10).get(LANGUAGE, 0):05}.parquet"
                         for i in (0, 1)], "normalized_text", 1)
 
 
@@ -160,7 +159,8 @@ def unseen(name, pool):
     for file in files:
         if len(work) >= most:
             break
-        urllib.request.urlretrieve(f"{HUB}/datasets/{file}", path)
+        repo, _, inside = file.partition(":")
+        urllib.request.urlretrieve(f"{hub('datasets/' + repo)}/{inside}", path)
         for batch in pq.ParquetFile(path).iter_batches(16, columns=["audio", field]):
             for item in batch.to_pylist():
                 row += 1
@@ -240,7 +240,9 @@ def main():
         saved = sorted(Path("/kaggle/input").rglob("tuned-*.nemo"))[0]
         model = nemo_asr.models.ASRModel.restore_from(str(saved), map_location="cuda" if gpu else "cpu")
     else:
-        model = nemo_asr.models.ASRModel.from_pretrained(MODEL)
+        from huggingface_hub import hf_hub_download
+        original = hf_hub_download(MODEL, f"{MODEL.split('/')[1]}.nemo", revision=pinned(MODEL))
+        model = nemo_asr.models.ASRModel.restore_from(original, map_location="cuda" if gpu else "cpu")
     model.change_decoding_strategy(decoder_type="rnnt")
     texts, by_set = {}, {}
 

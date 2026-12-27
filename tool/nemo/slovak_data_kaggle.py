@@ -25,12 +25,11 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 RATE = 16000
-HUB = "https://huggingface.co/datasets"
 OUT = Path("/kaggle/working")
 WORK = Path("/tmp/work")
 SHARDS = int(os.environ.get("SHARDS", 14))
 LIMIT = int(os.environ.get("LIMIT", 0))
-COMMON_VOICE = f"{HUB}/fsicoli/common_voice_22_0/resolve/main"
+COMMON_VOICE = hub("datasets/fsicoli/common_voice_22_0")
 started = time.time()
 
 
@@ -62,7 +61,8 @@ def to_flac(job):
 def from_parquet(files, field):
     import pyarrow.parquet as pq
     for file in files:
-        urllib.request.urlretrieve(f"{HUB}/{file}", WORK / "now.parquet")
+        repo, _, inside = file.partition(":")
+        urllib.request.urlretrieve(f"{hub('datasets/' + repo)}/{inside}", WORK / "now.parquet")
         for batch in pq.ParquetFile(WORK / "now.parquet").iter_batches(32, columns=["audio", field]):
             for x in batch.to_pylist():
                 yield x["audio"]["bytes"], x[field] or ""
@@ -83,13 +83,13 @@ def common_voice(split):
 
 
 def fleurs(split):
-    base = f"{HUB}/google/fleurs/resolve/main/data/sk_sk"
+    base = f"{hub('datasets/google/fleurs')}/data/sk_sk"
     rows = [r.split("\t") for r in urllib.request.urlopen(f"{base}/{split}.tsv").read().decode().splitlines()]
     return from_tar(f"{base}/audio/{split}.tar.gz", {r[1]: r[2] for r in rows if len(r) > 2})
 
 
-TREPAL = "streams-sro/trepal/resolve/main/data"
-VOX = "facebook/voxpopuli/resolve/main/sk"
+TREPAL = "streams-sro/trepal:data"
+VOX = "facebook/voxpopuli:sk"
 SETS = {  # name: clips, how many at most
     "fleurs-test": (lambda: fleurs("test"), 1000), "fleurs-dev": (lambda: fleurs("dev"), 200),
     "cv-test": (lambda: common_voice("test"), 800), "cv-dev": (lambda: common_voice("dev"), 200),

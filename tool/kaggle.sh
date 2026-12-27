@@ -14,6 +14,7 @@
 # WATCH=1 only waits for a run that was already pushed. CPU=1 runs without a GPU, to try a script out.
 # SOURCE_RUN=RUN[,RUN] mounts the output of earlier runs under /kaggle/input. Kaggle does not mount that of a
 # run that failed: DATASET=NAME mounts one of the user's own datasets instead.
+# Every run is recorded in tool/training/runs/RUN.json, and downloads only the versions in tool/training/sources.json (decision 0046).
 set -euo pipefail
 { # Read whole before it runs: it waits for hours, and may be edited meanwhile.
 cd "$(dirname "$0")/.."
@@ -25,7 +26,7 @@ gpu=true; accelerator=(--accelerator "${ACCELERATOR-NvidiaTeslaT4}")
 [ -n "${ACCELERATOR-x}" ] || accelerator=()
 [[ ${ACCELERATOR:-} != Tpu* ]] || gpu=false
 [ -z "${CPU:-}" ] || { gpu=false; accelerator=(); }
-{ echo "import os"; for pair in "$@"; do echo "os.environ['${pair%%=*}'] = '${pair#*=}'"; done; cat "$script"; } > "$work/kernel/train.py"
+{ echo "import os"; for pair in "$@"; do echo "os.environ['${pair%%=*}'] = '${pair#*=}'"; done; python3 tool/training/runs.py prelude; cat "$script"; } > "$work/kernel/train.py"
 cat > "$work/kernel/kernel-metadata.json" <<J
 {"id":"$user/$slug","title":"$slug","code_file":"train.py","language":"python","kernel_type":"script",
  "is_private":true,"enable_gpu":$gpu,"enable_internet":true,"dataset_sources":[${DATASET:+\"$user/$DATASET\"}],"model_sources":[],
@@ -33,7 +34,7 @@ cat > "$work/kernel/kernel-metadata.json" <<J
 J
 until [ -n "${WATCH:-}" ]; do
   "$kaggle" kernels push -p "$work/kernel" "${accelerator[@]}" 2>&1 | tee "$work/push.log" || true
-  ! grep -q "successfully pushed" "$work/push.log" || break
+  ! grep -q "successfully pushed" "$work/push.log" || { python3 tool/training/runs.py start "$run" "$script" || echo "NOT RECORDED: $run"; break; }
   grep -qE "Maximum batch .* session count|rate limited" "$work/push.log" || exit 1
   sleep $((240 + RANDOM % 120))  # refused attempts count towards the rate limit too
 done
@@ -53,4 +54,6 @@ for _ in 1 2 3 4 5; do  # Kaggle limits how often it may be asked
   sleep 60
 done
 python3 -c 'import json,sys; print("".join(x["data"] for x in json.load(open(sys.argv[1]))))' "$work/$slug.log" > "$work/train.log" || true
-grep -vE '^\s*$|Warning|warn' "$work/train.log" | tail -40; ls "$work"; echo "RUN-DONE $run"; exit; }
+grep -vE '^\s*$|Warning|warn' "$work/train.log" | tail -40; ls "$work"
+python3 tool/training/runs.py end "$run" "$s" || echo "NOT RECORDED: the end of $run"  # commit tool/training with what came of the run (runs.py note)
+echo "RUN-DONE $run"; exit; }

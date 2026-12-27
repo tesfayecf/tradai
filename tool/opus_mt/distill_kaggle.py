@@ -40,7 +40,6 @@ STEPS = int(os.environ.get("STEPS", 40))  # of a trial run with LIMIT
 COUNT = int(os.environ.get("COUNT", 5_000_000))
 REVERSED = os.environ.get("REVERSED")  # the run whose pairs are turned round, for students named with an r: tiny+2r
 OUT = Path("/kaggle/working")
-HUB = "https://huggingface.co"
 SRC, TGT = PAIR.split("-")
 
 # The base model the app uses, the tiny one, and the teacher. Licences: Apache-2.0, but for the teachers, CC BY 4.0
@@ -71,7 +70,7 @@ def install(*names):
 
 def get(url):
     with urllib.request.urlopen(url, timeout=120) as r:
-        return r.read()
+        return checked(url, r.read())
 
 
 def words(text):
@@ -127,9 +126,9 @@ def web(limit, short_share=0.45):
     from huggingface_hub import HfFileSystem
     fs = HfFileSystem()
     if SRC == "en":
-        folder = "datasets/HuggingFaceFW/fineweb/data/CC-MAIN-2024-10"
+        folder = f"datasets/HuggingFaceFW/fineweb@{pinned('datasets/HuggingFaceFW/fineweb')}/data/CC-MAIN-2024-10"
     else:
-        folder = f"datasets/HuggingFaceFW/fineweb-2/data/{FLORES[SRC]}/train"
+        folder = f"datasets/HuggingFaceFW/fineweb-2@{pinned('datasets/HuggingFaceFW/fineweb-2')}/data/{FLORES[SRC]}/train"
     short, long, seen = [], [], set()
     want_short = int(limit * short_share)
     for path in sorted(fs.ls(folder, detail=False)):
@@ -162,10 +161,10 @@ def tatoeba():
 
 def common_voice():
     """The prompts of Common Voice 17 (CC0)."""
-    found = set()
+    found, base = set(), hub("datasets/fsicoli/common_voice_17_0")
     for split in ("train", "validated", "other"):
         try:
-            table = get(f"{HUB}/datasets/fsicoli/common_voice_17_0/resolve/main/transcript/{SRC}/{split}.tsv").decode()
+            table = get(f"{base}/transcript/{SRC}/{split}.tsv").decode()
         except Exception as e:
             print("common voice", split, e, flush=True)
             continue
@@ -177,7 +176,7 @@ def common_voice():
 
 def assistant():
     """What people wrote to and as an assistant: OpenAssistant 2 (Apache-2.0)."""
-    raw = gzip.decompress(get(f"{HUB}/datasets/OpenAssistant/oasst2/resolve/main/2023-11-05_oasst2_all.messages.jsonl.gz"))
+    raw = gzip.decompress(get(f"{hub('datasets/OpenAssistant/oasst2')}/2023-11-05_oasst2_all.messages.jsonl.gz"))
     found = []
     for line in raw.decode().splitlines():
         m = json.loads(line)
@@ -306,10 +305,11 @@ def teach():
     if teacher.endswith(".zip"):
         folder = "/tmp/marian"
         urllib.request.urlretrieve(teacher, "/tmp/teacher.zip")
+        checked(teacher, Path("/tmp/teacher.zip"))
         zipfile.ZipFile("/tmp/teacher.zip").extractall(folder)
         convert = ["ct2-opus-mt-converter", "--model_dir", folder]
     else:
-        folder = snapshot_download(f"Helsinki-NLP/{teacher}", ignore_patterns=["*.h5", "*.zip", "*.npz"])
+        folder = snapshot_download(f"Helsinki-NLP/{teacher}", revision=pinned(f"Helsinki-NLP/{teacher}"), ignore_patterns=["*.h5", "*.zip", "*.npz"])
         convert = ["ct2-transformers-converter", "--model", folder]
     subprocess.run([*convert, "--output_dir", "/tmp/teacher", "--force"], check=True)
     cuda = ctranslate2.get_cuda_device_count()
@@ -421,8 +421,9 @@ def student(name, device, tests, pair):
     label = f"{name}-human{repeat}{'-back' if turned else ''}" if plus else name
     out = OUT / (label if pair == PAIR else f"{pair}-{label}")
     earlier = [p.parent for n in (f"{pair}-{name}", name) for p in mounted(f"{n}/model.safetensors")]
+    published = f"Helsinki-NLP/{tiny if name == 'tiny' else base}"
     folder = str(earlier[0]) if earlier else snapshot_download(
-        f"Helsinki-NLP/{tiny if name == 'tiny' else base}", ignore_patterns=["*.h5", "*.npz", "*.tflite"])
+        published, revision=pinned(published), ignore_patterns=["*.h5", "*.npz", "*.tflite"])
     print(pair, label, "starts from", folder, flush=True)
     tokenizer = MarianTokenizer.from_pretrained(folder)
     model = MarianMTModel.from_pretrained(folder, dtype=torch.float32)

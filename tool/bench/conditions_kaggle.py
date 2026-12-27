@@ -38,7 +38,6 @@ import soundfile as sf
 RATE = 16000
 OUT = Path("/kaggle/working")
 WORK = Path("/tmp/work")
-HUB = "https://huggingface.co/datasets"
 PLACES = ["PCAFETER", "STRAFFIC", "SPSQUARE", "PSTATION", "TBUS", "TMETRO"]
 LANGUAGE = os.environ.get("LANGUAGE_CODE", "")
 COUNT = int(os.environ.get("COUNT", 200))
@@ -54,8 +53,9 @@ def say(*words):
 
 def noise():
     for place in PLACES:
-        with urllib.request.urlopen(f"https://zenodo.org/records/1227121/files/{place}_16k.zip?download=1", timeout=300) as r:
-            archive = zipfile.ZipFile(io.BytesIO(r.read()))
+        url = f"https://zenodo.org/records/1227121/files/{place}_16k.zip?download=1"
+        with urllib.request.urlopen(url, timeout=300) as r:
+            archive = zipfile.ZipFile(io.BytesIO(checked(url, r.read())))
         name = next(n for n in archive.namelist() if n.endswith("ch01.wav"))
         audio, rate = sf.read(io.BytesIO(archive.read(name)), dtype="float32")
         assert rate == RATE and audio.ndim == 1, (name, rate, audio.shape)
@@ -101,7 +101,7 @@ def piece(audio, n, rng):
 
 def common_voice():
     release = "22_0" if LANGUAGE == "sk" else "17_0"  # 17 has no Slovak
-    base = f"{HUB}/fsicoli/common_voice_{release}/resolve/main"
+    base = hub(f"datasets/fsicoli/common_voice_{release}")
     table = urllib.request.urlopen(f"{base}/transcript/{LANGUAGE}/test.tsv").read().decode()
     texts = {r["path"]: r["sentence"] for r in csv.DictReader(io.StringIO(table), delimiter="\t", quoting=csv.QUOTE_NONE)}
     found = []
@@ -122,7 +122,7 @@ def common_voice():
 
 
 def fleurs():
-    base = f"{HUB}/google/fleurs/resolve/main/data/{FLEURS[LANGUAGE]}"
+    base = f"{hub('datasets/google/fleurs')}/data/{FLEURS[LANGUAGE]}"
     with urllib.request.urlopen(f"{base}/audio/test.tar.gz") as r, tarfile.open(fileobj=r, mode="r|gz") as tar:
         clips = {m.name.split("/")[-1]: sf.read(io.BytesIO(tar.extractfile(m).read()), dtype="float32")[0]
                  for m in tar if m.name.endswith(".wav")}

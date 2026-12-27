@@ -1,0 +1,372 @@
+{
+ "huggingface": {
+  "datasets/google/fleurs": {
+   "revision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+   "licence": "CC BY 4.0",
+   "changed": "2026-05-15"
+  },
+  "datasets/fsicoli/common_voice_17_0": {
+   "revision": "8262c16bf297c87a9cd88c51997c4758ed7a8ba2",
+   "licence": "CC0 1.0",
+   "changed": "2024-08-08"
+  },
+  "datasets/fsicoli/common_voice_22_0": {
+   "revision": "ae911de250fe9375d08e2daa2105b671d659d446",
+   "licence": "CC0 1.0",
+   "changed": "2025-08-11"
+  },
+  "datasets/facebook/voxpopuli": {
+   "revision": "42f01879c780b4a2e90ec0b4f616c2ece526e4f1",
+   "licence": "CC0 1.0 (the Parliament's recordings: see its card)",
+   "changed": "2026-01-30"
+  },
+  "datasets/facebook/multilingual_librispeech": {
+   "revision": "2e83e61823b4c47dcbcb1980bb88601274127609",
+   "licence": "CC BY 4.0",
+   "changed": "2024-08-12"
+  },
+  "datasets/bond005/podlodka_speech": {
+   "revision": "4a9161485a70ea849ccaa54a72faa9bfc0a60627",
+   "licence": "none stated: only listened to, as a test",
+   "changed": "2024-04-05"
+  },
+  "datasets/KSE-RESEARCH-Group/ukr-dialects-audio-dataset": {
+   "revision": "92152824f5f1fcdde135cd1d1a8e5d0be5e30e35",
+   "licence": "CC BY 4.0",
+   "changed": "2026-03-02"
+  },
+  "datasets/Yehor/broadcast-speech-uk": {
+   "revision": "27e4576fce533f0b37c30f9c04ee4fc49020e1e8",
+   "licence": "none stated: only listened to, as a test",
+   "changed": "2025-02-20"
+  },
+  "datasets/streams-sro/trepal": {
+   "revision": "7618dcd3a88a81e6db53e72e7024a64b66503acb",
+   "licence": "CC BY 4.0",
+   "changed": "2026-10-17"
+  },
+  "datasets/OpenAssistant/oasst2": {
+   "revision": "179dd21fc55192153d94adb0e0ce8f69e222bf75",
+   "licence": "Apache-2.0",
+   "changed": "2024-01-11"
+  },
+  "datasets/HuggingFaceFW/fineweb": {
+   "revision": "9bb295ddab0e05d785b879661af7260fed5140fc",
+   "licence": "ODC-By 1.0",
+   "changed": "2025-07-11"
+  },
+  "datasets/HuggingFaceFW/fineweb-2": {
+   "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+   "licence": "ODC-By 1.0",
+   "changed": "2025-10-27"
+  },
+  "speechbrain/lang-id-voxlingua107-ecapa": {
+   "revision": "0253049ae131d6a4be1c4f0d8b0ff483a0f8c8e9",
+   "licence": "Apache-2.0",
+   "changed": "2024-11-27"
+  },
+  "nvidia/stt_de_fastconformer_hybrid_large_pc": {
+   "revision": "f4df00ef37d9b044cb19d824dde17cc65f68630e",
+   "licence": "CC BY 4.0",
+   "changed": "2025-02-27"
+  },
+  "nvidia/stt_es_fastconformer_hybrid_large_pc": {
+   "revision": "d3fcff82e2ddec13517256402aa5da86400c5893",
+   "licence": "CC BY 4.0",
+   "changed": "2025-02-27"
+  },
+  "nvidia/stt_fr_fastconformer_hybrid_large_pc": {
+   "revision": "c33feae0b85396ede1545f8aac5b3e78fa4371f0",
+   "licence": "CC BY 4.0",
+   "changed": "2025-02-27"
+  },
+  "nvidia/stt_hr_fastconformer_hybrid_large_pc": {
+   "revision": "27c9225af6529e4d7e9e29aa6cbb8fe65321982f",
+   "licence": "CC BY 4.0",
+   "changed": "2025-02-18"
+  },
+  "nvidia/stt_it_fastconformer_hybrid_large_pc": {
+   "revision": "10f1a5a3614bc70e9c89b183a8a460b29e1a2521",
+   "licence": "CC BY 4.0",
+   "changed": "2025-02-18"
+  },
+  "nvidia/stt_nl_fastconformer_hybrid_large_pc": {
+   "revision": "609f83107265ae2357dd90645f5ac885179cb15c",
+   "licence": "CC BY 4.0",
+   "changed": "2025-02-18"
+  },
+  "nvidia/stt_pl_fastconformer_hybrid_large_pc": {
+   "revision": "90fc78a3d35d7140255f95d4c71cc5593f2d0c4e",
+   "licence": "CC BY 4.0",
+   "changed": "2025-02-27"
+  },
+  "nvidia/stt_ru_fastconformer_hybrid_large_pc": {
+   "revision": "3508825018a834188b025fc89a9abe9ed77530ef",
+   "licence": "CC BY 4.0",
+   "changed": "2025-02-18"
+  },
+  "nvidia/stt_ua_fastconformer_hybrid_large_pc": {
+   "revision": "da51f457db742cd24faa06002a815dfdce92a78b",
+   "licence": "CC BY 4.0",
+   "changed": "2025-02-18"
+  },
+  "nvidia/parakeet-tdt-0.6b-v3": {
+   "revision": "541d1f99c6b0c3cd0b11a95167540bb8edefd82b",
+   "licence": "CC BY 4.0",
+   "changed": "2026-08-05"
+  },
+  "kinit/parakeet-tdt-0.6b-v3-sk": {
+   "revision": "cd1ee3b325b9140abcba7b83048f20ebcfffffad",
+   "licence": "CC BY 4.0",
+   "changed": "2026-12-13"
+  },
+  "neurlang/zipformer2-66m-streaming-sk": {
+   "revision": "724357ffb7c7fa1c7137ac05b5fb3699b175c71a",
+   "licence": "CC BY 4.0",
+   "changed": "2026-11-13"
+  },
+  "Helsinki-NLP/opus-mt-ca-en": {
+   "revision": "b16de52276f0c791f0e4e93ed152481581c2c715",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-ca-es": {
+   "revision": "f7f2c138dbff4d4aa6b93190c8a9d84ae7bf0599",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-de-en": {
+   "revision": "1a922f3b32a8e809e17a47d4b32142d8105924e5",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-de-uk": {
+   "revision": "a8ddab4329046d95e695b0f8193964f70bb90c65",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-en-ca": {
+   "revision": "b68b9d6a3652d8d0875d9e5054e50bf17e81e1cc",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-en-de": {
+   "revision": "6183067f769a302e3861815543b9f312c71b0ca4",
+   "licence": "CC BY 4.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-en-es": {
+   "revision": "5bc4493d463cf000c1f0b50f8d56886a392ed4ab",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-en-sk": {
+   "revision": "04d19ccd4566720bceeff93623d5cf93be659816",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-en-uk": {
+   "revision": "634fdc4b28bf0c8a1d4359cbbcfb29190a09dc0e",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-es-ca": {
+   "revision": "d0f388b117d01d511094e1153155884c09033942",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-es-en": {
+   "revision": "c96e2c5399ebfae4fc43d9669556b9afa74bb69d",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-es-uk": {
+   "revision": "bbfb340b17d14609665d9bf0b0c9eed303a7caea",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-fr-sk": {
+   "revision": "0bf043ac7f9b57a2672e1d047ce3a90504558f09",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-nl-uk": {
+   "revision": "1742f20a59951f72c98b3a61cc85f056fc2f6b0b",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-ru-uk": {
+   "revision": "e1ed571755f7fd90287b6d02e5bac0adcabea484",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-sk-en": {
+   "revision": "dd1de0d53e787147ac621680946dd55966049354",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-sk-es": {
+   "revision": "d56d90790eed02d94b9219ed95a0d139eee7aff2",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-sk-fr": {
+   "revision": "b2a02275dc81357a7faf1c1d3a185b96c4d43a31",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-tc-bible-big-deu_eng_fra_por_spa-gmw": {
+   "revision": "0a10a154b1d057720d03d8227bc59ea9633c590b",
+   "licence": "Apache-2.0",
+   "changed": "2024-10-08"
+  },
+  "Helsinki-NLP/opus-mt-tc-bible-big-gmw-en": {
+   "revision": "5af4b912a33023bc682ee6f27456dab65dbeaa73",
+   "licence": "Apache-2.0",
+   "changed": "2024-10-08"
+  },
+  "Helsinki-NLP/opus-mt-tc-big-ces_slk-en": {
+   "revision": "2c4f1841a6cf8a4a79cf8b523c7e8169b5711342",
+   "licence": "CC BY 4.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-tc-big-en-cat_oci_spa": {
+   "revision": "5cac42084e8c40e179cbc83840c5e256319c2664",
+   "licence": "CC BY 4.0",
+   "changed": "2023-10-10"
+  },
+  "Helsinki-NLP/opus-mt-tc-big-en-zle": {
+   "revision": "708be1d372fe4c358a352f404e6dc9ca0126ba48",
+   "licence": "CC BY 4.0",
+   "changed": "2023-10-10"
+  },
+  "Helsinki-NLP/opus-mt-tc-big-itc-itc": {
+   "revision": "a185ba7b3cac07bbd692dd517577b8c2dc7abb2c",
+   "licence": "CC BY 4.0",
+   "changed": "2023-10-10"
+  },
+  "Helsinki-NLP/opus-mt-uk-de": {
+   "revision": "f72b164a363fafddadc342994c89406cba1c0f6c",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-uk-en": {
+   "revision": "1b9a2a0d1aa2a329d8476d2be5c7b0b27d5397b0",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-uk-es": {
+   "revision": "b3b59a5c0f677f15905b6745999edfe1c0743d70",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-uk-it": {
+   "revision": "a6a4230c294f9e81413885a1eaa9baaf378c5206",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-uk-nl": {
+   "revision": "e2924abff4fe9ed2b188044d617bf0922eb00ba2",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt-uk-ru": {
+   "revision": "d3571bdeda1b75badcc1c63def5d27a10e56f6a2",
+   "licence": "Apache-2.0",
+   "changed": "2023-08-16"
+  },
+  "Helsinki-NLP/opus-mt_tiny_cat-eng": {
+   "revision": "a717a864a3452d0f6fdf8d9963e9d2741292ef1a",
+   "licence": "Apache-2.0",
+   "changed": "2026-05-06"
+  },
+  "Helsinki-NLP/opus-mt_tiny_cat-spa": {
+   "revision": "0361f5ab4df766c8d19588ad7e892e60b11b52c1",
+   "licence": "Apache-2.0",
+   "changed": "2026-05-06"
+  },
+  "Helsinki-NLP/opus-mt_tiny_deu-eng": {
+   "revision": "d120fdfccd7ba4fadabdc8aba72b86acd473e2b2",
+   "licence": "Apache-2.0",
+   "changed": "2026-05-06"
+  },
+  "Helsinki-NLP/opus-mt_tiny_eng-cat": {
+   "revision": "9028c59be7e616dcf9311cafe1ad1d9f8e2e6f5e",
+   "licence": "Apache-2.0",
+   "changed": "2026-05-06"
+  },
+  "Helsinki-NLP/opus-mt_tiny_eng-deu": {
+   "revision": "e17f484673f8c5a3e665b8f9e62ef69d0358b67d",
+   "licence": "Apache-2.0",
+   "changed": "2026-05-06"
+  },
+  "Helsinki-NLP/opus-mt_tiny_eng-spa": {
+   "revision": "691fd47381a57d0de256a0e0b201bd83d1f48ba0",
+   "licence": "Apache-2.0",
+   "changed": "2026-05-06"
+  },
+  "Helsinki-NLP/opus-mt_tiny_spa-cat": {
+   "revision": "791e8d69a8185c7124265d5fd70bf9cd48d79ecc",
+   "licence": "Apache-2.0",
+   "changed": "2026-05-06"
+  },
+  "Helsinki-NLP/opus-mt_tiny_spa-eng": {
+   "revision": "ca15fbd0a8412a473b95e010ad54429a7a34a7ba",
+   "licence": "Apache-2.0",
+   "changed": "2026-05-06"
+  }
+ },
+ "files": {
+  "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz": {
+   "name": "FLORES-200, test sentences",
+   "sha256": "b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6",
+   "licence": "CC BY-SA 4.0"
+  },
+  "https://object.pouta.csc.fi/Tatoeba-Challenge-devtest/test-v2021-08-07.tar": {
+   "name": "Tatoeba Challenge, test sentences",
+   "sha256": "e9366e14c76fa2d09201d258e716d29494f3e6c666b110fe1a10aa1b72b1b177",
+   "licence": "CC BY 2.0 FR"
+  },
+  "https://object.pouta.csc.fi/Tatoeba-MT-models/cat%2Boci%2Bspa-eng/opusTCv20210807%2Bbt_transformer-big_2022-03-13.zip": {
+   "name": "opus-mt-tc-big-cat_oci_spa-en, its authors' release",
+   "sha256": "a2d13b90c2d59fdd6b5db723fea7aaf32f1a5ef25d7119806c94df753e70f17f",
+   "licence": "CC BY 4.0"
+  },
+  "https://zenodo.org/records/1227121/files/PCAFETER_16k.zip?download=1": {
+   "name": "DEMAND noise, PCAFETER",
+   "sha256": "89be7194b83cd583c4b12f4bf7c19e9cf0e612b95312e9f4aedc968cd811bcd5",
+   "licence": "CC BY 4.0"
+  },
+  "https://zenodo.org/records/1227121/files/PSTATION_16k.zip?download=1": {
+   "name": "DEMAND noise, PSTATION",
+   "sha256": "f19565b7b1d089bd89cb0d7178af77b052b59a15502229424fe36ddc9d379f1b",
+   "licence": "CC BY 4.0"
+  },
+  "https://zenodo.org/records/1227121/files/SPSQUARE_16k.zip?download=1": {
+   "name": "DEMAND noise, SPSQUARE",
+   "sha256": "82e90754aff6720d3d0dfb5ad076b972750b5e79c797f945e242aaa1de259eec",
+   "licence": "CC BY 4.0"
+  },
+  "https://zenodo.org/records/1227121/files/STRAFFIC_16k.zip?download=1": {
+   "name": "DEMAND noise, STRAFFIC",
+   "sha256": "2df9b444afb3b789df92d96cb6f58a50653cdbbbe7e7e74fcd9de2af6385fbea",
+   "licence": "CC BY 4.0"
+  },
+  "https://zenodo.org/records/1227121/files/TBUS_16k.zip?download=1": {
+   "name": "DEMAND noise, TBUS",
+   "sha256": "82e79983c91c69acbabf76d56b3fc75ab06e0f1c539eadaaf21d297987a97a5a",
+   "licence": "CC BY 4.0"
+  },
+  "https://zenodo.org/records/1227121/files/TMETRO_16k.zip?download=1": {
+   "name": "DEMAND noise, TMETRO",
+   "sha256": "62deb6b1fbc412139c6b1f021869988aa9fae81b2861c4b2a4f87baa5addb49a",
+   "licence": "CC BY 4.0"
+  }
+ },
+ "changing": {
+  "https://downloads.tatoeba.org/exports/": {
+   "name": "Tatoeba, sentences and translations",
+   "licence": "CC BY 2.0 FR"
+  }
+ }
+}
