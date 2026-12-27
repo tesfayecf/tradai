@@ -252,6 +252,8 @@ class _Session {
           if (dropped) stdout.writeln('  (the phone dropped it as overheard)');
           _waiting.remove(utterance)?.complete(done && !failed && !dropped);
         }
+      case PartnerGone():
+        break; // Told by the link service, never sent as a message.
     }
   }
 }

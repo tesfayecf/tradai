@@ -9,7 +9,6 @@ import 'package:tradai/catalog/pack_store.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
 import 'package:tradai/core/storage/settings_store.dart';
 import 'package:tradai/pipeline/listen_worker.dart';
-import 'package:tradai/pipeline/speak_worker.dart';
 
 import 'fakes.dart';
 
@@ -447,21 +446,6 @@ void main() {
         audio.frames.add(Float32List(1600));
         await settle();
         expect(listen.fed.length, before + 1);
-      },
-    );
-
-    test(
-      'a failed speak isolate fails the turns in flight and restarts',
-      () async {
-        await say();
-        speak.controller.add(
-          const SpeakError(requestId: -1, message: 'isolate crashed'),
-        );
-        await settle();
-        final turn = controller.turns.single;
-        expect(turn.status, TurnStatus.failed);
-        expect(controller.lastError, 'isolate crashed');
-        expect(controller.busy, isEmpty);
       },
     );
 

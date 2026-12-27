@@ -100,7 +100,7 @@ class _SpeakerPanelState extends State<SpeakerPanel> {
             title: switch (problem.kind) {
               ProblemKind.packs => strings.packsProblem,
               ProblemKind.microphone => strings.micProblem,
-              ProblemKind.other => problem.message,
+              _ => problem.message,
             },
             actions: [
               if (problem.kind == ProblemKind.packs)
