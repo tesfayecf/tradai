@@ -167,7 +167,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0041 Dutch, Ukrainian and Italian trained further](_agents/decisions/0041-dutch-ukrainian-and-italian-recognizers-trained-further.md) | Training a recognizer further, choosing its training or test recordings, or changing the Dutch, Ukrainian or Italian recognizer |
 | [0042 translation models trained further](_agents/decisions/0042-translation-models-trained-further.md) | Training a translation model further, choosing its teacher, its text or its tests, or changing the English → Ukrainian model |
 | [0043 Spanish ↔ English trained further](_agents/decisions/0043-spanish-and-english-trained-further.md) | Changing the Spanish–English models, or releasing any model retrained at the same size (it needs a new pack id) |
-| [0044 people talking behind the speaker](_agents/decisions/0044-recognizers-trained-with-people-talking-behind.md) | Training or releasing a recognizer (what it must be tested on), or changing the Dutch or Ukrainian one |
+| [0044 people talking behind the speaker](_agents/decisions/0044-recognizers-trained-with-people-talking-behind.md) | Training or releasing a recognizer (what it must be tested on), or changing the Dutch, Ukrainian or Italian one |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

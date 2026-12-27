@@ -369,8 +369,8 @@ compare them with the benchmark (`asr_bench.py FLEURS_DIR 80 nemo=out/asr-ca ...
 archive of the language, such as `data/ca_es/audio/test.tar.gz`), and upload the files as assets of
 their release, each named `asr-<language>.<file>`: Catalan in `asr-1`, French in `asr-2`, Italian,
 Dutch, Russian and Ukrainian in `asr-3`, the encoders quantized again in `asr-4`, Dutch, Ukrainian and Italian trained further
-(`tool/nemo/finetune_kaggle.py`, [decision 0041](_agents/decisions/0041-dutch-ukrainian-and-italian-recognizers-trained-further.md)) in `asr-5`, Dutch and Ukrainian
-once more, with people talking behind the speaker ([decision 0044](_agents/decisions/0044-recognizers-trained-with-people-talking-behind.md)), in `asr-6`. That is
+(`tool/nemo/finetune_kaggle.py`, [decision 0041](_agents/decisions/0041-dutch-ukrainian-and-italian-recognizers-trained-further.md)) in `asr-5`, Dutch, Ukrainian and
+Italian once more, with people talking behind the speaker ([decision 0044](_agents/decisions/0044-recognizers-trained-with-people-talking-behind.md)), in `asr-6`. That is
 what the catalog downloads; put their sizes in the catalog. A release's assets never change once an
 app version uses them, so a new export goes into a new release.
 Attach the licence files to the release too (see "Licence files of our releases").
