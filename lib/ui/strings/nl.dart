@@ -161,24 +161,9 @@ class DutchStrings extends AppStrings {
   String get addressCopied => 'Adres gekopieerd';
 
   @override
-  String neededFor(String top, String bottom) => 'Nodig voor $top ↔ $bottom';
-  @override
   String get readyOffline => 'Klaar voor gebruik zonder internet.';
   @override
-  String packsToDownload(int missing, int total, String size) =>
-      '$missing van $total pakketten te downloaden ($size in totaal).';
-  @override
-  String get allInstalled => 'Alles geïnstalleerd';
-  @override
-  String downloadAll(String size) => 'Alles downloaden ($size)';
-  @override
-  String get allPacks => 'Alle pakketten';
-  @override
   String get phonesWithSixGb => 'Telefoons vanaf 6 GB';
-  @override
-  String get extracting => 'Uitpakken…';
-  @override
-  String downloading(int percent) => 'Downloaden… $percent %';
   @override
   String get installed => 'Geïnstalleerd';
   @override
@@ -225,6 +210,96 @@ class DutchStrings extends AppStrings {
   String importFailed(String reason) => 'Importeren mislukt: $reason';
   @override
   String copying(String size) => 'Kopiëren… $size';
+
+  // The download of the languages (packs screen).
+  @override
+  String get downloadOnce =>
+      'Download dit één keer. Daarna werkt Tradai zonder internet.';
+  @override
+  String downloadSize(String size) => 'Downloaden ($size)';
+  @override
+  String continueDownload(String size) => 'Doorgaan (nog $size)';
+  @override
+  String get pauseDownload => 'Pauzeren';
+  @override
+  String downloadedOf(String done, String total) => '$done van $total';
+  @override
+  String minutesLeft(int minutes) => 'Nog ongeveer $minutes min';
+  @override
+  String get underMinuteLeft => 'Nog minder dan een minuut';
+  @override
+  String get preparingFiles => 'Bestanden voorbereiden…';
+  @override
+  String get waitingForNetwork =>
+      'Geen verbinding. Het downloaden gaat vanzelf verder zodra die er '
+      'weer is.';
+  @override
+  String get waitingForServer =>
+      'De server antwoordt niet. Zo meteen volgt een nieuwe poging.';
+  @override
+  String get waitingDamaged =>
+      'Een bestand kwam beschadigd aan en wordt opnieuw gedownload.';
+  @override
+  String get tryNow => 'Nu proberen';
+  @override
+  String get otherAppsMeanwhile => 'Je kunt intussen andere apps gebruiken.';
+  @override
+  String get failedServer =>
+      'Het downloaden is gestopt: de server antwoordt niet. Controleer de '
+      'verbinding en probeer het later opnieuw.';
+  @override
+  String get failedUnavailable =>
+      'Het downloaden is gestopt: er ontbreekt een bestand op de server. '
+      'Werk de app bij of probeer het later opnieuw.';
+  @override
+  String get failedDamaged =>
+      'Het downloaden is gestopt: een bestand komt steeds beschadigd aan. '
+      'Probeer het op een ander netwerk.';
+  @override
+  String get failedNoSpace =>
+      'De telefoon is vol. Maak ruimte vrij en ga dan verder.';
+  @override
+  String get failedStorage =>
+      'De bestanden konden niet op deze telefoon worden opgeslagen. Start '
+      'hem opnieuw op en probeer het nog eens.';
+  @override
+  String get noSpaceTitle => 'Niet genoeg ruimte';
+  @override
+  String noSpaceBody(String needed, String missing) =>
+      'Hiervoor is $needed vrije ruimte nodig. Maak nog $missing vrij, '
+      "bijvoorbeeld door video's of apps te verwijderen, en probeer het "
+      'opnieuw.';
+  @override
+  String get startTalking => 'Begin met praten';
+  @override
+  String get packListening => 'Luisteren';
+  @override
+  String get packVoice => 'Stem';
+  @override
+  String get packTranslation => 'Vertaling';
+  @override
+  String get packPunctuation => 'Leestekens';
+  @override
+  String get packVoiceDetection => 'Stemherkenning';
+  @override
+  String get packLanguageDetection => 'Taalherkenning';
+  @override
+  String get packsForAll => 'Voor alle talen';
+  @override
+  String get details => 'Details';
+  @override
+  String get detailsHint => 'Groottes, andere talen en verwijderen';
+  @override
+  String onThisPhone(String size) => '$size op deze telefoon';
+  @override
+  String get notOnThisPhone => 'Niet op deze telefoon';
+  @override
+  String get downloadingLanguages => 'Talen downloaden';
+  @override
+  String get importNoPacks => 'In deze map staan geen taalpakketten.';
+  @override
+  String get importNoPicker =>
+      'Deze telefoon heeft geen app om een map te kiezen.';
 
   @override
   String get checkNumber => 'Controleer het nummer';
@@ -329,8 +404,6 @@ class DutchStrings extends AppStrings {
   String get translatedInto => 'Vertaald naar';
   @override
   String get addLanguage => 'Taal toevoegen';
-  @override
-  String get neededForAutomatic => 'Nodig voor automatisch vertalen';
   @override
   String removeLanguage(String language) => '$language verwijderen';
   @override

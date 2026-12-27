@@ -38,6 +38,10 @@ offline NeMo transducer serves the language (Catalan:
    `test/ui/strings_test.dart` fail without it), and a name for it in `languageNames` of every
    other language
    ([decision 0030](../decisions/0030-the-interface-in-the-languages-of-the-app.md)).
+   Then run `dart run tool/pack_digests.dart`, which writes the SHA-256 of every new file into
+   `lib/catalog/digests.dart` (`--staged <release>.sha256` before the release is published, `--check`
+   after), and give a new archive its line in `lib/catalog/unpacked_sizes.dart`
+   ([decision 0048](../decisions/0048-downloads-that-check-themselves-and-go-on.md)).
 4. Run the model tests for the new packs ([`DEVELOP.md`](../../DEVELOP.md#model-tests)): the
    translation reference check against the Python `MarianTokenizer`, recognition of a test WAV and
    synthesis of a sentence.

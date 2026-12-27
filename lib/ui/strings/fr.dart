@@ -161,25 +161,9 @@ class FrenchStrings extends AppStrings {
   String get addressCopied => 'Adresse copiée';
 
   @override
-  String neededFor(String top, String bottom) =>
-      'Nécessaires pour $top ↔ $bottom';
-  @override
   String get readyOffline => 'Prêt à fonctionner hors connexion.';
   @override
-  String packsToDownload(int missing, int total, String size) =>
-      'À télécharger : $missing packs sur $total ($size au total).';
-  @override
-  String get allInstalled => 'Tout est installé';
-  @override
-  String downloadAll(String size) => 'Tout télécharger ($size)';
-  @override
-  String get allPacks => 'Tous les packs';
-  @override
   String get phonesWithSixGb => 'Téléphones de 6 Go ou plus';
-  @override
-  String get extracting => 'Extraction…';
-  @override
-  String downloading(int percent) => 'Téléchargement… $percent %';
   @override
   String get installed => 'Installé';
   @override
@@ -223,6 +207,98 @@ class FrenchStrings extends AppStrings {
   String importFailed(String reason) => "Échec de l'importation : $reason";
   @override
   String copying(String size) => 'Copie… $size';
+
+  // The download of the languages (packs screen).
+  @override
+  String get downloadOnce =>
+      'Téléchargez ceci une seule fois. Ensuite, Tradai fonctionne sans '
+      'internet.';
+  @override
+  String downloadSize(String size) => 'Télécharger ($size)';
+  @override
+  String continueDownload(String size) => 'Continuer (reste $size)';
+  @override
+  String get pauseDownload => 'Mettre en pause';
+  @override
+  String downloadedOf(String done, String total) => '$done sur $total';
+  @override
+  String minutesLeft(int minutes) => 'Encore $minutes min environ';
+  @override
+  String get underMinuteLeft => "Encore moins d'une minute";
+  @override
+  String get preparingFiles => 'Préparation des fichiers…';
+  @override
+  String get waitingForNetwork =>
+      'Pas de connexion. Le téléchargement reprendra tout seul dès son '
+      'retour.';
+  @override
+  String get waitingForServer =>
+      'Le serveur ne répond pas. Nouvel essai dans un instant.';
+  @override
+  String get waitingDamaged =>
+      'Un fichier est arrivé endommagé ; il est téléchargé à nouveau.';
+  @override
+  String get tryNow => 'Essayer maintenant';
+  @override
+  String get otherAppsMeanwhile =>
+      "Vous pouvez utiliser d'autres applications en attendant.";
+  @override
+  String get failedServer =>
+      'Téléchargement interrompu : le serveur ne répond pas. Vérifiez la '
+      'connexion et réessayez plus tard.';
+  @override
+  String get failedUnavailable =>
+      'Téléchargement interrompu : il manque un fichier sur le serveur. '
+      "Mettez l'application à jour ou réessayez plus tard.";
+  @override
+  String get failedDamaged =>
+      'Téléchargement interrompu : un fichier arrive toujours endommagé. '
+      'Réessayez avec un autre réseau.';
+  @override
+  String get failedNoSpace =>
+      "Le téléphone est plein. Libérez de l'espace, puis continuez.";
+  @override
+  String get failedStorage =>
+      "Les fichiers n'ont pas pu être enregistrés sur ce téléphone. "
+      'Redémarrez-le et réessayez.';
+  @override
+  String get noSpaceTitle => 'Espace insuffisant';
+  @override
+  String noSpaceBody(String needed, String missing) =>
+      "Il faut $needed d'espace libre. Libérez encore $missing, par "
+      'exemple en supprimant des vidéos ou des applications, puis '
+      'réessayez.';
+  @override
+  String get startTalking => 'Commencer à parler';
+  @override
+  String get packListening => 'Écoute';
+  @override
+  String get packVoice => 'Voix';
+  @override
+  String get packTranslation => 'Traduction';
+  @override
+  String get packPunctuation => 'Ponctuation';
+  @override
+  String get packVoiceDetection => 'Détection de la voix';
+  @override
+  String get packLanguageDetection => 'Détection de la langue';
+  @override
+  String get packsForAll => 'Pour toutes les langues';
+  @override
+  String get details => 'Détails';
+  @override
+  String get detailsHint => 'Tailles, autres langues et suppression';
+  @override
+  String onThisPhone(String size) => '$size sur ce téléphone';
+  @override
+  String get notOnThisPhone => 'Pas sur ce téléphone';
+  @override
+  String get downloadingLanguages => 'Téléchargement des langues';
+  @override
+  String get importNoPacks => 'Ce dossier ne contient pas de packs de langue.';
+  @override
+  String get importNoPicker =>
+      "Ce téléphone n'a pas d'application pour choisir un dossier.";
 
   @override
   String get checkNumber => 'Vérifiez le numéro';
@@ -328,8 +404,6 @@ class FrenchStrings extends AppStrings {
   String get translatedInto => 'Traduite en';
   @override
   String get addLanguage => 'Ajouter une langue';
-  @override
-  String get neededForAutomatic => 'Nécessaires pour la traduction automatique';
   @override
   String removeLanguage(String language) => 'Retirer : $language';
   @override

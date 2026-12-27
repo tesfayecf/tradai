@@ -22,6 +22,7 @@ import 'package:tradai/pipeline/listen_worker.dart';
 import 'package:tradai/ui/automatic_screen.dart';
 import 'package:tradai/ui/conversation_screen.dart';
 import 'package:tradai/ui/link_screen.dart';
+import 'package:tradai/ui/pack_names.dart' show languageTitle;
 import 'package:tradai/ui/packs_screen.dart';
 import 'package:tradai/ui/settings_screen.dart';
 import 'package:tradai/ui/strings/app_strings.dart';
@@ -29,6 +30,7 @@ import 'package:tradai/ui/strings/strings_scope.dart';
 
 import 'conversation/fakes.dart';
 import 'ui/fake_link.dart';
+import 'ui/fake_packs.dart';
 
 final _out = Platform.environment['SHOTS'];
 
@@ -93,41 +95,44 @@ void main() {
   late FakeAudio audio;
   late FakeLinkService link;
 
-  Future<void> setUp(WidgetTester tester, {bool installed = true}) =>
-      tester.runAsync(() async {
-        dir = Directory.systemTemp.createTempSync('tradai_shots');
-        addTearDown(() => dir.deleteSync(recursive: true));
-        final settings = await settingsStoreIn(dir.path);
-        final language = _language;
-        if (language != null) {
-          await settings.update(
-            settings.value.copyWith(interfaceLanguage: language),
-          );
-        }
-        final PackStore packs = installed
-            ? await installedPackStore('${dir.path}/packs')
-            : PackStore('${dir.path}/packs');
-        listen = FakeListen();
-        speak = FakeSpeak();
-        audio = FakeAudio();
-        link = FakeLinkService();
-        services = AppServices(
-          tier: DeviceTier.standard,
-          totalRamBytes: 4 * 1024 * 1024 * 1024,
-          packsDir: '${dir.path}/packs',
-          settings: settings,
-          packs: packs,
-          controller: ConversationController(
-            settings: settings,
-            packs: packs,
-            audio: audio,
-            listenFactory: (_) async => listen,
-            speakFactory: () async => speak,
-          ),
-          link: link,
-          deviceName: 'Pixel 8',
-        );
-      });
+  Future<void> setUp(
+    WidgetTester tester, {
+    bool installed = true,
+    PackStore Function(String dir)? store,
+  }) => tester.runAsync(() async {
+    dir = Directory.systemTemp.createTempSync('tradai_shots');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final settings = await settingsStoreIn(dir.path);
+    final language = _language;
+    if (language != null) {
+      await settings.update(
+        settings.value.copyWith(interfaceLanguage: language),
+      );
+    }
+    final PackStore packs = installed
+        ? await installedPackStore('${dir.path}/packs')
+        : (store ?? PackStore.new)('${dir.path}/packs');
+    listen = FakeListen();
+    speak = FakeSpeak();
+    audio = FakeAudio();
+    link = FakeLinkService();
+    services = AppServices(
+      tier: DeviceTier.standard,
+      totalRamBytes: 4 * 1024 * 1024 * 1024,
+      packsDir: '${dir.path}/packs',
+      settings: settings,
+      packs: packs,
+      controller: ConversationController(
+        settings: settings,
+        packs: packs,
+        audio: audio,
+        listenFactory: (_) async => listen,
+        speakFactory: () async => speak,
+      ),
+      link: link,
+      deviceName: 'Pixel 8',
+    );
+  });
 
   Future<void> show(WidgetTester tester, Widget home) async {
     tester.view.physicalSize =
@@ -140,11 +145,15 @@ void main() {
       MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: tradaiTheme(),
+        // Around the navigator, so that dialogs are in the picture.
         builder: (context, child) => StringsScope(
           settings: services.settings,
-          child: AppScope(services: services, child: child!),
+          child: RepaintBoundary(
+            key: const ValueKey('shot'),
+            child: AppScope(services: services, child: child!),
+          ),
         ),
-        home: RepaintBoundary(key: const ValueKey('shot'), child: home),
+        home: home,
       ),
     );
     await tester.pump();
@@ -309,9 +318,53 @@ void main() {
   }, skip: skip);
 
   testWidgets('packs', (tester) async {
-    await setUp(tester, installed: false);
+    late FakePackStore packs;
+    await setUp(
+      tester,
+      installed: false,
+      store: (dir) => packs = FakePackStore(dir),
+    );
     await show(tester, const PacksScreen());
     await shot(tester, '08-packs');
+    packs.show(download: spanishDownload());
+    await shot(tester, '08b-packs-downloading');
+    packs.show(
+      download: spanishDownload(
+        stage: InstallStage.waiting,
+        waitingFor: DownloadFailure.network,
+      ),
+    );
+    await shot(tester, '08c-packs-waiting');
+    packs.show(failure: DownloadFailure.noSpace);
+    await shot(tester, '08d-packs-full');
+    const channel = MethodChannel('tradai/native');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'freeBytes' ? 300000000 : null,
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.ensureVisible(find.byIcon(Icons.download));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.download));
+    await tester.pump();
+    await shot(tester, '08e-packs-no-room');
+  }, skip: skip);
+
+  testWidgets('packs, installed', (tester) async {
+    await setUp(tester);
+    await show(tester, const PacksScreen());
+    await shot(tester, '08f-packs-ready');
+    await tester.scrollUntilVisible(find.text(_texts.details), 100);
+    await tester.pump();
+    await tester.tap(find.text(_texts.details));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(_texts.details));
+    await tester.pumpAndSettle();
+    await shot(tester, '08g-packs-details');
+    await tester.tap(find.text(languageTitle(_texts, 'es')).last);
+    await tester.pumpAndSettle();
+    await shot(tester, '08h-packs-language');
   }, skip: skip);
 
   testWidgets('settings', (tester) async {

@@ -60,9 +60,10 @@ the microphone while it speaks, except with headphones, on a linked phone or in 
 ## Language packs
 
 Models are not in the app; they are downloaded once per language from the packs screen (about
-530 MB for English and Spanish, up to 910 MB for the largest pair, Slovak and Ukrainian; the Nemotron recognizer that phones
-with 6 GB of RAM or more can use is another 475 MB). A download of 50 MB or more on mobile data asks for
-confirmation first and recommends Wi-Fi; packs an older version left on the phone, which nothing uses
+485 MB for English and Spanish, up to 735 MB for the largest pair, Slovak and Ukrainian; the Nemotron recognizer that phones
+with 6 GB of RAM or more can use is another 475 MB). One button downloads what the two languages need. The app checks
+first that the phone has room for it, goes on by itself after a dropped connection, and checks the SHA-256 of every file.
+A download of 50 MB or more on mobile data asks for confirmation first and recommends Wi-Fi; packs an older version left on the phone, which nothing uses
 any more, are listed under "No longer used" on the packs screen and can be deleted there. On a phone without internet, prepare them on a computer, copy the
 folder to the phone (USB file transfer, for example into `Download/`) and import it in the app with
 Language packs → Import from a folder:

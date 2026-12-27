@@ -245,8 +245,8 @@ English–German among them, keep one translation direction at a time.
 | `lib/core/platform/` | `NativeBridge`: method channel `tradai/native`, event channels `tradai/mic`, `tradai/import`, `tradai/link` and `tradai/route` |
 | `lib/core/ort/` | Minimal ONNX Runtime C API bindings (`dart:ffi`) and a `OrtSessionRunner` |
 | `lib/core/storage/` | Settings as a JSON file; app directories |
-| `lib/core/download/` | Resumable HTTP download (`dart:io`) and `.tar.bz2` extraction |
-| `lib/catalog/` | Languages, model packs (URLs, sizes, files), installed-pack store |
+| `lib/core/download/` | HTTP download (`dart:io`) that resumes, retries and checks the SHA-256, and `.tar.bz2` extraction |
+| `lib/catalog/` | Languages, model packs (URLs, sizes, files, SHA-256), installer, store of installed packs and the running download |
 | `lib/pipeline/translation/` | SentencePiece tokenizer, Marian ONNX translator (cached greedy decoding), pivot router |
 | `lib/pipeline/punctuation/` | `Punctuator` (punctuation, capitals and sentence boundaries) |
 | `lib/pipeline/` | Utterance segmenter, recognizers (streaming and offline), synthesizer, LRU model cache, sentence splitter, isolate workers |
@@ -260,7 +260,19 @@ English–German among them, keep one translation direction at a time.
 Packs live in the app-specific external files directory
 (`/sdcard/Android/data/com.tradai.tradai/files/packs/<pack-id>/`, the `packsDir` of `deviceInfo`). A
 pack is installed when its folder holds the `.installed` marker written after a verified download
-and extraction. The catalog with exact URLs and file names is `lib/catalog/catalog.dart`.
+and extraction. The catalog with exact URLs and file names is `lib/catalog/catalog.dart`, the SHA-256
+of each file `lib/catalog/digests.dart` (written by `tool/pack_digests.dart`).
+
+`downloadFile` (`lib/core/download/downloader.dart`) resumes with HTTP ranges, compares the whole file
+with its SHA-256 once, in an isolate, and tries again by itself: without end and with growing pauses
+when the connection drops, a few times when the server is in trouble or a file is damaged, never when
+that cannot help. `PackInstaller` installs one pack and knows what a download still takes
+(`needs`: bytes to fetch and the free space at the worst moment); `PackStore` runs one download of
+several packs and tells the interface its stage, fraction, time left and typed failure
+([decision 0048](_agents/decisions/0048-downloads-that-check-themselves-and-go-on.md)). The packs
+screen shows the languages with one button and one bar, and every pack under "Details"
+(`packs_details.dart`, names in `pack_names.dart`). Before a download it compares the free space
+(`NativeBridge.freeBytes`) with what is needed.
 
 Before a download of 50 MB or more started from the packs screen, the app asks the platform whether
 the network its traffic uses (the one the process is bound to, else the default) is metered

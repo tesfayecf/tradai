@@ -7,7 +7,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/services.dart' show FontLoader;
+import 'package:flutter/services.dart' show FontLoader, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tradai/app/app.dart';
@@ -25,6 +25,7 @@ import 'package:tradai/ui/strings/strings_scope.dart';
 
 import '../conversation/fakes.dart';
 import 'fake_link.dart';
+import 'fake_packs.dart';
 
 const _peer = LinkIdentity(
   id: 'fedcba9876543210',
@@ -39,15 +40,28 @@ const _spanish = LinkIdentity(
   language: 'es',
 );
 
-/// A screen in one of its states: [prepare] brings it there once it is
-/// shown.
+/// A screen in one of its states: [prepare], [packs] and [open] (in this
+/// order) bring it there once it is shown.
 class _Case {
-  const _Case(this.name, this.home, {this.installed = true, this.prepare});
+  const _Case(
+    this.name,
+    this.home, {
+    this.installed = true,
+    this.prepare,
+    this.packs,
+    this.open,
+  });
 
   final String name;
   final Widget Function() home;
   final bool installed;
   final void Function(FakeLinkService link)? prepare;
+
+  /// Puts the download of packs, none of which is installed, in a state.
+  final void Function(FakePackStore packs)? packs;
+
+  /// Taps something open.
+  final Future<void> Function(WidgetTester tester)? open;
 }
 
 Future<List<String>> _addresses() async => const ['192.168.100.140'];
@@ -57,6 +71,66 @@ Widget _link() => const LinkScreen(addresses: _addresses);
 final _cases = <_Case>[
   _Case('settings', () => const SettingsScreen()),
   _Case('packs', () => const PacksScreen(), installed: false),
+  _Case('packs, installed', () => const PacksScreen()),
+  _Case(
+    'packs, installed, details open',
+    () => const PacksScreen(),
+    open: (tester) async {
+      for (final name in ['Details', 'Spanish']) {
+        await tester.dragUntilVisible(
+          find.widgetWithText(ExpansionTile, name).hitTestable(),
+          find.byType(ListView),
+          const Offset(0, -100),
+        );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text(name).last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(name).last);
+        await tester.pumpAndSettle();
+      }
+    },
+  ),
+  _Case(
+    'packs, downloading',
+    () => const PacksScreen(),
+    packs: (packs) => packs.show(download: spanishDownload()),
+  ),
+  _Case(
+    'packs, waiting to reconnect',
+    () => const PacksScreen(),
+    packs: (packs) => packs.show(
+      download: spanishDownload(
+        stage: InstallStage.waiting,
+        waitingFor: DownloadFailure.network,
+      ),
+    ),
+  ),
+  for (final failure in DownloadFailure.values)
+    _Case(
+      'packs, stopped by ${failure.name}',
+      () => const PacksScreen(),
+      packs: (packs) => packs.show(failure: failure),
+    ),
+  _Case(
+    'packs, no space',
+    () => const PacksScreen(),
+    installed: false,
+    open: (tester) async {
+      const channel = MethodChannel('tradai/native');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => call.method == 'freeBytes' ? 12345678 : null,
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final button = find.byIcon(Icons.download);
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+    },
+  ),
   _Case('automatic', () => const AutomaticScreen()),
   _Case(
     'automatic, packs missing',
@@ -174,7 +248,9 @@ Future<Set<String>> _show(WidgetTester tester, _Case c, _Check check) async {
   await tester.runAsync(() async {
     dir = Directory.systemTemp.createTempSync('tradai_fits');
     final settings = await settingsStoreIn(dir.path);
-    final packs = c.installed
+    final packs = c.packs != null
+        ? FakePackStore('${dir.path}/packs')
+        : c.installed
         ? await installedPackStore('${dir.path}/packs')
         : PackStore('${dir.path}/packs');
     services = AppServices(
@@ -212,7 +288,9 @@ Future<Set<String>> _show(WidgetTester tester, _Case c, _Check check) async {
     );
     await _settle(tester);
     c.prepare?.call(link);
+    if (services.packs case final FakePackStore packs) c.packs?.call(packs);
     await _settle(tester);
+    await c.open?.call(tester);
     await check(services, (language) => code = language);
     code = 'leaving';
     await tester.pumpWidget(const SizedBox());

@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.StatFs
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -167,6 +168,7 @@ class MainActivity : FlutterActivity() {
             "ensureMicPermission" -> ensureMicPermission(result)
             "deviceInfo" -> result.success(deviceInfo())
             "isUnmetered" -> result.success(isUnmetered())
+            "freeBytes" -> result.success(freeBytes())
             "startCapture" -> startCapture(result)
             "stopCapture" -> {
                 TradaiAudio.stopCapture()
@@ -261,6 +263,14 @@ class MainActivity : FlutterActivity() {
             null
         }
 
+    /** Free bytes where the language packs are kept, or null when that is not known. */
+    private fun freeBytes(): Long? =
+        try {
+            StatFs((getExternalFilesDir(null) ?: filesDir).path).availableBytes
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+
     private fun linkAdvertise(call: MethodCall, result: MethodChannel.Result) {
         val name = call.argument<String>("name")
         val port = call.argument<Int>("port")
@@ -291,7 +301,7 @@ class MainActivity : FlutterActivity() {
             startActivityForResult(intent, IMPORT_REQUEST_CODE)
         } catch (e: ActivityNotFoundException) {
             pendingImport = null
-            result.error("IMPORT_FAILED", "No folder picker is available on this device", null)
+            result.error("IMPORT_NO_PICKER", "No folder picker is available on this device", null)
         }
     }
 
@@ -311,7 +321,7 @@ class MainActivity : FlutterActivity() {
                 outcome.onSuccess {
                     result.success(mapOf("packs" to it.packs, "files" to it.files, "bytes" to it.bytes))
                 }.onFailure {
-                    result.error("IMPORT_FAILED", it.message ?: it.javaClass.simpleName, null)
+                    result.error(PackImporter.errorCode(it), it.message ?: it.javaClass.simpleName, null)
                 }
             }
         }

@@ -160,24 +160,9 @@ class GermanStrings extends AppStrings {
   String get addressCopied => 'Adresse kopiert';
 
   @override
-  String neededFor(String top, String bottom) => 'Benötigt für $top ↔ $bottom';
-  @override
   String get readyOffline => 'Bereit für die Nutzung ohne Internet.';
   @override
-  String packsToDownload(int missing, int total, String size) =>
-      'Noch herunterzuladen: $missing von $total Paketen ($size insgesamt).';
-  @override
-  String get allInstalled => 'Alles installiert';
-  @override
-  String downloadAll(String size) => 'Alle herunterladen ($size)';
-  @override
-  String get allPacks => 'Alle Pakete';
-  @override
   String get phonesWithSixGb => 'Handys ab 6 GB';
-  @override
-  String get extracting => 'Wird entpackt…';
-  @override
-  String downloading(int percent) => 'Wird heruntergeladen… $percent %';
   @override
   String get installed => 'Installiert';
   @override
@@ -222,6 +207,99 @@ class GermanStrings extends AppStrings {
   String importFailed(String reason) => 'Import fehlgeschlagen: $reason';
   @override
   String copying(String size) => 'Wird kopiert… $size';
+
+  // The download of the languages (packs screen).
+  @override
+  String get downloadOnce =>
+      'Laden Sie das einmal herunter. Danach funktioniert Tradai ohne '
+      'Internet.';
+  @override
+  String downloadSize(String size) => 'Herunterladen ($size)';
+  @override
+  String continueDownload(String size) => 'Fortsetzen (noch $size)';
+  @override
+  String get pauseDownload => 'Anhalten';
+  @override
+  String downloadedOf(String done, String total) => '$done von $total';
+  @override
+  String minutesLeft(int minutes) => 'Noch etwa $minutes Min.';
+  @override
+  String get underMinuteLeft => 'Noch weniger als eine Minute';
+  @override
+  String get preparingFiles => 'Dateien werden vorbereitet…';
+  @override
+  String get waitingForNetwork =>
+      'Keine Verbindung. Der Download geht von selbst weiter, sobald es '
+      'wieder eine gibt.';
+  @override
+  String get waitingForServer =>
+      'Der Server antwortet nicht. Gleich folgt ein neuer Versuch.';
+  @override
+  String get waitingDamaged =>
+      'Eine Datei kam beschädigt an und wird noch einmal geladen.';
+  @override
+  String get tryNow => 'Jetzt versuchen';
+  @override
+  String get otherAppsMeanwhile =>
+      'Sie können inzwischen andere Apps verwenden.';
+  @override
+  String get failedServer =>
+      'Download angehalten: Der Server antwortet nicht. Prüfen Sie die '
+      'Verbindung und versuchen Sie es später noch einmal.';
+  @override
+  String get failedUnavailable =>
+      'Download angehalten: Auf dem Server fehlt eine Datei. Aktualisieren '
+      'Sie die App oder versuchen Sie es später noch einmal.';
+  @override
+  String get failedDamaged =>
+      'Download angehalten: Eine Datei kommt immer wieder beschädigt an. '
+      'Versuchen Sie es in einem anderen Netz.';
+  @override
+  String get failedNoSpace =>
+      'Das Handy ist voll. Geben Sie Speicherplatz frei und setzen Sie den '
+      'Download fort.';
+  @override
+  String get failedStorage =>
+      'Die Dateien konnten auf diesem Handy nicht gespeichert werden. '
+      'Starten Sie es neu und versuchen Sie es noch einmal.';
+  @override
+  String get noSpaceTitle => 'Zu wenig Speicher';
+  @override
+  String noSpaceBody(String needed, String missing) =>
+      'Dafür werden $needed freier Speicher benötigt. Geben Sie noch '
+      '$missing frei, indem Sie zum Beispiel Videos oder Apps löschen, und '
+      'versuchen Sie es noch einmal.';
+  @override
+  String get startTalking => 'Gespräch beginnen';
+  @override
+  String get packListening => 'Zuhören';
+  @override
+  String get packVoice => 'Stimme';
+  @override
+  String get packTranslation => 'Übersetzung';
+  @override
+  String get packPunctuation => 'Satzzeichen';
+  @override
+  String get packVoiceDetection => 'Stimmerkennung';
+  @override
+  String get packLanguageDetection => 'Erkennung der Sprache';
+  @override
+  String get packsForAll => 'Für alle Sprachen';
+  @override
+  String get details => 'Details';
+  @override
+  String get detailsHint => 'Größen, weitere Sprachen und Löschen';
+  @override
+  String onThisPhone(String size) => '$size auf diesem Handy';
+  @override
+  String get notOnThisPhone => 'Nicht auf diesem Handy';
+  @override
+  String get downloadingLanguages => 'Sprachen werden heruntergeladen';
+  @override
+  String get importNoPacks => 'In diesem Ordner sind keine Sprachpakete.';
+  @override
+  String get importNoPicker =>
+      'Dieses Handy hat keine App zum Auswählen eines Ordners.';
 
   @override
   String get checkNumber => 'Nummer prüfen';
@@ -329,8 +407,6 @@ class GermanStrings extends AppStrings {
   String get translatedInto => 'Übersetzt in';
   @override
   String get addLanguage => 'Sprache hinzufügen';
-  @override
-  String get neededForAutomatic => 'Für die automatische Übersetzung nötig';
   @override
   String removeLanguage(String language) => '$language entfernen';
   @override
