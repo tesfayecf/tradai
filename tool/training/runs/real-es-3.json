@@ -1,0 +1,18 @@
+{
+ "run": "real-es-3",
+ "kind": "measuring",
+ "script": "tool/bench/conditions_kaggle.py",
+ "commit": "89460ce",
+ "settings": {
+  "LANGUAGE_CODE": "es",
+  "COMMIT": "661841c76989bc53c5a446545f11f0951f2e639a",
+  "PACKS": "base,tuned",
+  "CONDITIONS": "clean,babble10,babble5,noise10,noise5,quiet,short,voxpopuli,books"
+ },
+ "uses": [
+  "bench-noise",
+  "asr-es-3-export"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-27T12:20+01:00"
+}

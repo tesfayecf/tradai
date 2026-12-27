@@ -58,6 +58,9 @@ of it. **`tool/training/runs.py` writes this file from [`runs/`](runs/); do not 
 
 | Run | Pushed | Hours | Settings | What it made | Code |
 | --- | --- | --- | --- | --- | --- |
+| [`mt-esca-pairs-1`](runs/mt-esca-pairs-1.json) | 2026-12-27 | CPU | `STAGE=teach HOURS=11 BEAM=1 SHARD=0/3 PAIR=es-ca MIX=voice:0.4,web:0.3` | not ended | `b1b58e3` |
+| [`mt-caen-pairs-1`](runs/mt-caen-pairs-1.json) | 2026-12-27 | CPU | `STAGE=teach HOURS=11 BEAM=1 SHARD=0/3 PAIR=ca-en MIX=web:0.3` | not ended | `b1b58e3` |
+| [`mt-enca-pairs-1`](runs/mt-enca-pairs-1.json) | 2026-12-27 | CPU | `STAGE=teach HOURS=11 BEAM=1 SHARD=0/3 PAIR=en-ca` | not ended | `b1b58e3` |
 | [`mt-sk-sentences`](runs/mt-sk-sentences.json) | 2026-12-26 | 0.1 CPU | `STAGE=collect PAIR=sk-en COUNT=4000000` | 3,956,754 Slovak sentences | `08a570b` |
 | [`mt-ca-sentences`](runs/mt-ca-sentences.json) | 2026-12-26 | 0.1 CPU | `STAGE=collect PAIR=ca-en COUNT=4000000` | 3,569,126 Catalan sentences | `08a570b` |
 | [`sk-data`](runs/sk-data.json) | 2026-12-26 | 0.7 CPU | `SHARDS=14` | 88 h of Slovak speech, test sets, and people talking at once as noise | `baca3cd` |
@@ -76,10 +79,17 @@ of it. **`tool/training/runs.py` writes this file from [`runs/`](runs/); do not 
 
 | Run | Pushed | Hours | Kind | Settings | Builds on | Result | Code |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [`try-asr-enca-1`](runs/try-asr-enca-1.json) | 2026-12-27 | CPU | trial | `LANGUAGE_CODE=en,ca LIMIT=8 HOURS=1 REHEARSE=8` |  | not ended | `bfb110e` |
-| [`try-mt-enca-pairs-2`](runs/try-mt-enca-pairs-2.json) | 2026-12-27 | CPU | trial | `STAGE=teach PAIR=en-ca SHARD=1/4 BEAM=1 LIMIT=3000 HOURS=0.1` | mt-ende-sentences | not ended | `b1b58e3` |
-| [`try-mt-enca-pairs-1`](runs/try-mt-enca-pairs-1.json) | 2026-12-27 | CPU | trial | `STAGE=teach PAIR=en-ca SHARD=0/4 BEAM=1 LIMIT=6000 HOURS=1` | mt-ende-sentences | not ended | `b1b58e3` |
-| [`try-mt-caen-pairs-1`](runs/try-mt-caen-pairs-1.json) | 2026-12-27 | CPU | trial | `STAGE=teach PAIR=ca-en SHARD=0/4 BEAM=1 LIMIT=6000 HOURS=1 MIX=web:0.5` | mt-ca-sentences | not ended | `b1b58e3` |
+| [`real-de-3`](runs/real-de-3.json) | 2026-12-27 | 0.2 CPU | measuring | `LANGUAGE_CODE=de COMMIT=661841c76989bc53c5a446545f11f0951f2e639a PACKS=base,tuned CONDITIONS=clean,babble10,babble5,noise10,noise5,quiet,short,voxpopuli,books` | bench-noise, asr-de-3-export | error | `89460ce` |
+| [`try-ca-train`](runs/try-ca-train.json) | 2026-12-27 | 0.1 CPU | trial | `STAGE=train PAIR=en-ca STUDENTS=en-ca:tiny+2,ca-en:tiny+2r REVERSED=mt-enca-pairs LIMIT=40 TOKENS=1000` | try-mt-enca-pairs-1, try-mt-enca-pairs-2, try-mt-caen-pairs-1 | complete | `b1b58e3` |
+| [`asr-de-3-export`](runs/asr-de-3-export.json) | 2026-12-27 | 0.0 CPU | export | `LANGUAGE_CODE=de COMMIT=661841c76989bc53c5a446545f11f0951f2e639a` | asr-dees-3 | complete | `bfb110e` |
+| [`try-sk-talk-3`](runs/try-sk-talk-3.json) | 2026-12-27 | 0.4 CPU | trial | `SHARD=3 LIMIT=25 MINUTES=1.5 LIMIT_WER=0.5 SECOND=nvidia/parakeet-tdt-0.6b-v3` |  | complete | `c5a6966` |
+| [`real-es-3`](runs/real-es-3.json) | 2026-12-27 | CPU | measuring | `LANGUAGE_CODE=es COMMIT=661841c76989bc53c5a446545f11f0951f2e639a PACKS=base,tuned CONDITIONS=clean,babble10,babble5,noise10,noise5,quiet,short,voxpopuli,books` | bench-noise, asr-es-3-export | not ended | `89460ce` |
+| [`try-asr-enca-2`](runs/try-asr-enca-2.json) | 2026-12-27 | 0.4 CPU | trial | `LANGUAGE_CODE=en,ca LIMIT=8 HOURS=1 REHEARSE=8 CV_LABELS=original RATE=3e-5 PEOPLE=0.5,2,15` |  | complete | `89460ce` |
+| [`asr-es-3-export`](runs/asr-es-3-export.json) | 2026-12-27 | 0.0 CPU | export | `LANGUAGE_CODE=es COMMIT=661841c76989bc53c5a446545f11f0951f2e639a` | asr-dees-3 | complete | `bfb110e` |
+| [`try-asr-enca-1`](runs/try-asr-enca-1.json) | 2026-12-27 | 0.1 CPU | trial | `LANGUAGE_CODE=en,ca LIMIT=8 HOURS=1 REHEARSE=8` |  | error | `bfb110e` |
+| [`try-mt-enca-pairs-2`](runs/try-mt-enca-pairs-2.json) | 2026-12-27 | 0.2 CPU | trial | `STAGE=teach PAIR=en-ca SHARD=1/4 BEAM=1 LIMIT=3000 HOURS=0.1` | mt-ende-sentences | complete | `b1b58e3` |
+| [`try-mt-enca-pairs-1`](runs/try-mt-enca-pairs-1.json) | 2026-12-27 | 0.3 CPU | trial | `STAGE=teach PAIR=en-ca SHARD=0/4 BEAM=1 LIMIT=6000 HOURS=1` | mt-ende-sentences | complete | `b1b58e3` |
+| [`try-mt-caen-pairs-1`](runs/try-mt-caen-pairs-1.json) | 2026-12-27 | 0.3 CPU | trial | `STAGE=teach PAIR=ca-en SHARD=0/4 BEAM=1 LIMIT=6000 HOURS=1 MIX=web:0.5` | mt-ca-sentences | complete | `b1b58e3` |
 | [`try-caes`](runs/try-caes.json) | 2026-12-27 | 0.1 CPU | trial | `STAGE=teach PAIR=ca-es LIMIT=300 BEAM=1` | mt-ca-sentences | complete | `190f23f` |
 | [`try-caen`](runs/try-caen.json) | 2026-12-27 | 0.1 CPU | trial | `STAGE=teach PAIR=ca-en LIMIT=300 BEAM=1` | mt-ca-sentences | complete | `190f23f` |
 | [`try-real-de`](runs/try-real-de.json) | 2026-12-27 | 0.1 CPU | measuring | `LANGUAGE_CODE=de COMMIT=c4580b4acd8b853b1dc8537c79cc1d6c37bccc93 COUNT=4 CONDITIONS=clean,babble10,voxpopuli,books,short` | bench-noise | complete | `c4580b4` |

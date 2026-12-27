@@ -1,0 +1,19 @@
+{
+ "run": "mt-caen-pairs-1",
+ "kind": "data",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "b1b58e3",
+ "settings": {
+  "STAGE": "teach",
+  "HOURS": "11",
+  "BEAM": "1",
+  "SHARD": "0/3",
+  "PAIR": "ca-en",
+  "MIX": "web:0.3"
+ },
+ "uses": [
+  "mt-ca-sentences"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-27T12:29+01:00"
+}
