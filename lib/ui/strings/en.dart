@@ -97,6 +97,10 @@ class EnglishStrings extends AppStrings {
   @override
   String get micStopSpeaking => 'Stop speaking';
 
+  // The two halves, the menu between them and how the app looks.
+  @override
+  String get partnerHears => 'The other person hears your words';
+
   @override
   String get interfaceLanguage => 'Interface language';
   @override

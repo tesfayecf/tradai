@@ -98,6 +98,10 @@ class DutchStrings extends AppStrings {
   @override
   String get micStopSpeaking => 'Stem stoppen';
 
+  // The two halves, the menu between them and how the app looks.
+  @override
+  String get partnerHears => 'De ander hoort je woorden';
+
   @override
   String get interfaceLanguage => 'Taal van de app';
   @override
