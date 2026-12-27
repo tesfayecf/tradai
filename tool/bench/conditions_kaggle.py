@@ -43,7 +43,7 @@ PLACES = ["PCAFETER", "STRAFFIC", "SPSQUARE", "PSTATION", "TBUS", "TMETRO"]
 LANGUAGE = os.environ.get("LANGUAGE_CODE", "")
 COUNT = int(os.environ.get("COUNT", 200))
 FLEURS = dict(en="en_us", es="es_419", ca="ca_es", sk="sk_sk", fr="fr_fr", de="de_de", it="it_it", nl="nl_nl", ru="ru_ru", uk="uk_ua")
-PACK = dict(en="asr-en-2", es="asr-es-2", fr="asr-fr-2", de="asr-de-2", it="asr-it-2", nl="asr-nl-2", uk="asr-uk-2")
+PACK = dict(en="asr-en-2", es="asr-es-2", fr="asr-fr-2", de="asr-de-2", it="asr-it-2", nl="asr-nl-3", uk="asr-uk-3")
 CONDITIONS = os.environ.get("CONDITIONS", "clean,babble10,babble5,noise10,noise5,quiet,short").split(",")
 started = time.time()
 
