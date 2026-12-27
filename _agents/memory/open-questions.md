@@ -5,6 +5,10 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 
 ## Deferred work
 
+- **The full-precision weights of the trained models have no backup (2026-12-27).** The releases hold the 8-bit files only. The weights
+  a further training starts from are in the git-ignored `models/kaggle/` of the machine that ran it and in private Kaggle runs; their
+  SHA-256 are in `tool/training/runs/`. Where to keep a copy is the owner's choice
+  ([decision 0046](../decisions/0046-every-training-run-is-recorded.md)).
 - **Languages the app lacks are refused only half of the time (2026-12-25).** In the automatic mode,
   speech in 14 other languages of FLEURS was refused in 51 % of the sets of three languages after 3 s,
   53 % with the identifier of [decision 0038](../decisions/0038-the-language-identifier-trained-further.md);

@@ -56,3 +56,4 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0043](0043-spanish-and-english-trained-further.md) | Spanish ↔ English trained further at the same size | Accepted | 2026-12-27 |
 | [0044](0044-recognizers-trained-with-people-talking-behind.md) | Recognizers trained with people talking behind the speaker | Accepted | 2026-12-27 |
 | [0045](0045-german-and-english-with-three-decoder-layers.md) | German ↔ English with three of the six decoder layers | Accepted | 2026-12-27 |
+| [0046](0046-every-training-run-is-recorded.md) | Every training run is recorded in the repository, on fixed versions of its data | Accepted | 2026-12-27 |

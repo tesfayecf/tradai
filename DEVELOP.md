@@ -179,6 +179,21 @@ the cold load of the pair. It needs the native libraries as `tool/model_tests.sh
 dart run tool/bench/speak_latency.dart models/tradai-packs en es sentences.txt 20   # one sentence per line
 ```
 
+### Training runs
+
+Models are trained further on Kaggle's free GPUs. [`tool/training/README.md`](tool/training/README.md) lists every run: its code, settings, data and
+result, and the pack it became ([decision 0046](_agents/decisions/0046-every-training-run-is-recorded.md)). `tool/kaggle.sh` pushes a script and writes the record; its header
+says what it needs.
+
+```bash
+tool/kaggle.sh asr-nl-4 tool/nemo/finetune_kaggle.py LANGUAGE_CODE=nl HOURS=3   # writes tool/training/runs/asr-nl-4.json
+tool/training/runs.py note asr-nl-4 model="Dutch recognizer" trained_on="..." outcome="..." decision=0044 packs=asr-nl-4@asr-7
+tool/training/runs.py check                                                    # part of the quality gate
+```
+
+Commit the script before you push a run, and `tool/training/` when it has ended. A script downloads only what `tool/training/sources.json` names, through
+`hub()`, `pinned()` and `checked()` of `tool/training/kaggle_prelude.py`: read the licence of a new source, then add it there with its revision.
+
 ### Exporting the punctuation model
 
 The Catalan punctuation model ([decision 0018](_agents/decisions/0018-punctuation-for-catalan.md)) is
