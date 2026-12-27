@@ -79,11 +79,13 @@ of it. **`tool/training/runs.py` writes this file from [`runs/`](runs/); do not 
 
 | Run | Pushed | Hours | Kind | Settings | Builds on | Result | Code |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [`real-de-3`](runs/real-de-3.json) | 2026-12-27 | 0.2 CPU | measuring | `LANGUAGE_CODE=de COMMIT=661841c76989bc53c5a446545f11f0951f2e639a PACKS=base,tuned CONDITIONS=clean,babble10,babble5,noise10,noise5,quiet,short,voxpopuli,books` | bench-noise, asr-de-3-export | error | `89460ce` |
+| [`es-original-export`](runs/es-original-export.json) | 2026-12-27 | 0.0 CPU | export | `LANGUAGE_CODE=es MODEL_FILE=original COMMIT=c018fd0e41607fd01d6014c931ad839e87550353` |  | complete | `4dc9a93` |
+| [`try-export-enca`](runs/try-export-enca.json) | 2026-12-27 | 0.0 CPU | export | `LANGUAGE_CODE=en,ca COMMIT=4dc9a93ae8de8c4084136caf6471b2ea13c7f3f5` | try-asr-enca-2 | complete | `4dc9a93` |
+| [`real-de-3`](runs/real-de-3.json) | 2026-12-27 | CPU | measuring | `LANGUAGE_CODE=de COMMIT=661841c76989bc53c5a446545f11f0951f2e639a PACKS=base,tuned CONDITIONS=clean,babble10,babble5,noise10,noise5,quiet,short,voxpopuli,books` | bench-noise, asr-de-3-export | not ended | `c018fd0` |
 | [`try-ca-train`](runs/try-ca-train.json) | 2026-12-27 | 0.1 CPU | trial | `STAGE=train PAIR=en-ca STUDENTS=en-ca:tiny+2,ca-en:tiny+2r REVERSED=mt-enca-pairs LIMIT=40 TOKENS=1000` | try-mt-enca-pairs-1, try-mt-enca-pairs-2, try-mt-caen-pairs-1 | complete | `b1b58e3` |
 | [`asr-de-3-export`](runs/asr-de-3-export.json) | 2026-12-27 | 0.0 CPU | export | `LANGUAGE_CODE=de COMMIT=661841c76989bc53c5a446545f11f0951f2e639a` | asr-dees-3 | complete | `bfb110e` |
 | [`try-sk-talk-3`](runs/try-sk-talk-3.json) | 2026-12-27 | 0.4 CPU | trial | `SHARD=3 LIMIT=25 MINUTES=1.5 LIMIT_WER=0.5 SECOND=nvidia/parakeet-tdt-0.6b-v3` |  | complete | `c5a6966` |
-| [`real-es-3`](runs/real-es-3.json) | 2026-12-27 | CPU | measuring | `LANGUAGE_CODE=es COMMIT=661841c76989bc53c5a446545f11f0951f2e639a PACKS=base,tuned CONDITIONS=clean,babble10,babble5,noise10,noise5,quiet,short,voxpopuli,books` | bench-noise, asr-es-3-export | not ended | `89460ce` |
+| [`real-es-3`](runs/real-es-3.json) | 2026-12-27 | 4.2 CPU | measuring | `LANGUAGE_CODE=es COMMIT=661841c76989bc53c5a446545f11f0951f2e639a PACKS=base,tuned CONDITIONS=clean,babble10,babble5,noise10,noise5,quiet,short,voxpopuli,books` | bench-noise, asr-es-3-export | complete | `89460ce` |
 | [`try-asr-enca-2`](runs/try-asr-enca-2.json) | 2026-12-27 | 0.4 CPU | trial | `LANGUAGE_CODE=en,ca LIMIT=8 HOURS=1 REHEARSE=8 CV_LABELS=original RATE=3e-5 PEOPLE=0.5,2,15` |  | complete | `89460ce` |
 | [`asr-es-3-export`](runs/asr-es-3-export.json) | 2026-12-27 | 0.0 CPU | export | `LANGUAGE_CODE=es COMMIT=661841c76989bc53c5a446545f11f0951f2e639a` | asr-dees-3 | complete | `bfb110e` |
 | [`try-asr-enca-1`](runs/try-asr-enca-1.json) | 2026-12-27 | 0.1 CPU | trial | `LANGUAGE_CODE=en,ca LIMIT=8 HOURS=1 REHEARSE=8` |  | error | `bfb110e` |
