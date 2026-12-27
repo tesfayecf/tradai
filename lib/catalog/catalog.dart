@@ -508,13 +508,13 @@ String fastConformerPackId(String code) =>
 
 /// Pack id of the translation direction [from] → [to].
 String translationPackId(String from, String to) =>
-    'mt-$from-$to${_retrainedAtTheSameSize.contains('$from-$to') ? '-2' : ''}';
+    'mt-$from-$to${_retrainedTranslations.contains('$from-$to') ? '-2' : ''}';
 
 /// The directions whose model was trained further after its release and kept
-/// the size of every large file. An update keeps the files whose size did not
-/// change, so under the old id a phone would keep the old weights and take
-/// them for the new ones (decision 0043).
-const _retrainedAtTheSameSize = {'en-es', 'es-en'};
+/// the size of a large file. An update keeps the files whose size did not
+/// change, so under the old id a phone would keep old weights: all of them, or
+/// for German the old encoder beside a new decoder (decisions 0043 and 0045).
+const _retrainedTranslations = {'en-es', 'es-en', 'en-de', 'de-en'};
 
 /// The catalog of languages and packs.
 class Catalog {
@@ -1025,16 +1025,16 @@ class Catalog {
 const _ownOpusMtLicence =
     'Opus-MT by Helsinki-NLP (Apache-2.0), ONNX export by this project.';
 
-/// The licence of `opus-mt-en-de`, whose model card says CC BY 4.0.
-const _ownOpusMtCcByLicence =
-    'Opus-MT by Helsinki-NLP (CC BY 4.0), ONNX export by this project.';
-
-/// The licence of a base model this project trained further on the
-/// translations of a larger one, [teacher], and of people (decision 0042).
-String _trainedOpusMtLicence(String teacher) =>
-    'Opus-MT by Helsinki-NLP (Apache-2.0), trained further by this project on '
-    'translations by $teacher (CC BY 4.0) and from Tatoeba (CC BY 2.0 FR); '
-    'ONNX export by this project.';
+/// The licence of a model this project trained further on the translations of a
+/// larger one, [teacher], and of people (decisions 0042, 0043 and 0045).
+String _trainedOpusMtLicence(
+  String teacher, {
+  String licence = 'Apache-2.0',
+  String teacherLicence = 'CC BY 4.0',
+}) =>
+    'Opus-MT by Helsinki-NLP ($licence), trained further by this project on '
+    'translations by $teacher ($teacherLicence) and from Tatoeba (CC BY 2.0 '
+    'FR); ONNX export by this project.';
 
 const _piperLicence = 'Piper voice; see the MODEL_CARD in the pack.';
 
@@ -1696,22 +1696,28 @@ final List<ModelPack> _packs = [
   ], release: _ownModels3),
   // English ↔ German: the base models, 2.3 and 2.6 chrF points better than
   // the tiny ones (decision 0035).
+  // Trained further, with three of the six decoder layers (decision 0045).
   _ownMtPack(
     'en',
     'de',
-    [1411, 655834, 768489, 796845, 38427949, 59976434, 615663],
-    release: _ownModels5,
-    licence: _ownOpusMtCcByLicence,
+    [1319, 655834, 768489, 796845, 38427949, 46831596, 615663],
+    release: _ownModels6,
+    licence: _trainedOpusMtLicence(
+      'opus-mt-tc-bible-big-deu_eng_fra_por_spa-gmw',
+      licence: 'CC BY 4.0',
+      teacherLicence: 'Apache-2.0',
+    ),
   ),
-  _ownMtPack('de', 'en', [
-    1382,
-    706473,
-    796845,
-    768489,
-    39214382,
-    59966105,
-    587160,
-  ], release: _ownModels5),
+  _ownMtPack(
+    'de',
+    'en',
+    [1284, 706473, 796845, 768489, 39214381, 46821266, 587160],
+    release: _ownModels6,
+    licence: _trainedOpusMtLicence(
+      'opus-mt-tc-bible-big-gmw-en',
+      teacherLicence: 'Apache-2.0',
+    ),
+  ),
   _tinyMtPack('en', 'it', [
     957,
     775165,

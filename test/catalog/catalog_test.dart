@@ -531,7 +531,7 @@ void main() {
         expect(route('es', 'sk'), ['mt-es-en-2', 'mt-en-sk']);
         expect(route('fr', 'sk'), ['mt-fr-sk']);
         expect(route('sk', 'fr'), ['mt-sk-fr']);
-        expect(route('de', 'sk'), ['mt-de-en', 'mt-en-sk']);
+        expect(route('de', 'sk'), ['mt-de-en-2', 'mt-en-sk']);
         // Ukrainian: direct where the direct model loses at most 2.5 chrF
         // points, else through English (decision 0033).
         for (final code in ['es', 'ru', 'de', 'it', 'nl']) {
@@ -571,8 +571,9 @@ void main() {
         // The base models have a word list for each language, without the rows
         // neither uses (decision 0040); the tiny ones share one.
         final tiny = pack.source.contains('opus-mt_tiny_');
-        final release = pair == 'es-en' || pair == 'en-es'
-            ? 'models-6' // trained further (decision 0043)
+        const models6 = {'en-es', 'es-en', 'en-de', 'de-en'};
+        final release = models6.contains(pair)
+            ? 'models-6' // trained further (decisions 0043 and 0045)
             : !tiny
             ? 'models-5'
             : models2.contains(pair)
@@ -621,22 +622,27 @@ void main() {
           'https://huggingface.co/Helsinki-NLP/opus-mt-$from-$to',
           reason: pack.id,
         );
-        expect(pack.memoryBytes, greaterThan(95 * 1000 * 1000));
+        // With three decoder layers, as German has, 85 MB (decision 0045).
+        expect(pack.memoryBytes, greaterThan(85 * 1000 * 1000));
       }
       expect(
         Catalog.pack('mt-en-es-2').source,
         contains('opus-mt_tiny_eng-spa'),
       );
       // The model card of opus-mt-en-de says CC BY 4.0.
-      expect(Catalog.pack('mt-en-de').licence, contains('CC BY 4.0'));
-      expect(Catalog.pack('mt-de-en').licence, contains('Apache-2.0'));
+      expect(Catalog.pack('mt-en-de-2').licence, contains('CC BY 4.0'));
+      expect(Catalog.pack('mt-de-en-2').licence, contains('Apache-2.0'));
       // Trained further at the same size: an update keeps files whose size did
       // not change, so the new weights need an id no phone has.
       expect(translationPackId('es', 'en'), 'mt-es-en-2');
       expect(translationPackId('en', 'es'), 'mt-en-es-2');
+      expect(translationPackId('en', 'de'), 'mt-en-de-2');
+      expect(translationPackId('de', 'en'), 'mt-de-en-2');
       expect(translationPackId('en', 'uk'), 'mt-en-uk');
       expect(Catalog.packs, isNot(contains('mt-es-en')));
       expect(Catalog.packs, isNot(contains('mt-en-es')));
+      expect(Catalog.packs, isNot(contains('mt-en-de')));
+      expect(Catalog.packs, isNot(contains('mt-de-en')));
       expect(
         Catalog.pack('mt-es-en-2').licence,
         contains('opus-mt-tc-big-cat_oci_spa-en'),
@@ -702,7 +708,7 @@ void main() {
       // Through English, and the male voice when asked.
       expect(
         Catalog.directionNeed('fr', 'de', gender: VoiceGender.male),
-        bytes('mt-fr-en') + bytes('mt-en-de') + bytes('voice-de-2'),
+        bytes('mt-fr-en') + bytes('mt-en-de-2') + bytes('voice-de-2'),
       );
     });
 

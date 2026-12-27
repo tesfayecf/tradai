@@ -22,7 +22,7 @@ const Map<String, List<(String, String)>> _cases = {
     ('I don\'t understand.', 'No lo entiendo.'),
   ],
   // The base models of es-en, en-de and de-en (decision 0035), es-en trained
-  // further (decision 0043).
+  // further (decision 0043), en-de and de-en with three decoder layers (0045).
   'es-en': [
     ('¿Dónde está la estación de tren?', 'Where\'s the train station?'),
     (
@@ -111,10 +111,10 @@ const Map<String, List<(String, String)>> _cases = {
     ),
   ],
   'en-de': [
-    ('Hello, how are you today?', 'Hallo, wie geht\'s dir heute?'),
+    ('Hello, how are you today?', 'Hallo, wie geht es dir heute?'),
     (
       'The train to Barcelona leaves at 5 pm.',
-      'Der Zug nach Barcelona fährt um 17 Uhr.',
+      'Der Zug nach Barcelona fährt um 17 Uhr ab.',
     ),
     ('I don\'t understand.', 'Ich verstehe nicht.'),
   ],
@@ -123,7 +123,7 @@ const Map<String, List<(String, String)>> _cases = {
     ('Ich verstehe nicht.', 'I don\'t understand.'),
     (
       'Der Zug nach Berlin fährt um fünf Uhr ab.',
-      'The train to Berlin leaves at 5 o\'clock.',
+      'The train to Berlin leaves at five o\'clock.',
     ),
   ],
   'en-it': [
