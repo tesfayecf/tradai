@@ -18,12 +18,12 @@ DIR=$ROOT/tool/licences
 
 die() { echo "upload_release_licences.sh: $*" >&2; exit 1; }
 
-# The licence texts each release carries: models-4 and models-5 have models under each.
+# The licence texts each release carries: models-4 to models-6 have models under each.
 licences_of() {
   case "$1" in
-    models-2 | models-3 | models-6 | punct-1 | lang-1 | lang-2) echo LICENSE-Apache-2.0.txt ;;
+    models-2 | models-3 | punct-1 | lang-1 | lang-2) echo LICENSE-Apache-2.0.txt ;;
     asr-1 | asr-2 | asr-3 | asr-4 | asr-5 | asr-6) echo LICENSE-CC-BY-4.0.txt ;;
-    models-4 | models-5) echo LICENSE-Apache-2.0.txt LICENSE-CC-BY-4.0.txt ;;
+    models-4 | models-5 | models-6) echo LICENSE-Apache-2.0.txt LICENSE-CC-BY-4.0.txt ;;
     *) die "unknown release '$1' (expected models-2 to models-6, asr-1 to asr-6, punct-1, lang-1 or lang-2)" ;;
   esac
 }
