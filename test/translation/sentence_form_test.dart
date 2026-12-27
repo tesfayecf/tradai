@@ -1,0 +1,74 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tradai/pipeline/translation/sentence_form.dart';
+
+void main() {
+  test('a bare word gets a capital letter and a full stop', () {
+    expect(asSentence('no'), 'No.');
+    expect(asSentence(' štrnásť škôl '), 'Štrnásť škôl.');
+    expect(asSentence('Nosová dutina'), 'Nosová dutina.');
+    expect(asSentence('так'), 'Так.');
+    expect(asSentence('zrušili koncerty.'), 'Zrušili koncerty.');
+  });
+
+  test('a written sentence stays as it is', () {
+    for (final text in [
+      'Ako sa máš?',
+      '¿Dónde está la estación?',
+      'Dobre!',
+      'No…',
+      '„Ďakujem.“',
+      'Povedal: „Nie.“',
+      'Stojí to 3,50 €.',
+      '5 km.',
+    ]) {
+      expect(asSentence(text), text);
+    }
+  });
+
+  test('marks before the first letter and after the last one keep their '
+      'place', () {
+    expect(asSentence('¿dónde estás?'), '¿Dónde estás?');
+    expect(asSentence('„aha“'), '„Aha“.');
+    expect(asSentence('áno,'), 'Áno.');
+    expect(asSentence('pokiaľ ide o –'), 'Pokiaľ ide o.');
+    expect(asSentence('„áno,“'), '„Áno.“');
+    expect(asSentence('o 15'), 'O 15.');
+  });
+
+  test('text without letters or digits is left alone', () {
+    for (final text in ['', '  ', '…', '- -']) {
+      expect(asSentence(text), text);
+    }
+  });
+
+  test('a sign nobody says is stray unless the text has it', () {
+    for (final answer in [
+      '≥ 1/100',
+      '→ Eggs.',
+      '♪ Oh ♪',
+      '✔ Volveré',
+      r'{\pos (192,210) }',
+      "'0xle'.",
+      '- - ->> Deures.',
+    ]) {
+      expect(hasStraySign(answer, 'ous'), isTrue, reason: answer);
+    }
+    for (final answer in [
+      'Eggs.',
+      'It is 30 °C, 50 % more: 7 €!',
+      'Čo? „Áno“ – 2 + 2 = 4',
+    ]) {
+      expect(hasStraySign(answer, 'ous'), isFalse, reason: answer);
+    }
+    expect(hasStraySign('a > b', 'a > b'), isFalse);
+  });
+
+  test('the other form of a sentence is a fragment, and the reverse', () {
+    expect(otherForm('Ous.'), 'ous');
+    expect(otherForm('ous'), 'ous');
+    expect(otherForm('De veritat?'), 'de veritat');
+    expect(otherForm('Ous'), 'Ous');
+    expect(otherForm('„vrátim sa“'), '"Vrátim sa".');
+    expect(otherForm('…'), '…');
+  });
+}
