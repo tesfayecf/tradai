@@ -331,8 +331,8 @@ void main() {
         'exported by this project (decision 0033)', () {
       expect(fastConformerLanguages, ['it', 'nl', 'ru', 'uk']);
       for (final code in fastConformerLanguages) {
-        // Italian once (decision 0041), Dutch and Ukrainian twice (0044).
-        final round = {'it': 2, 'nl': 3, 'uk': 3}[code];
+        // Italian, Dutch and Ukrainian: twice (decisions 0041 and 0044).
+        final round = {'it': 3, 'nl': 3, 'uk': 3}[code];
         final retrained = round != null;
         final id = retrained ? 'asr-$code-$round' : 'asr-$code';
         expect(fastConformerPackId(code), id);
@@ -361,11 +361,7 @@ void main() {
         }
         for (final source in pack.sources) {
           final path = (source as FileSource).path;
-          final release = switch (round) {
-            2 => 'asr-5',
-            3 => 'asr-6',
-            _ => 'asr-3',
-          };
+          final release = retrained ? 'asr-6' : 'asr-3';
           expect(
             source.url,
             'https://github.com/tesfayecf/tradai/releases/download/$release/'

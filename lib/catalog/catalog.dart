@@ -405,11 +405,8 @@ const _ownAsr3 = 'https://github.com/tesfayecf/tradai/releases/download/asr-3';
 const _ownAsr4 = 'https://github.com/tesfayecf/tradai/releases/download/asr-4';
 
 /// The release of the recognizers this project trained further, in the same
-/// layout: Italian, Dutch and Ukrainian (decision 0041).
-const _ownAsr5 = 'https://github.com/tesfayecf/tradai/releases/download/asr-5';
-
-/// The release of those trained once more, with people talking behind the
-/// speaker: Dutch and Ukrainian (decision 0044).
+/// layout, with people talking behind the speaker: Italian, Dutch and
+/// Ukrainian (decision 0044). `asr-5` held the first round (decision 0041).
 const _ownAsr6 = 'https://github.com/tesfayecf/tradai/releases/download/asr-6';
 
 /// GitHub release holding our language identifier, trained further by this
@@ -496,11 +493,11 @@ const germanAsrPackId = 'asr-de-2';
 const fastConformerLanguages = ['it', 'nl', 'ru', 'uk'];
 
 /// Those of [fastConformerLanguages] whose recognizer this project trained
-/// further, with the number their pack id ends in: 2 for the first round
-/// (decision 0041), 3 for the second (decision 0044). Their files have the
-/// sizes of the ones they replace, and an update keeps a file whose size did
-/// not change, so each round has ids of its own.
-const retrainedAsrLanguages = {'it': 2, 'nl': 3, 'uk': 3};
+/// further, with the number their pack id ends in: 3 for the second round
+/// (decision 0044), which replaced the first (decision 0041). Their files have
+/// the sizes of the ones they replace, and an update keeps a file whose size
+/// did not change, so each round has ids of its own.
+const retrainedAsrLanguages = {'it': 3, 'nl': 3, 'uk': 3};
 
 /// Pack id of the recognizer of one of [fastConformerLanguages].
 String fastConformerPackId(String code) =>
@@ -580,7 +577,7 @@ class Catalog {
       code: 'it',
       englishName: 'Italian',
       nativeName: 'Italiano',
-      asrPackId: 'asr-it-2',
+      asrPackId: 'asr-it-3',
       femaleVoicePackId: 'voice-it',
     ),
     Language(
@@ -1099,11 +1096,7 @@ ModelPack _ownAsrPack(
     ].indexed)
       FileSource(
         url:
-            '${switch (retrainedAsrLanguages[code]) {
-              2 => _ownAsr5,
-              3 => _ownAsr6,
-              _ => _ownAsr3,
-            }}'
+            '${retrainedAsrLanguages.containsKey(code) ? _ownAsr6 : _ownAsr3}'
             '/asr-$code.$file',
         bytes: sizes[i],
         path: file,
