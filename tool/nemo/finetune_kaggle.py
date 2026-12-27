@@ -133,6 +133,21 @@ def kept(name, work, items):
     return items
 
 
+def patient(collect):
+    """[collect], which downloads a set, again if the connection breaks."""
+    def again(*args):
+        for wait in (20, 60, None):
+            try:
+                return collect(*args)
+            except (OSError, EOFError, tarfile.TarError) as e:
+                if wait is None:
+                    raise
+                print(LANGUAGE, args[0], "again after", repr(e)[:200], flush=True)
+                time.sleep(wait)
+    return again
+
+
+@patient
 def corpus(name, split, pool):
     count = LIMIT or COUNTS[name][split]
     if name == "fleurs":
@@ -250,6 +265,7 @@ def recordings(file, field):
                 yield data, item[field]
 
 
+@patient
 def unseen(name, pool):
     files, field, skip = UNSEEN[name]
     wav = DATA / f"{name}-test"; wav.mkdir(parents=True, exist_ok=True)
