@@ -76,6 +76,8 @@ of it. **`tool/training/runs.py` writes this file from [`runs/`](runs/); do not 
 
 | Run | Pushed | Hours | Kind | Settings | Builds on | Result | Code |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [`try-real-de`](runs/try-real-de.json) | 2026-12-27 | 0.1 CPU | measuring | `LANGUAGE_CODE=de COMMIT=c4580b4acd8b853b1dc8537c79cc1d6c37bccc93 COUNT=4 CONDITIONS=clean,babble10,voxpopuli,books,short` | bench-noise | complete | `c4580b4` |
+| [`try-export-de`](runs/try-export-de.json) | 2026-12-27 | 0.0 CPU | export | `LANGUAGE_CODE=de COMMIT=c4580b4acd8b853b1dc8537c79cc1d6c37bccc93` | asr-itde-2 | complete | `c4580b4` |
 | [`try-pins-used`](runs/try-pins-used.json) | 2026-12-27 | 0.0 CPU | trial | `PAIRS=nl-uk COUNT=400 LIMIT=1 BRANCH=feat/model-iteration-2` |  | The word piece script loads the shared code and works on fixed versions | `190f23f` |
 | [`try-pins-zip`](runs/try-pins-zip.json) | 2026-12-27 | 0.1 CPU | trial | `STAGE=teach PAIR=es-en LIMIT=20` | mt-es-sentences | The Spanish teacher's archive matches its checksum | `190f23f` |
 | [`try-pins-noise`](runs/try-pins-noise.json) | 2026-12-27 | 0.1 CPU | trial | `STAGE=noise LIMIT=1` |  | The noise recordings match their checksums | `190f23f` |
