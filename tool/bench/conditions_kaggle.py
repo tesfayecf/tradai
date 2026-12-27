@@ -16,8 +16,9 @@ RMS of 0.1) with 1 s before and 2.5 s after the speech in which the background g
   quiet      a tenth of the level, with the noise of a microphone
   short      Common Voice test clips with less than 2 s of speech
 CONDITIONS may also name recordings of another kind, twice COUNT clips each, as they were recorded: voxpopuli (European Parliament, CC0), books
-(Multilingual LibriSpeech, CC BY 4.0, German and Spanish), dialects (KSE's Ukrainian ones, CC BY 4.0) and television (Yehor/broadcast-speech-uk, no
-licence stated: only listened to).
+(Multilingual LibriSpeech, CC BY 4.0, German and Spanish), dialects (KSE's Ukrainian ones, CC BY 4.0), television (Yehor/broadcast-speech-uk, no
+licence stated: only listened to), calls (Earnings-22, companies' calls in English, CC BY-SA 4.0), meetings (AMI, CC BY 4.0, English, where the others
+are often heard) and youtube (spontaneous Catalan of CC BY videos).
 Writes <condition>.<pack>.tsv, what final_latency.dart writes, and ref.<condition>/test.tsv, for tool/bench/score_tsv.py.
 """
 import csv
@@ -47,12 +48,15 @@ COUNT = int(os.environ.get("COUNT", 200))
 FLEURS = dict(en="en_us", es="es_419", ca="ca_es", sk="sk_sk", fr="fr_fr", de="de_de", it="it_it", nl="nl_nl", ru="ru_ru", uk="uk_ua")
 PACK = dict(en="asr-en-2", es="asr-es-2", fr="asr-fr-2", de="asr-de-2", it="asr-it-3", nl="asr-nl-3", uk="asr-uk-3")
 CONDITIONS = os.environ.get("CONDITIONS", "clean,babble10,babble5,noise10,noise5,quiet,short").split(",")
-# Recordings of another kind: repository, file and the column of the text.
+# Recordings of another kind: repository, file (an archive has a table), the column of the text, and one clip of how many is used.
 OTHERS = {
     "voxpopuli": ("datasets/facebook/voxpopuli", f"{LANGUAGE}/test-00000-of-00001.parquet", "normalized_text"),
     "books": ("datasets/facebook/multilingual_librispeech", f"{dict(de='german', es='spanish').get(LANGUAGE)}/test-00000-of-00001.parquet", "transcript"),
     "dialects": ("datasets/KSE-RESEARCH-Group/ukr-dialects-audio-dataset", "data/test-00000-of-00002.parquet", "text"),
     "television": ("datasets/Yehor/broadcast-speech-uk", "data/train-00040-of-00071.parquet", "transcription"),
+    "calls": ("datasets/distil-whisper/earnings22", "chunked/test-00034-of-00038-4dd1ba7370c3337f.parquet", "transcription", 2),
+    "meetings": ("datasets/edinburghcstr/ami", "ihm/test-00001-of-00004.parquet", "text", 3),
+    "youtube": ("datasets/BSC-LT/distilled-catalan-youtube-speech", "corpus/speech/test.tar.gz|corpus/files/metadata_test.tsv", "normalized_text"),
 }
 started = time.time()
 
@@ -141,21 +145,40 @@ def fleurs():
     return [(n, clips[n], texts[n]) for n in sorted(clips) if n in texts and frames(clips[n]).max() > 1e-3]
 
 
-def others(name):
+def recordings(repo, path, field):
+    if "|" in path:
+        archive, _, table = path.partition("|")
+        rows = urllib.request.urlopen(f"{hub(repo)}/{table}").read().decode()
+        texts = {r["audio_id"]: r[field] for r in csv.DictReader(io.StringIO(rows), delimiter="\t", quoting=csv.QUOTE_NONE)}
+        with urllib.request.urlopen(f"{hub(repo)}/{archive}") as r, tarfile.open(fileobj=r, mode="r|gz") as tar:
+            for m in tar:
+                if m.isfile() and Path(m.name).stem in texts:
+                    yield tar.extractfile(m).read(), texts[Path(m.name).stem]
+        return
     import pyarrow.parquet as pq
-    repo, path, field = OTHERS[name]
-    file = WORK / f"{name}.parquet"
+    file = WORK / Path(path).name
     urllib.request.urlretrieve(f"{hub(repo)}/{path}", file)
-    found = []
     for batch in pq.ParquetFile(file).iter_batches(16, columns=["audio", field]):
         for x in batch.to_pylist():
-            wav = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "-", "-ar", str(RATE), "-ac", "1", "-f", "f32le", "-"],
-                                 input=x["audio"]["bytes"], capture_output=True).stdout
-            audio = np.frombuffer(wav, np.float32)
-            if len(audio) > RATE // 2 and x[field] and frames(audio).max() > 1e-3:
-                found.append((audio, x[field]))
-            if len(found) >= 2 * COUNT:
-                return found
+            yield x["audio"]["bytes"], x[field]
+
+
+def others(name):
+    repo, path, field, *step = OTHERS[name]
+    found, seen = [], 0
+    for data, text in recordings(repo, path, field):
+        if not text or "<" in text:  # <inaudible>
+            continue
+        wav = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "-", "-ar", str(RATE), "-ac", "1", "-f", "f32le", "-"],
+                             input=data, capture_output=True).stdout
+        audio = np.frombuffer(wav, np.float32)
+        if len(audio) < RATE * (1.5 if name == "meetings" else 0.5) or frames(audio).max() < 1e-3:
+            continue
+        seen += 1
+        if seen % (step[0] if step else 1) == 0:
+            found.append((audio, text))
+        if len(found) >= 2 * COUNT:
+            break
     return found
 
 

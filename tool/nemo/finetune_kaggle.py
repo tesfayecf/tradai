@@ -14,8 +14,8 @@ whose text has any are not trained on, and the scores are given with and without
 LANGUAGE_CODE takes one language or two (it,fr), which then go into a folder each. Pushed by tool/kaggle.sh.
 STAGE=data only gathers the speech, on a CPU, so that no GPU hour goes into it; the training then mounts that run:
 
-    CPU=1 tool/kaggle.sh enca-data tool/nemo/finetune_kaggle.py STAGE=data LANGUAGE_CODE=en,ca REHEARSE=9000 CV_CLIPS=24000
-    SOURCE_RUN=enca-data tool/kaggle.sh asr-enca-1 tool/nemo/finetune_kaggle.py LANGUAGE_CODE=en,ca HOURS=1.8 MOST_HOURS=2.4
+    CPU=1 tool/kaggle.sh enca-data tool/nemo/finetune_kaggle.py STAGE=data LANGUAGE_CODE=en,ca REHEARSE=6000
+    SOURCE_RUN=enca-data tool/kaggle.sh asr-enca-1 tool/nemo/finetune_kaggle.py LANGUAGE_CODE=en,ca REHEARSE=6000 HOURS=2 MOST_HOURS=2.4
 
 Writes tuned-<weight>.nemo (the best mix on dev), trained.nemo (all of the training) and texts.json (what every
 model wrote) to /kaggle/working.
@@ -42,6 +42,10 @@ MOST_HOURS = float(os.environ.get("MOST_HOURS", 11))
 STARTED = float(os.environ.setdefault("STARTED", str(time.time())))
 LIMIT = int(os.environ.get("LIMIT", 0))
 STAGE = os.environ.get("STAGE", "")
+RATE_PEAK = float(os.environ.get("RATE", 5e-5))
+# CV_LABELS=original: Common Voice also gets what the original model writes for the clean clip, where that is about what was said, so that the
+# noise is all there is to learn. German and Spanish, which hardly err on it, lost there with the texts of the people who read them.
+CV_LABELS = os.environ.get("CV_LABELS", "")
 # How many clips of ten have people talking behind, and how far below the speaker, in dB.
 PEOPLE = [float(x) for x in os.environ.get("PEOPLE", "0.4,2,20").split(",")]
 # Only scores: "original" or "tuned" (a mounted tuned-*.nemo: SOURCE_RUN or DATASET in tool/kaggle.sh) on the test sets, or
@@ -299,7 +303,7 @@ def edits(a, b):
 
 
 def gather():
-    """The development and test sets, and the clips to rehearse."""
+    """The speech: all sets, the clips to rehearse, and the people behind."""
     with ProcessPoolExecutor(4) as pool:
         sets = {(n, "dev" if development(n) else "test"): unseen(n, pool) for n in UNSEEN
                 if n in SETS and (not development(n) or not EVALUATE or EVALUATE == "mixes")}
@@ -311,7 +315,8 @@ def gather():
             others = talk(sets["cv", s] if ("cv", s) in sets else sets["fleurs", s], f"others-{s}", 10 if LIMIT else 60, 11)
             sets["people", s] = among_people(sets["fleurs", s][:300 if s == "dev" else 200], others, f"people-{s}")
         sets["people5", "test"] = among_people(sets["fleurs", "test"][:200], others, "people5-test", below=5)
-    return sets, rehearsal
+    behind = talk(sets["cv", "train"], "behind", 20 if LIMIT else 800, 3) if ("cv", "train") in sets else []
+    return sets, rehearsal, behind
 
 
 def pack(sets, rehearsal, behind):
@@ -344,7 +349,7 @@ def rehearsed(model, clips, known, gpu):
     kinds = {}
     for x in good:
         kinds.setdefault(Path(x["audio_filepath"]).parent.name, []).append(x["text"])
-    print(LANGUAGE, "rehearsal kept", len(good), "of", len(clips), {k: (len(v), v[len(v) // 2][:90]) for k, v in kinds.items()}, flush=True)
+    print(LANGUAGE, "with the original's texts kept", len(good), "of", len(clips), {k: (len(v), v[len(v) // 2][:90]) for k, v in kinds.items()}, flush=True)
     return good
 
 
@@ -393,7 +398,7 @@ def prepare_loss(model, gpu):
     if gpu:
         try:
             torch.manual_seed(1)
-            acts = torch.randn(4, 90, 21, model.joint.num_classes_with_blank + len(kwargs.durations), device="cuda")
+            acts = torch.randn(4, 90, 21, theirs.blank + 1 + len(kwargs.durations), device="cuda")
             given = torch.randint(0, 1000, (4, 20), device="cuda"), torch.tensor([90, 80, 70, 60], device="cuda"), torch.tensor([20, 15, 9, 1], device="cuda")
             omega, theirs.omega = theirs.omega, 0.0  # it takes the loss without durations for some batches, by chance
             found = []
@@ -426,16 +431,19 @@ def fits(model, train, batch, hybrid):
     """Whether a batch of the longest clips, with the longest texts and the silence of the augmentation, fits in the GPU's memory."""
     import torch
     ids = [model.tokenizer.text_to_ids(x["text"]) for x in sorted(train, key=lambda x: -len(x["text"]))[:batch]]
-    count = torch.tensor([len(x) for x in ids], device="cuda")
-    words = torch.zeros(batch, int(count.max()), dtype=torch.long, device="cuda")
+    gpu = torch.cuda.is_available()
+    device = "cuda" if gpu else "cpu"
+    count = torch.tensor([len(x) for x in ids], device=device)
+    words = torch.zeros(batch, int(count.max()), dtype=torch.long, device=device)
     for row, x in zip(words, ids):
         row[: len(x)] = torch.tensor(x)
     trains(model)
-    torch.cuda.reset_peak_memory_stats()
+    if gpu:
+        torch.cuda.reset_peak_memory_stats()
     try:
-        with torch.autocast("cuda", dtype=torch.float16):
-            audio = 0.05 * torch.randn(batch, int(21.5 * RATE), device="cuda")
-            heard, frames = model.forward(input_signal=audio, input_signal_length=torch.full((batch,), audio.shape[1], device="cuda"))
+        with torch.autocast("cuda", dtype=torch.float16, enabled=gpu):
+            audio = 0.05 * torch.randn(batch, int(21.5 * RATE), device=device)
+            heard, frames = model.forward(input_signal=audio, input_signal_length=torch.full((batch,), audio.shape[1], device=device))
             written, _, _ = model.decoder(targets=words, target_length=count)
             loss = model.joint(encoder_outputs=heard, decoder_outputs=written, encoder_lengths=frames, transcripts=words,
                                transcript_lengths=count, compute_wer=False)[0]
@@ -443,12 +451,12 @@ def fits(model, train, batch, hybrid):
                 loss = loss + model.ctc_loss(log_probs=model.ctc_decoder(encoder_output=heard), targets=words, input_lengths=frames, target_lengths=count)
         loss.backward()
         # The optimizer will keep two more numbers for every weight.
-        need = torch.cuda.max_memory_allocated() + 8 * sum(p.numel() for p in model.parameters())
+        need = (torch.cuda.max_memory_allocated() if gpu else 0) + 8 * sum(p.numel() for p in model.parameters())
     except torch.cuda.OutOfMemoryError:
         need = float("inf")
     model.zero_grad(set_to_none=True)
     torch.cuda.empty_cache()
-    most = torch.cuda.get_device_properties(0).total_memory
+    most = torch.cuda.get_device_properties(0).total_memory if gpu else 2**34
     print(LANGUAGE, f"the longest {batch} clips need {need / 2**30:.1f} of {most / 2**30:.1f} GB, {int(count.max())} pieces, "
           f"{int(frames.max()) if need < float('inf') else 0} frames", flush=True)
     return need < 0.93 * most
@@ -463,7 +471,10 @@ def main():
     gpu = torch.cuda.is_available()
     print(torch.cuda.get_device_name() if gpu else "no GPU", flush=True)
     mounted = sorted(Path("/kaggle/input").rglob(f"{LANGUAGE}-speech.tar"))
-    sets, rehearsal, behind = unpack(mounted[0]) if mounted else (*gather(), None)
+    sets, rehearsal, behind = unpack(mounted[0]) if mounted else gather()
+    if STAGE == "data":
+        pack(sets, rehearsal, behind)
+        return
 
     if EVALUATE == "tuned":
         saved = sorted(Path("/kaggle/input").rglob("tuned-*.nemo"))[0]
@@ -478,12 +489,6 @@ def main():
     # What the model can write. A letter it lacks would teach it to write "unknown", and numbers are said as words.
     known = set("abcdefghijklmnopqrstuvwxyzàèéíïòóúüçñ'·-") if LANGUAGE == "ca" else set("".join(model.tokenizer.vocab).replace("▁", " ").replace("##", ""))
     known |= {" "}
-
-    if STAGE == "data":
-        torch.set_num_threads(2)
-        behind = talk(sets["cv", "train"], "behind", 20 if LIMIT else 800, 3)
-        pack(sets, rehearsed(model, rehearsal, known, gpu), behind)
-        return
 
     def score(label, split, keep=True):
         """The mean word error rate over the kinds of recording, in %."""
@@ -529,14 +534,16 @@ def main():
         mixed = nemo_asr.models.ASRModel.restore_from(str(saved), map_location="cpu").state_dict()
         tuned = {k: (v - (1 - w) * original[k]) / w if v.is_floating_point() else v for k, v in mixed.items()}
     else:
+        if CV_LABELS:
+            sets["cv", "train"] = rehearsed(model, sets["cv", "train"], known, gpu)
         train = []
         for name, repeat in (("fleurs", 2), ("cv", 1)):
             good = [x for x in sets[name, "train"] if set(x["text"]) <= known and not re.search(r"\d", x["text"]) and 1 <= x["duration"] <= 18]
             print(LANGUAGE, name, "train kept", len(good), "of", len(sets[name, "train"]), "for example", good[0]["text"][:90], flush=True)
             train += good * repeat
-        train += rehearsal if mounted else rehearsed(model, rehearsal, known, gpu) if rehearsal else []
+        train += rehearsed(model, rehearsal, known, gpu) if rehearsal else []
         others = DATA / "behind.json"
-        others.write_text("".join(json.dumps(x) + "\n" for x in behind or talk(sets["cv", "train"], "behind", 20 if LIMIT else 500, 3)))
+        others.write_text("".join(json.dumps(x) + "\n" for x in behind))
         manifest = DATA / "train.json"
         manifest.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in train))
 
@@ -548,14 +555,14 @@ def main():
         model._skip_nan_grad = False  # it would hide an overflow from the scaler of half precision, which then never lowers its factor
         model.joint.set_fused_batch_size(4)  # the joint network needs most of the memory, so it works on four clips at a time
         batch, accumulate = (4, 1) if LIMIT else BATCH
-        while gpu and not fits(model, train, batch, hybrid):
+        while not fits(model, train, batch, hybrid):
             batch, accumulate = batch // 2, accumulate * 2
         model.load_state_dict(original)  # the trial has moved the statistics of the batch normalization
         with open_dict(model.cfg):
             model.cfg.train_ds = OmegaConf.create({
                 "manifest_filepath": str(manifest), "sample_rate": RATE, "batch_size": batch, "shuffle": True,
                 "num_workers": 4, "pin_memory": True, "max_duration": 18, "min_duration": 1, "use_start_end_token": False,
-                "use_semi_sorted_batching": True, "randomization_factor": 0.2,  # clips of about the same length: less padding, twice as fast
+                "drop_last": False, "use_semi_sorted_batching": True, "randomization_factor": 0.2,  # clips of about the same length: less padding, twice as fast
                 "trim_silence": False,
                 # In half of the clips the others also go on alone, before and after the speaker: then it must write nothing.
                 "augmentor": {"silence": {"prob": 0.5, "min_start_silence_secs": 0, "max_start_silence_secs": 1,
@@ -577,7 +584,7 @@ def main():
             def on_train_batch_start(self, trainer, module, *_):
                 step = trainer.global_step
                 done = max((time.time() - self.start) / 3600 / hours, step / max(steps, 1))
-                rate = 5e-5 * min(1, (step + 1) / 300) * max(0.02, 0.5 * (1 + np.cos(np.pi * min(1, done))))
+                rate = RATE_PEAK * min(1, (step + 1) / 300) * max(0.02, 0.5 * (1 + np.cos(np.pi * min(1, done))))
                 for group in trainer.optimizers[0].param_groups:
                     group["lr"] = rate
                 if done >= 1:
@@ -601,7 +608,7 @@ def main():
         model.set_trainer(trainer)
         model.setup_training_data(model.cfg.train_ds)
         with open_dict(model.cfg):
-            model.cfg.optim = OmegaConf.create({"name": "adamw", "lr": 5e-5, "betas": [0.9, 0.98], "weight_decay": 1e-3})
+            model.cfg.optim = OmegaConf.create({"name": "adamw", "lr": RATE_PEAK, "betas": [0.9, 0.98], "weight_decay": 1e-3})
         model.setup_optimization(model.cfg.optim)
         for module in model.modules():
             if isinstance(module, torch.nn.modules.batchnorm._BatchNorm):
