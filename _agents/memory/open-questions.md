@@ -260,6 +260,10 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   `asr-nl-2`, released with app 0.6.0, was worse among people than the model it replaced (+17.4 points), and `asr-it-2` slightly (+5.4). Trained
   with people talking behind the speaker, Dutch, Ukrainian and Italian got far better ([decision 0044](../decisions/0044-recognizers-trained-with-people-talking-behind.md)); the other
   recognizers have not had that training yet.
+- **Slovak needs another kind of recognizer (2026-12-27).** The streaming one writes down people nearby more than those that hear the whole
+  utterance (38 % word errors at −10 dB). A small FastConformer taught Slovak from NVIDIA's Croatian one, 6 hours on a T4 with 88 hours of
+  speech (`tool/nemo/slovak_train_kaggle.py`), makes 19.9 % on FLEURS and 15.9 % on VoxPopuli, against 10.2 and 9.2 % for today's: not used.
+  Its loss was still falling. A good teacher exists, `kinit/parakeet-tdt-0.6b-v3-sk` (CC BY 4.0): 6.3 and 7.4 %.
 - **English → Ukrainian writes "??" now and then (2026-12-26).** Trained further
   ([decision 0042](../decisions/0042-translation-models-trained-further.md)), it no longer answers in Russian (a detector flagged 48 of 1,292
   everyday sentences before, 2 now, both false alarms), but in 2 of 1,012 written sentences it writes "??" for a dash or a quotation
