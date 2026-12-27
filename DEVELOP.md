@@ -179,6 +179,13 @@ the cold load of the pair. It needs the native libraries as `tool/model_tests.sh
 dart run tool/bench/speak_latency.dart models/tradai-packs en es sentences.txt 20   # one sentence per line
 ```
 
+`first_tap.dart` measures what the first tap on the microphone and the first change of speaker wait for: starting
+the isolates and loading each model of a pair, one line each. It needs the same libraries:
+
+```bash
+dart run tool/bench/first_tap.dart models/tradai-packs en es 3   # medians of three runs
+```
+
 ### Training runs
 
 Models are trained further on Kaggle's free GPUs. [`tool/training/README.md`](tool/training/README.md) lists every run: its code, settings, data and
@@ -391,7 +398,9 @@ Dutch, Russian and Ukrainian in `asr-3`, the encoders quantized again in `asr-4`
 (`tool/nemo/finetune_kaggle.py`, [decision 0041](_agents/decisions/0041-dutch-ukrainian-and-italian-recognizers-trained-further.md)) in `asr-5`, Dutch, Ukrainian and
 Italian once more, with people talking behind the speaker ([decision 0044](_agents/decisions/0044-recognizers-trained-with-people-talking-behind.md)), in `asr-6`. That is
 what the catalog downloads; put their sizes in the catalog. A release's assets never change once an
-app version uses them, so a new export goes into a new release.
+app version uses them (each app checks the SHA-256 it was built with), so a new export goes into a new release.
+Write its digests with `dart run tool/pack_digests.dart --staged models/release/<release>.sha256`, and
+compare them once it is published with `dart run tool/pack_digests.dart --check`.
 Attach the licence files to the release too (see "Licence files of our releases").
 
 ### Licence files of our releases

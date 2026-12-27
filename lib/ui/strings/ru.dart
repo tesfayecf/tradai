@@ -170,24 +170,9 @@ class RussianStrings extends AppStrings {
   String get addressCopied => 'Адрес скопирован';
 
   @override
-  String neededFor(String top, String bottom) => 'Нужны для: $top ↔ $bottom';
-  @override
   String get readyOffline => 'Готово к работе без интернета.';
   @override
-  String packsToDownload(int missing, int total, String size) =>
-      'Осталось скачать пакетов: $missing из $total ($size всего).';
-  @override
-  String get allInstalled => 'Всё установлено';
-  @override
-  String downloadAll(String size) => 'Скачать всё ($size)';
-  @override
-  String get allPacks => 'Все пакеты';
-  @override
   String get phonesWithSixGb => 'Телефоны от 6 ГБ';
-  @override
-  String get extracting => 'Распаковка…';
-  @override
-  String downloading(int percent) => 'Загрузка… $percent %';
   @override
   String get installed => 'Установлен';
   @override
@@ -231,6 +216,94 @@ class RussianStrings extends AppStrings {
   String importFailed(String reason) => 'Не удалось импортировать: $reason';
   @override
   String copying(String size) => 'Копирование… $size';
+
+  // The download of the languages (packs screen).
+  @override
+  String get downloadOnce =>
+      'Скачайте это один раз. После этого Tradai работает без интернета.';
+  @override
+  String downloadSize(String size) => 'Скачать ($size)';
+  @override
+  String continueDownload(String size) => 'Продолжить (осталось $size)';
+  @override
+  String get pauseDownload => 'Приостановить';
+  @override
+  String downloadedOf(String done, String total) => '$done из $total';
+  @override
+  String minutesLeft(int minutes) => 'Осталось около $minutes мин';
+  @override
+  String get underMinuteLeft => 'Осталось меньше минуты';
+  @override
+  String get preparingFiles => 'Подготовка файлов…';
+  @override
+  String get waitingForNetwork =>
+      'Нет соединения. Загрузка продолжится сама, как только оно появится.';
+  @override
+  String get waitingForServer =>
+      'Сервер не отвечает. Скоро будет новая попытка.';
+  @override
+  String get waitingDamaged => 'Файл пришёл повреждённым и скачивается заново.';
+  @override
+  String get tryNow => 'Повторить сейчас';
+  @override
+  String get otherAppsMeanwhile =>
+      'Пока можно пользоваться другими приложениями.';
+  @override
+  String get failedServer =>
+      'Загрузка остановлена: сервер не отвечает. Проверьте соединение и '
+      'повторите позже.';
+  @override
+  String get failedUnavailable =>
+      'Загрузка остановлена: на сервере нет файла. Обновите приложение или '
+      'повторите позже.';
+  @override
+  String get failedDamaged =>
+      'Загрузка остановлена: файл каждый раз приходит повреждённым. '
+      'Попробуйте в другой сети.';
+  @override
+  String get failedNoSpace =>
+      'Память телефона заполнена. Освободите место и продолжите.';
+  @override
+  String get failedStorage =>
+      'Не удалось сохранить файлы на этом телефоне. Перезагрузите его и '
+      'повторите.';
+  @override
+  String get noSpaceTitle => 'Недостаточно места';
+  @override
+  String noSpaceBody(String needed, String missing) =>
+      'Нужно $needed свободного места. Освободите ещё $missing, например '
+      'удалив видео или приложения, и повторите.';
+  @override
+  String get startTalking => 'Начать разговор';
+  @override
+  String get packListening => 'Распознавание речи';
+  @override
+  String get packVoice => 'Голос';
+  @override
+  String get packTranslation => 'Перевод';
+  @override
+  String get packPunctuation => 'Пунктуация';
+  @override
+  String get packVoiceDetection => 'Обнаружение голоса';
+  @override
+  String get packLanguageDetection => 'Определение языка';
+  @override
+  String get packsForAll => 'Для всех языков';
+  @override
+  String get details => 'Подробности';
+  @override
+  String get detailsHint => 'Размеры, другие языки и удаление';
+  @override
+  String onThisPhone(String size) => '$size на этом телефоне';
+  @override
+  String get notOnThisPhone => 'Нет на этом телефоне';
+  @override
+  String get downloadingLanguages => 'Загрузка языков';
+  @override
+  String get importNoPacks => 'В этой папке нет языковых пакетов.';
+  @override
+  String get importNoPicker =>
+      'На этом телефоне нет приложения для выбора папки.';
 
   @override
   String get checkNumber => 'Проверьте число';
@@ -335,8 +408,6 @@ class RussianStrings extends AppStrings {
   String get translatedInto => 'Язык перевода';
   @override
   String get addLanguage => 'Добавить язык';
-  @override
-  String get neededForAutomatic => 'Нужны для автоматического перевода';
   @override
   String removeLanguage(String language) => 'Убрать язык: $language';
   @override

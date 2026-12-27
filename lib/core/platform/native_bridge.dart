@@ -158,6 +158,16 @@ class NativeBridge implements AudioPort, LinkDiscovery {
     }
   }
 
+  /// Free bytes where the language packs are kept, or null when the phone does
+  /// not say. Never throws, for the same reason as [networkCost].
+  Future<int?> freeBytes() async {
+    try {
+      return await _method.invokeMethod<int>('freeBytes');
+    } on Object {
+      return null;
+    }
+  }
+
   /// Reads the device information.
   Future<DeviceInfo> deviceInfo() async {
     final map = await _method.invokeMapMethod<Object?, Object?>('deviceInfo');
@@ -210,7 +220,9 @@ class NativeBridge implements AudioPort, LinkDiscovery {
   ///
   /// Completes with null when the user cancels the picker. Progress arrives on [importProgress]
   /// meanwhile. Throws a [PlatformException] with code `IMPORT_PENDING` when an import is already
-  /// running and `IMPORT_FAILED` when copying fails.
+  /// running, `IMPORT_NO_PICKER` when the phone cannot choose a folder, `IMPORT_NO_PACKS` when the
+  /// folder has no packs, `IMPORT_NO_SPACE` when the phone is full and `IMPORT_FAILED` when copying
+  /// fails for another reason.
   Future<ImportResult?> importPacks() async {
     final map = await _method.invokeMapMethod<Object?, Object?>('importPacks');
     return map == null ? null : ImportResult.fromMap(map);

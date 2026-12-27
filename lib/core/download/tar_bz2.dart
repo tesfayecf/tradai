@@ -1,6 +1,7 @@
 /// Memory-bounded extraction of `.tar.bz2` archives.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -25,18 +26,38 @@ const _maxLongName = 1 << 16;
 /// [destDir], which is then read entry by entry in 1 MB chunks and deleted at
 /// the end, so memory use stays small whatever the archive size. All the work
 /// runs in a separate isolate.
+///
+/// Decompressing takes nearly all the time; [onProgress] hears twice a second
+/// how many bytes of the `.tar` file are written.
 Future<void> extractTarBz2(
   String archivePath,
   String destDir, {
   required String topDir,
   List<String> skipPrefixes = const [],
-}) {
+  void Function(int tarBytes)? onProgress,
+}) async {
   final skips = List<String>.unmodifiable(skipPrefixes);
-  return Isolate.run(
-    () => _extract(archivePath, destDir, topDir, skips),
-    debugName: 'extractTarBz2',
-  );
+  final tarFile = File(_tarPath(destDir));
+  final progress = onProgress == null
+      ? null
+      : Timer.periodic(const Duration(milliseconds: 500), (_) {
+          final written = tarFile.statSync();
+          if (written.type == FileSystemEntityType.file) {
+            onProgress(written.size);
+          }
+        });
+  try {
+    await Isolate.run(
+      () => _extract(archivePath, destDir, topDir, skips),
+      debugName: 'extractTarBz2',
+    );
+  } finally {
+    progress?.cancel();
+  }
 }
+
+/// The decompressed archive, while it exists.
+String _tarPath(String destDir) => '$destDir/.extracting.tar';
 
 void _extract(
   String archivePath,
@@ -45,7 +66,7 @@ void _extract(
   List<String> skipPrefixes,
 ) {
   Directory(destDir).createSync(recursive: true);
-  final tarFile = File('$destDir/.extracting.tar');
+  final tarFile = File(_tarPath(destDir));
   try {
     _decompress(archivePath, tarFile.path);
     final reader = _TarReader(tarFile.path);

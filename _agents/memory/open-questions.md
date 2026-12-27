@@ -19,6 +19,20 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   the identifier's time on ARM, its accuracy on real conversation, accents and rooms, and the wait when
   a third recognizer has to be loaded on a 4 GB phone. Its texts in the interface were not reviewed by
   native speakers.
+- **Digests of `asr-6` and `models-6` are of files not published yet (2026-12-27).** The table in
+  `lib/catalog/digests.dart` has those of the staged files. After publishing, before building an app
+  that uses them: `dart run tool/pack_digests.dart --check` must report 0 problems; if a file was
+  staged again, run it without `--check` (with `--staged` before publishing)
+  ([decision 0048](../decisions/0048-downloads-that-check-themselves-and-go-on.md)).
+- **The Spanish and German recognizers and four voices are still archives (2026-12-27).** Unpacking
+  the Spanish one took 32 s on the development server (the `archive` package's bzip2 decoder), so
+  probably minutes on a budget phone, and it needs 380 MB of free space for 137 MB of files. Publishing
+  the files of these six archives in a release of our own, one asset per file, would end both; it needs
+  the owner's word, and new pack ids if the files keep their places (decision 0048).
+- **The new downloads are not tried on a phone (2026-12-27).** Tested on the development machine against
+  a local server: the time SHA-256 and unpacking take on ARM, the first estimate of the time left
+  (1.4 MB/s of unpacking is a guess), a change from Wi-Fi to mobile data in the middle, and the free
+  space Android reports. The new texts in ten languages were not reviewed by native speakers.
 - **The Wi-Fi advice and the removal of unused packs are not tried on a phone (2026-12-12).**
   Tested with fakes only ([decision 0029](../decisions/0029-advice-before-large-downloads-and-removing-unused-packs.md)):
   whether `NET_CAPABILITY_NOT_METERED` is right on a hotspot or a metered Wi-Fi of real phones, and
@@ -98,10 +112,9 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   ([decision 0030](../decisions/0030-the-interface-in-the-languages-of-the-app.md)).
 - **Some texts stay English whatever the interface language (2026-12-12).** The messages that the
   conversation, link and pack code write (errors that carry an exception's text, "The other phone
-  could not translate this.", "Lost the connection to the other phone."), the titles of the packs in
-  the catalog, the text of the capture service's notification (`CaptureService.kt`) and Flutter's own
-  widgets (back button tooltip, text selection toolbar, the licences page). Translating the first
-  group needs typed problems in `lib/conversation/` and `lib/link/`.
+  could not translate this.", "Lost the connection to the other phone."), and the text of the capture
+  service's notification (`CaptureService.kt`). Translating the first group needs typed problems in
+  `lib/conversation/` and `lib/link/`.
 - **Phone locale list (2026-12-12).** The interface follows the phone's primary locale only; with
   Japanese first and Spanish second in the phone's list it is English. Whether to use the first
   language of the list that the app has is not decided.
@@ -165,6 +178,14 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   FLORES devtest was not finished for Russian → English and the four Catalan directions, nor
   direct models (`opus-mt-fr-es` and others) against the route through English for French, Spanish
   and German ([decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)).
+
+- **Models tidied once would load in about half the time (2026-12-27).** Loading is processor time that ONNX Runtime
+  spends on simplifying the graph, and follows the number of nodes, not the size: `tool/bench/first_tap.dart` waited 3.4 s for the
+  Slovak recognizer (69 MB) and 2.2 s for the English voice (19 MB), but 1.0 s for the English recognizer (131 MB), on the busy
+  development machine. Saved once with ONNX Runtime 1.32's basic optimizations and loaded again, the English voice took 0.41 instead of 0.81 s of
+  processor time with exactly the same sound, the Slovak encoder 0.79 instead of 1.47 s. Not done: it needs new files in a
+  release, a check of the texts of the recognizer, and that the ONNX Runtime of the app reads them; sherpa-onnx has no
+  setting for it. Nothing is measured on a phone.
 
 ## Unverified
 

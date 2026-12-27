@@ -641,7 +641,7 @@ class _LinkedConversation extends StatelessWidget {
             title: switch (problem.kind) {
               ProblemKind.packs => strings.packsProblem,
               ProblemKind.microphone => strings.micProblem,
-              ProblemKind.other => problem.message,
+              _ => problem.message,
             },
             actions: [
               FilledButton.tonalIcon(

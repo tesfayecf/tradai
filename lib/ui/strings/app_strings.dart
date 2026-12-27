@@ -293,33 +293,11 @@ abstract class AppStrings {
 
   // Language packs.
 
-  /// What the conversation between [top] and [bottom] (their names) needs.
-  String neededFor(String top, String bottom);
-
   /// Every pack the conversation needs is installed.
   String get readyOffline;
 
-  /// [missing] of the [total] packs the conversation needs are missing,
-  /// [size] in all.
-  String packsToDownload(int missing, int total, String size);
-
-  /// Button of the packs that are all installed.
-  String get allInstalled;
-
-  /// Button that downloads the missing packs, [size] in all.
-  String downloadAll(String size);
-
-  /// Heading of the list of every pack.
-  String get allPacks;
-
   /// A pack that only phones with 6 GB of RAM or more use.
   String get phonesWithSixGb;
-
-  /// A pack is being unpacked.
-  String get extracting;
-
-  /// A pack is being downloaded, [percent] done.
-  String downloading(int percent);
 
   /// A pack is installed.
   String get installed;
@@ -372,6 +350,114 @@ abstract class AppStrings {
 
   /// The import has copied [size] so far.
   String copying(String size);
+
+  // The download of the languages (packs screen).
+
+  /// What a download is, before the first one.
+  String get downloadOnce;
+
+  /// Button that downloads what is missing, [size] in all.
+  String downloadSize(String size);
+
+  /// Button that goes on with an unfinished download; [size] is missing.
+  String continueDownload(String size);
+
+  /// Button that stops the download for now; what arrived is kept.
+  String get pauseDownload;
+
+  /// How much of the download arrived, such as "212 MB of 485 MB".
+  String downloadedOf(String done, String total);
+
+  /// The download takes about [minutes] more.
+  String minutesLeft(int minutes);
+
+  /// The download is nearly done.
+  String get underMinuteLeft;
+
+  /// The files that arrived are being checked or unpacked.
+  String get preparingFiles;
+
+  /// The connection dropped; the download goes on by itself.
+  String get waitingForNetwork;
+
+  /// The server is in trouble; the download tries again by itself.
+  String get waitingForServer;
+
+  /// A file arrived damaged and is fetched again.
+  String get waitingDamaged;
+
+  /// Button that tries again at once instead of waiting.
+  String get tryNow;
+
+  /// The download goes on when the person leaves the app.
+  String get otherAppsMeanwhile;
+
+  /// The download gave up: no usable answer from the server.
+  String get failedServer;
+
+  /// The download gave up: the server does not have a file.
+  String get failedUnavailable;
+
+  /// The download gave up: a file arrived damaged each time.
+  String get failedDamaged;
+
+  /// The storage of the phone filled up.
+  String get failedNoSpace;
+
+  /// The files could not be written on the phone.
+  String get failedStorage;
+
+  /// Title of the message that the phone lacks room for a download.
+  String get noSpaceTitle;
+
+  /// Body of that message: the download needs [needed] of free space and
+  /// [missing] of it is not free.
+  String noSpaceBody(String needed, String missing);
+
+  /// Button that leaves the packs for the conversation, once all is there.
+  String get startTalking;
+
+  /// What a speech recognizer does, as the name of a pack.
+  String get packListening;
+
+  /// The name of a pack that speaks.
+  String get packVoice;
+
+  /// The packs that translate.
+  String get packTranslation;
+
+  /// The name of a pack that writes punctuation.
+  String get packPunctuation;
+
+  /// The name of the pack that notices that somebody speaks.
+  String get packVoiceDetection;
+
+  /// The name of the pack that finds out which language is spoken.
+  String get packLanguageDetection;
+
+  /// Heading of the packs that serve every language.
+  String get packsForAll;
+
+  /// Heading of the parts of the download, their sizes and names.
+  String get details;
+
+  /// What is under [details].
+  String get detailsHint;
+
+  /// [size] of a language are on this phone.
+  String onThisPhone(String size);
+
+  /// Nothing of a language is on this phone.
+  String get notOnThisPhone;
+
+  /// Title of the notification while a download runs.
+  String get downloadingLanguages;
+
+  /// Why an import failed: the folder has no packs.
+  String get importNoPacks;
+
+  /// Why an import failed: the phone cannot choose a folder.
+  String get importNoPicker;
 
   // Linking two phones.
 
@@ -500,9 +586,6 @@ abstract class AppStrings {
 
   /// Automatic mode: adds a language that is spoken.
   String get addLanguage;
-
-  /// Packs screen: these packs are what the automatic mode needs.
-  String get neededForAutomatic;
 
   /// Automatic mode: stops translating what is said in [language].
   String removeLanguage(String language);

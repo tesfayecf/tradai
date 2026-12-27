@@ -145,10 +145,22 @@ class LinkService extends ChangeNotifier implements PartnerLink {
   String? _partnerHost;
   int? _partnerPort;
   Timer? _reconnectTimer;
+  int _redials = 0;
+
+  /// What waits for the connection to come back.
   final List<Map<String, Object?>> _outbox = [];
+
+  /// What this phone's person said that the other phone has not answered yet,
+  /// by utterance. A network that goes silent takes everything that was sent
+  /// until somebody notices, so these are sent again after a break.
+  final Map<int, Map<String, Object?>> _unanswered = {};
+
+  /// How much of either is kept.
+  static const int _maxWaiting = 50;
 
   String? _problem;
   int _generation = 0;
+  Future<void>? _closing;
   bool _disposed = false;
 
   /// Where the link is.
@@ -223,16 +235,22 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     required String language,
     required double level,
     required Duration duration,
-  }) => _send(
-    finalMessage(
+  }) {
+    if (_phase != LinkPhase.connected && _phase != LinkPhase.reconnecting) {
+      return;
+    }
+    final message = _unanswered[utterance] = finalMessage(
       utterance,
       text,
       language: language,
       level: level,
       duration: duration,
-    ),
-    keep: true,
-  );
+    );
+    while (_unanswered.length > _maxWaiting) {
+      _unanswered.remove(_unanswered.keys.first);
+    }
+    _send(message);
+  }
 
   @override
   void sendHeard(
@@ -256,11 +274,11 @@ class LinkService extends ChangeNotifier implements PartnerLink {
   /// announces this phone and lists the others. Does nothing but change the
   /// language while the link is on.
   Future<void> start({required String name, required String language}) async {
+    if (_disposed) return;
     if (_phase != LinkPhase.off && _phase != LinkPhase.ended) {
       setLanguage(language);
       return;
     }
-    await _closeEverything();
     final generation = ++_generation;
     _me = LinkIdentity.random(
       name: name.length > maxNameLength
@@ -274,6 +292,8 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     _problem = null;
     _phase = LinkPhase.searching;
     _notify();
+    await _closeEverything();
+    if (generation != _generation) return;
     try {
       // From the first call on, Wi-Fi stays awake and is used even when
       // mobile data is the phone's default network.
@@ -284,7 +304,7 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     }
     if (generation != _generation) return;
     try {
-      await _listen();
+      await _listen(generation);
       if (generation != _generation) return;
       await _advertise();
     } on Object catch (e) {
@@ -302,12 +322,15 @@ class LinkService extends ChangeNotifier implements PartnerLink {
   /// listening, announcing and looking.
   Future<void> stop() async {
     _generation++;
-    await _closeEverything();
+    // Off at once: closing takes a while, and the link may be started again
+    // before it is done.
     _partner = null;
     _ticket = null;
     _me = null;
     _phase = LinkPhase.off;
+    final closing = _closeEverything();
     _notify();
+    await closing;
   }
 
   /// Calls [phone].
@@ -428,7 +451,7 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     super.dispose();
   }
 
-  Future<void> _listen() async {
+  Future<void> _listen(int generation) async {
     if (_server != null) return;
     ServerSocket? server;
     for (final port in {preferredPort, 0}) {
@@ -449,6 +472,10 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     }
     if (server == null) {
       throw const SocketException('No port to listen on');
+    }
+    if (generation != _generation) {
+      unawaited(server.close());
+      return;
     }
     _server = server;
     _serverSub = server.listen(
@@ -647,7 +674,7 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     _notify();
     unawaited(
       connection.ended.then((end) {
-        if (_pairingConnection != connection) return;
+        if (_pairingConnection != connection || _disposed) return;
         _pairingConnection = null;
         _pairing = null;
         _outgoingPeer = null;
@@ -661,12 +688,14 @@ class LinkService extends ChangeNotifier implements PartnerLink {
   }
 
   Future<void> _resume(LinkConnection connection) async {
+    final generation = _generation;
     try {
       await connection.confirm();
     } on LinkEndedException {
       return;
     }
-    if (_phase != LinkPhase.connected && _phase != LinkPhase.reconnecting) {
+    if (generation != _generation ||
+        (_phase != LinkPhase.connected && _phase != LinkPhase.reconnecting)) {
       unawaited(connection.close(bye: false));
       return;
     }
@@ -701,11 +730,14 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     _gatewayTimer = null;
     _gatewayPhone = null;
     if (languageChanged) {
-      _events.add(PartnerLanguageChanged(connection.peer.language));
+      _tell(PartnerLanguageChanged(connection.peer.language));
     }
-    // Tell the partner about a language change made during the break.
-    if (_me != null) _outbox.insert(0, profileMessage(_me!.language));
-    final pending = List.of(_outbox);
+    final pending = [
+      // Tell the partner about a language change made during the break.
+      if (_me != null) profileMessage(_me!.language),
+      ..._unanswered.values,
+      ..._outbox,
+    ];
     _outbox.clear();
     pending.forEach(connection.send);
     _notify();
@@ -725,7 +757,31 @@ class LinkService extends ChangeNotifier implements PartnerLink {
       _partner = partner.withLanguage(event.language);
       _notify();
     }
-    _events.add(event);
+    if (event
+        case PartnerHeard(
+          :final utterance,
+          :final done,
+          :final failed,
+          :final dropped,
+        )
+        when done || failed || dropped) {
+      _unanswered.remove(utterance);
+    }
+    _tell(event);
+  }
+
+  void _tell(PartnerEvent event) {
+    if (!_disposed) _events.add(event);
+  }
+
+  /// The link is over: the other phone left ([problem] is null) or could not
+  /// be reached again.
+  void _end(String? problem) {
+    _phase = LinkPhase.ended;
+    _problem = problem;
+    unawaited(_closeNetwork());
+    _tell(const PartnerGone());
+    _notify();
   }
 
   void _onEnded(LinkConnection connection, LinkEnd end) {
@@ -734,28 +790,20 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     unawaited(_messagesSub?.cancel());
     _messagesSub = null;
     if (end == LinkEnd.local || _disposed) return;
-    if (end == LinkEnd.bye) {
-      _phase = LinkPhase.ended;
-      _problem = null;
-      unawaited(_closeNetwork());
-      _notify();
-      return;
-    }
+    if (end == LinkEnd.bye) return _end(null);
     _phase = LinkPhase.reconnecting;
     _notify();
     final generation = _generation;
+    _reconnectTimer?.cancel();
     _reconnectTimer = Timer(reconnectFor, () {
       if (generation != _generation || _phase != LinkPhase.reconnecting) {
         return;
       }
-      _phase = LinkPhase.ended;
-      _problem = 'Lost the connection to the other phone.';
-      unawaited(_closeNetwork());
-      _notify();
+      _end('Lost the connection to the other phone.');
     });
     if (_initiator) {
       _browse();
-      unawaited(_redial(generation));
+      unawaited(_redial());
     } else {
       // The partner calls back; announce this phone in case its address
       // changed.
@@ -763,8 +811,15 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     }
   }
 
-  Future<void> _redial(int generation) async {
-    while (generation == _generation && _phase == LinkPhase.reconnecting) {
+  Future<void> _redial() async {
+    final generation = _generation;
+    // One caller at a time: after another break the old one gives up.
+    final redial = ++_redials;
+    bool current() =>
+        generation == _generation &&
+        redial == _redials &&
+        _phase == LinkPhase.reconnecting;
+    while (current()) {
       final host = _partnerHost;
       final port = _partnerPort;
       final me = _me;
@@ -778,7 +833,7 @@ class LinkService extends ChangeNotifier implements PartnerLink {
             timeouts: _timeouts,
             random: _random,
           );
-          if (generation != _generation || _phase != LinkPhase.reconnecting) {
+          if (!current()) {
             unawaited(connection.close(bye: false));
             return;
           }
@@ -786,11 +841,7 @@ class LinkService extends ChangeNotifier implements PartnerLink {
             // The other phone no longer knows the session (it restarted):
             // the people have to connect again.
             unawaited(connection.close(bye: false));
-            _phase = LinkPhase.ended;
-            _problem = 'The other phone restarted the connection.';
-            unawaited(_closeNetwork());
-            _notify();
-            return;
+            return _end('The other phone restarted the connection.');
           }
           await _resume(connection);
           if (_phase == LinkPhase.connected) return;
@@ -807,39 +858,58 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     if (connection != null && _phase == LinkPhase.connected) {
       connection.send(message);
     } else if (keep && _phase == LinkPhase.reconnecting) {
-      if (_outbox.length >= 50) _outbox.removeAt(0);
+      if (_outbox.length >= _maxWaiting) _outbox.removeAt(0);
       _outbox.add(message);
     }
   }
 
-  /// Stops announcing, looking and listening; the connection, if any, stays.
-  Future<void> _closeNetwork() async {
+  /// Stops announcing, looking and listening, and closes [connection]; the
+  /// current one, if any, stays.
+  ///
+  /// The state is off at once and what takes time runs after an earlier
+  /// closing, so a link that is started again meanwhile is not touched: it
+  /// waits for [_closing].
+  Future<void> _closeNetwork([LinkConnection? connection]) {
     _gatewayTimer?.cancel();
     _gatewayTimer = null;
     _gatewayPhone = null;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _outbox.clear();
-    await _stopAdvertising();
-    await _stopBrowsing();
+    _unanswered.clear();
     final server = _server;
+    final calls = _serverSub;
     _server = null;
-    await _serverSub?.cancel();
     _serverSub = null;
-    await server?.close();
-    if (!_wifiHeld) return;
+    final wifiHeld = _wifiHeld;
     _wifiHeld = false;
-    try {
-      await _discovery.setActive(false);
-    } on Object {
-      // Nothing more to release.
-    }
+    final before = _closing;
+    final advertising = _stopAdvertising();
+    final browsing = _stopBrowsing();
+    return _closing = () async {
+      if (before != null) await before;
+      await connection?.close();
+      await advertising;
+      await browsing;
+      try {
+        await calls?.cancel();
+        await server?.close();
+      } on Object {
+        // Closed already.
+      }
+      if (!wifiHeld) return;
+      try {
+        await _discovery.setActive(false);
+      } on Object {
+        // Nothing more to release.
+      }
+    }();
   }
 
-  Future<void> _closeEverything() async {
+  Future<void> _closeEverything() {
     final connection = _connection;
     _connection = null;
-    await _messagesSub?.cancel();
+    unawaited(_messagesSub?.cancel());
     _messagesSub = null;
     final pairing = _pairingConnection;
     _pairingConnection = null;
@@ -847,8 +917,7 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     _outgoingPeer = null;
     _dialing = false;
     pairing?.reject();
-    await connection?.close();
-    await _closeNetwork();
+    return _closeNetwork(connection);
   }
 
   static String _describe(Object error) => switch (error) {
