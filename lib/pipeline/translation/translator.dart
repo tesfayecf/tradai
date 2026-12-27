@@ -31,9 +31,9 @@ class PivotTranslator {
   /// Translates [text] from language [from] to language [to].
   ///
   /// Every model gets its text in the form of a written sentence
-  /// ([asSentence]), the second leg through English too. When the answer has a
-  /// stray sign ([hasStraySign]) the text is tried once more in its
-  /// [otherForm], and that answer is taken if it has none.
+  /// ([asSentence]), the second leg through English too. When the answer is a
+  /// scrap ([isScrap]) the text is tried once more in its [otherForm], and that
+  /// answer is taken unless it is one too.
   ///
   /// Returns [text] unchanged when both languages are the same. Throws a
   /// [StateError] when there is no direct model and either language is
@@ -51,8 +51,8 @@ class PivotTranslator {
   String _leg(String from, String to, String text) {
     final translator = directionFor(from, to);
     final answer = translator.translate(asSentence(text));
-    if (!hasStraySign(answer, text)) return answer;
+    if (!isScrap(answer, text)) return answer;
     final other = translator.translate(otherForm(text));
-    return hasStraySign(other, text) ? answer : other;
+    return isScrap(other, text) ? answer : other;
   }
 }

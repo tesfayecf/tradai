@@ -86,7 +86,7 @@ void main() {
     expect(heard, ['Intentando.', 'Trying.']);
   });
 
-  test('an answer with a stray sign is tried in the other form', () {
+  test('a scrap is tried once more in the other form', () {
     String translate(String text, Map<String, String> answers) =>
         PivotTranslator(
           (from, to) => _Known(answers),
@@ -99,7 +99,9 @@ void main() {
     );
     // Nothing better: the first answer stays.
     expect(translate('Ous.', {'Ous.': '→ Eggs.', 'ous': '→'}), '→ Eggs.');
-    // A figure is not a stray sign.
+    expect(translate('Ous.', {'Ous.': '→ Eggs.', 'ous': ''}), '→ Eggs.');
+    expect(translate('Ous.', {'Ous.': '', 'ous': 'the eggs'}), 'the eggs');
+    // A figure is no scrap.
     expect(translate('trenta', {'Trenta.': '30', 'trenta': 'thirty'}), '30');
   });
 

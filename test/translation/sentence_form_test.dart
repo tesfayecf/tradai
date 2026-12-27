@@ -29,6 +29,8 @@ void main() {
       'place', () {
     expect(asSentence('¿dónde estás?'), '¿Dónde estás?');
     expect(asSentence('„aha“'), '„Aha“.');
+    // The Slovak recognizer opens a quotation now and then and never ends it.
+    expect(asSentence('„ká je predpoveď'), 'Ká je predpoveď.');
     expect(asSentence('áno,'), 'Áno.');
     expect(asSentence('pokiaľ ide o –'), 'Pokiaľ ide o.');
     expect(asSentence('„áno,“'), '„Áno.“');
@@ -41,7 +43,7 @@ void main() {
     }
   });
 
-  test('a sign nobody says is stray unless the text has it', () {
+  test('a scrap has no word, or a sign nobody says that the text lacks', () {
     for (final answer in [
       '≥ 1/100',
       '→ Eggs.',
@@ -50,17 +52,19 @@ void main() {
       r'{\pos (192,210) }',
       "'0xle'.",
       '- - ->> Deures.',
+      '- -',
+      '',
     ]) {
-      expect(hasStraySign(answer, 'ous'), isTrue, reason: answer);
+      expect(isScrap(answer, 'ous'), isTrue, reason: answer);
     }
     for (final answer in [
       'Eggs.',
       'It is 30 °C, 50 % more: 7 €!',
       'Čo? „Áno“ – 2 + 2 = 4',
     ]) {
-      expect(hasStraySign(answer, 'ous'), isFalse, reason: answer);
+      expect(isScrap(answer, 'ous'), isFalse, reason: answer);
     }
-    expect(hasStraySign('a > b', 'a > b'), isFalse);
+    expect(isScrap('a > b', 'a > b'), isFalse);
   });
 
   test('the other form of a sentence is a fragment, and the reverse', () {

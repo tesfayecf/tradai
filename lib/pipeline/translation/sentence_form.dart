@@ -17,10 +17,12 @@ const String _closers = '"\'“”’»)] ';
 /// translation (decision 0053). Recognizers leave out the capital, the mark or
 /// both when a person says a word or two or stops in the middle.
 ///
-/// A comma or a dash at the end becomes the full stop. Text without letters
-/// or digits is returned as it is.
+/// A comma or a dash at the end becomes the full stop, and a quotation mark
+/// without its other half (`„Koč`) goes. Text without letters or digits is
+/// returned as it is.
 String asSentence(String text) {
-  final trimmed = text.trim();
+  final alone = _anyQuote.allMatches(text).length == 1;
+  final trimmed = (alone ? text.replaceAll(_anyQuote, '') : text).trim();
   if (!_word.hasMatch(trimmed)) return text;
 
   var start = 0;
@@ -46,18 +48,20 @@ String asSentence(String text) {
 }
 
 final RegExp _word = RegExp(r'[\p{L}\p{N}]', unicode: true);
+final RegExp _anyQuote = RegExp('["„“”«»]');
 
-/// Whether [answer] holds a sign that is no part of anything a person says,
-/// such as `→`, `≥` or `{`, and that [text] does not have: a scrap of a table
-/// or a subtitle file instead of a translation.
+/// Whether [answer] cannot be a translation of [text]: it has no letter and no
+/// figure (`- -`), or a sign that nobody says and that [text] does not have,
+/// such as `→`, `≥` or `{`, a scrap of a table or of a subtitle file.
 ///
-/// A figure is not one of them: `30` is a right answer to `tridsať`.
-bool hasStraySign(String answer, String text) =>
+/// A figure alone does not make a scrap: `30` is a right answer to `tridsať`.
+bool isScrap(String answer, String text) =>
+    !_word.hasMatch(answer) ||
     _signs.allMatches(answer).any((sign) => !text.contains(sign[0]!));
 
 final RegExp _signs = RegExp(r'0x|[←-⇿≤≥±<>{}\\|^~•■-◿★☆♠-♯✓-✘]');
 
-/// [text] in the form to try when its answer has a stray sign.
+/// [text] in the form to try when its answer is a scrap ([isScrap]).
 ///
 /// Curly and angled quotation marks become plain ones, which some models do not
 /// know (`„Áno.“` came back as `✔ Sí.`). Otherwise a sentence becomes a bare
