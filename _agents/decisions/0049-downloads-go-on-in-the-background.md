@@ -6,9 +6,12 @@
 ## Context
 
 The first download is 430 to 735 MB for two languages: at 1 MB/s that is 7 to 12 minutes, and nobody
-watches a bar that long. Without help from the system a download stops soon after the app leaves the
-screen, because Android freezes the process or takes its network away; it goes on by itself when the app is
-opened again ([decision 0048](0048-downloads-that-check-themselves-and-go-on.md)). The first brief of
+watches a bar that long. An app without a running service becomes a *cached* process when it leaves the
+screen; Android 14 freezes it ten seconds later and closes its TCP connections
+([cached apps freezer](https://source.android.com/docs/core/perf/cached-apps-freezer)), and any version may end
+it when memory is short. So the download stopped, with an error on the screen, and had to be started again
+by hand; since [decision 0048](0048-downloads-that-check-themselves-and-go-on.md) it goes on by itself, but
+only when the app is opened again. The first brief of
 the project asked for WorkManager; [decision 0008](0008-pack-delivery-download-or-folder-import.md)
 left it out as an AndroidX library. The owner's brief of 27 December 2026 asks to consider it with
 our own Kotlin and no library.
@@ -26,7 +29,10 @@ our own Kotlin and no library.
   languages are ready, or why it stopped. A tap opens the app.
 - **The screen says "You can use other apps meanwhile" only when the system accepted the service.**
   When it does not, the download runs while the app is open, as before.
-- **The rules of Android it follows** (read in the official documentation on 2026-12-27):
+- **The rules of Android it follows** (read on 2026-12-27 in the official documentation:
+  [types](https://developer.android.com/develop/background-work/services/fgs/service-types),
+  [time limit](https://developer.android.com/develop/background-work/services/fgs/timeout),
+  [start from the background](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)):
   - Android 14: the type in the manifest, the permission `FOREGROUND_SERVICE_DATA_SYNC` and the type
     in `startForeground`; no runtime permission.
   - Android 12: a foreground service cannot start from the background. It starts at the tap, when the
@@ -45,8 +51,9 @@ our own Kotlin and no library.
 - **Worth it:** the first download decides whether a new person ever talks through the app, it takes
   minutes, and the service is one Kotlin file without a dependency, while everything that can go wrong (drops,
   damage, a full phone) stays in Dart, where it is tested.
-- **`dataSync` instead of a user-initiated data transfer job**, which Google recommends for downloads
-  that the person starts: those jobs exist from Android 14 on, the app supports Android 7 and later and
+- **`dataSync` instead of a
+  [user-initiated data transfer job](https://developer.android.com/develop/background-work/background-tasks/uidt)**,
+  which Google recommends for downloads that the person starts: those jobs exist from Android 14 on, the app supports Android 7 and later and
   budget phones, so older phones would need this service as well: two mechanisms for one task.
 - **The wake lock** is released while the download only waits, so a phone without a connection may
   sleep; the next attempt then comes when the phone wakes up by itself.
@@ -63,7 +70,8 @@ our own Kotlin and no library.
 
 ## Consequences
 
-- **The Play Console asks about it.** An app that targets Android 14 declares each type of foreground
+- **The Play Console asks about it**
+  ([requirements](https://support.google.com/googleplay/android-developer/answer/13392821)). An app that targets Android 14 declares each type of foreground
   service with a description, what an interruption means to the person and a link to a video that shows
   the person starting the download; "Network transfer: Upload or download" is one of the listed uses. The
   microphone service needs the same.

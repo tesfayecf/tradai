@@ -127,7 +127,7 @@ class _AutomaticScreenState extends State<AutomaticScreen> {
                 title: switch (problem.kind) {
                   ProblemKind.packs => strings.packsProblem,
                   ProblemKind.microphone => strings.micProblem,
-                  ProblemKind.other => problem.message,
+                  _ => problem.message,
                 },
                 openPacks: problem.kind == ProblemKind.packs,
                 onRetry: () => controller.toggle(Side.bottom),

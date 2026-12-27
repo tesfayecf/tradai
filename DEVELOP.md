@@ -179,6 +179,13 @@ the cold load of the pair. It needs the native libraries as `tool/model_tests.sh
 dart run tool/bench/speak_latency.dart models/tradai-packs en es sentences.txt 20   # one sentence per line
 ```
 
+`first_tap.dart` measures what the first tap on the microphone and the first change of speaker wait for: starting
+the isolates and loading each model of a pair, one line each. It needs the same libraries:
+
+```bash
+dart run tool/bench/first_tap.dart models/tradai-packs en es 3   # medians of three runs
+```
+
 ### Training runs
 
 Models are trained further on Kaggle's free GPUs. [`tool/training/README.md`](tool/training/README.md) lists every run: its code, settings, data and

@@ -26,6 +26,24 @@ class AppSettings {
     this.mappings = defaultMappings,
   });
 
+  /// The settings of a new installation on a phone whose language is
+  /// [phoneLanguage]: that language at the bottom, where its owner sits, when
+  /// the app has it, and English on top (Spanish on a phone in English). The
+  /// defaults for a language the app lacks.
+  factory AppSettings.forPhone(String phoneLanguage) {
+    const defaults = AppSettings();
+    if (!Catalog.languages.any((l) => l.code == phoneLanguage)) return defaults;
+    final other = phoneLanguage == 'en' ? 'es' : 'en';
+    return defaults.copyWith(
+      topLanguage: other,
+      bottomLanguage: phoneLanguage,
+      mappings: [
+        LanguageMapping(other, phoneLanguage),
+        LanguageMapping(phoneLanguage, other),
+      ],
+    );
+  }
+
   /// Reads settings from decoded JSON. Missing or unknown keys, values of the
   /// wrong type and language codes that are not in [Catalog.languages] fall
   /// back to the defaults (a file from before the interface language existed
@@ -228,6 +246,10 @@ class SettingsStore extends ChangeNotifier {
 
   /// The current settings.
   AppSettings get value => _value;
+
+  /// Whether there is a settings file: the app was used before, and something
+  /// in its settings was changed.
+  bool get saved => _file.existsSync();
 
   /// Reads the file. A missing or corrupt file gives the defaults.
   Future<void> load() async {

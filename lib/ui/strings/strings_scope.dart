@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/storage/settings_store.dart';
 import 'app_strings.dart';
+import 'widget_texts.dart';
 
 /// Provides the [AppStrings] of the interface language to the widgets below.
 ///
@@ -71,10 +72,15 @@ class _StringsScopeState extends State<StringsScope>
       widget.settings?.value.interfaceLanguage ?? phoneInterfaceLanguage,
       WidgetsBinding.instance.platformDispatcher.locale,
     );
-    return _InheritedStrings(
-      language: code,
-      strings: AppStrings.forLanguage(code),
-      child: widget.child,
+    // Flutter's own widgets too: above the navigator, so in every screen.
+    return Localizations.override(
+      context: context,
+      delegates: [WidgetTexts.delegate(code)],
+      child: _InheritedStrings(
+        language: code,
+        strings: AppStrings.forLanguage(code),
+        child: widget.child,
+      ),
     );
   }
 }

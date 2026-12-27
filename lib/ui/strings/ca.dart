@@ -97,6 +97,10 @@ class CatalanStrings extends AppStrings {
   @override
   String get micStopSpeaking => 'Para la veu';
 
+  // The two halves, the menu between them and how the app looks.
+  @override
+  String get partnerHears => "L'altra persona sent les teves paraules";
+
   @override
   String get interfaceLanguage => 'Idioma de la interfície';
   @override

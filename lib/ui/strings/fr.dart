@@ -97,6 +97,10 @@ class FrenchStrings extends AppStrings {
   @override
   String get micStopSpeaking => 'Arrêter la lecture';
 
+  // The two halves, the menu between them and how the app looks.
+  @override
+  String get partnerHears => "L'autre personne entend vos paroles";
+
   @override
   String get interfaceLanguage => "Langue de l'interface";
   @override

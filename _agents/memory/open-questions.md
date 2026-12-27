@@ -124,9 +124,9 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   ([decision 0030](../decisions/0030-the-interface-in-the-languages-of-the-app.md)).
 - **Some texts stay English whatever the interface language (2026-12-12).** The messages that the
   conversation, link and pack code write (errors that carry an exception's text, "The other phone
-  could not translate this.", "Lost the connection to the other phone."), the text of the capture service's notification (`CaptureService.kt`) and Flutter's own
-  widgets (back button tooltip, text selection toolbar, the licences page). Translating the first
-  group needs typed problems in `lib/conversation/` and `lib/link/`.
+  could not translate this.", "Lost the connection to the other phone."), and the text of the capture
+  service's notification (`CaptureService.kt`). Translating the first group needs typed problems in
+  `lib/conversation/` and `lib/link/`.
 - **Phone locale list (2026-12-12).** The interface follows the phone's primary locale only; with
   Japanese first and Spanish second in the phone's list it is English. Whether to use the first
   language of the list that the app has is not decided.
@@ -190,6 +190,14 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   FLORES devtest was not finished for Russian → English and the four Catalan directions, nor
   direct models (`opus-mt-fr-es` and others) against the route through English for French, Spanish
   and German ([decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)).
+
+- **Models tidied once would load in about half the time (2026-12-27).** Loading is processor time that ONNX Runtime
+  spends on simplifying the graph, and follows the number of nodes, not the size: `tool/bench/first_tap.dart` waited 3.4 s for the
+  Slovak recognizer (69 MB) and 2.2 s for the English voice (19 MB), but 1.0 s for the English recognizer (131 MB), on the busy
+  development machine. Saved once with ONNX Runtime 1.32's basic optimizations and loaded again, the English voice took 0.41 instead of 0.81 s of
+  processor time with exactly the same sound, the Slovak encoder 0.79 instead of 1.47 s. Not done: it needs new files in a
+  release, a check of the texts of the recognizer, and that the ONNX Runtime of the app reads them; sherpa-onnx has no
+  setting for it. Nothing is measured on a phone.
 
 ## Unverified
 

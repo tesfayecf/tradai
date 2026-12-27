@@ -315,6 +315,42 @@ void main() {
       );
     });
 
+    test('a link started again while it stops stays on', () async {
+      await pairPhones(alice, bob);
+      final stopping = alice.stop();
+      expect(alice.phase, LinkPhase.off);
+      await alice.start(name: 'Pixel 7', language: 'en');
+      await stopping;
+      // The end of the stop used to turn the new search off.
+      expect(alice.phase, LinkPhase.searching);
+      expect(alice.me, isNotNull);
+      expect(alice.port, isNotNull);
+      expect(aliceDiscovery.advertising, isTrue);
+      expect(aliceDiscovery.active.last, isTrue);
+    });
+
+    test('a link stopped while it starts holds nothing', () async {
+      final discovery = FakeDiscovery(network);
+      final carol = _service(discovery);
+      addTearDown(carol.dispose);
+      final starting = carol.start(name: 'Moto G', language: 'fr');
+      await carol.stop();
+      await starting;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(carol.phase, LinkPhase.off);
+      expect(carol.port, isNull);
+      expect(discovery.advertising, isFalse);
+      expect(discovery.browsers, 0);
+      expect(discovery.active.lastOrNull ?? false, isFalse);
+    });
+
+    test('the conversation learns that the other phone left', () async {
+      await pairPhones(alice, bob);
+      final gone = bob.events.firstWhere((e) => e is PartnerGone);
+      await alice.stop();
+      await gone;
+    });
+
     test('stop turns everything off', () async {
       expect(aliceDiscovery.active, [true], reason: 'Wi-Fi kept on to search');
       await alice.stop();
@@ -399,6 +435,50 @@ void main() {
             alice.phase == LinkPhase.connected &&
             bob.phase == LinkPhase.connected,
       );
+    });
+
+    test('what was said before the silence was noticed arrives too', () async {
+      await connectThroughProxy();
+      proxy.silent = true;
+      // The phones still count as connected, but nothing gets through.
+      expect(alice.phase, LinkPhase.connected);
+      final heard = <String>[];
+      bob.events.listen((e) {
+        if (e is PartnerFinal) heard.add(e.text);
+      });
+      for (final (utterance, text) in ['Where is', 'the station?'].indexed) {
+        alice.sendFinal(
+          utterance,
+          text,
+          language: 'en',
+          level: -20,
+          duration: const Duration(seconds: 1),
+        );
+      }
+      await until(() => alice.phase == LinkPhase.reconnecting);
+      proxy.silent = false;
+      proxy.dropAll();
+      await until(() => heard.length == 2, reason: 'both arrive');
+      expect(heard, ['Where is', 'the station?']);
+
+      // Once they are answered they are not sent again.
+      bob
+        ..sendHeard(0, translation: 'Dónde está', done: true)
+        ..sendHeard(1, translation: 'la estación?', done: true);
+      var answers = 0;
+      alice.events.listen((e) {
+        if (e is PartnerHeard && e.done) answers++;
+      });
+      await until(() => answers == 2, reason: 'both are answered');
+      proxy.dropAll();
+      await until(() => alice.phase == LinkPhase.reconnecting);
+      await until(
+        () =>
+            alice.phase == LinkPhase.connected &&
+            bob.phase == LinkPhase.connected,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(heard, hasLength(2));
     });
 
     test('the link ends when the other phone does not come back', () async {

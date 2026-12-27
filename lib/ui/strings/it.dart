@@ -97,6 +97,10 @@ class ItalianStrings extends AppStrings {
   @override
   String get micStopSpeaking => 'Ferma la voce';
 
+  // The two halves, the menu between them and how the app looks.
+  @override
+  String get partnerHears => "L'altra persona sente le tue parole";
+
   @override
   String get interfaceLanguage => "Lingua dell'interfaccia";
   @override

@@ -19,6 +19,7 @@ void main() {
   late Directory dir;
   late AppServices services;
   late FakeListen listen;
+  late FakeSpeak speak;
 
   /// Builds the services with fakes; [installed] decides whether the packs
   /// of Spanish and English are on disk.
@@ -30,12 +31,13 @@ void main() {
           ? await installedPackStore('${dir.path}/packs')
           : PackStore('${dir.path}/packs');
       listen = FakeListen();
+      speak = FakeSpeak();
       final controller = ConversationController(
         settings: settings,
         packs: packs,
         audio: FakeAudio(),
         listenFactory: (_) async => listen,
-        speakFactory: () async => FakeSpeak(),
+        speakFactory: () async => speak,
       );
       services = AppServices(
         tier: DeviceTier.standard,
@@ -50,6 +52,9 @@ void main() {
   }
 
   Future<void> pumpScreen(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 740) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         home: AppScope(services: services, child: const ConversationScreen()),
@@ -209,6 +214,57 @@ void main() {
     final caption = tester.widget<Text>(find.text('how are …'));
     expect(caption.style?.fontStyle, FontStyle.italic);
     expect(find.text('how are …'), findsOneWidget);
+  });
+
+  testWidgets('only the half that is spoken to shows the stop button', (
+    tester,
+  ) async {
+    await setUpServices(tester, installed: true);
+    await pumpScreen(tester);
+    final controller = services.controller;
+    Finder onHalf(Side side, Finder what) => find.descendant(
+      of: find.byWidgetPredicate((w) => w is SpeakerPanel && w.side == side),
+      matching: what,
+    );
+    Color frame(Side side) {
+      final box = tester.widget<AnimatedContainer>(
+        onHalf(side, find.byType(AnimatedContainer)).first,
+      );
+      final border = (box.decoration! as BoxDecoration).border! as Border;
+      return border.top.color;
+    }
+
+    await controller.toggle(Side.bottom);
+    await tester.pump();
+    final listening = frame(Side.bottom);
+    expect(listening.a, 1);
+    expect(frame(Side.top).a, 0);
+
+    listen.controller.add(const ListenFinal('hello there', 'en'));
+    await tester.pump();
+    await tester.pump();
+    speak
+      ..sentence(0, 0, 'hello there', 'hola')
+      ..audio(0, 0);
+    await tester.pump();
+    await tester.pump();
+    expect(controller.speaking, isTrue);
+    expect(onHalf(Side.top, find.byIcon(Icons.stop_rounded)), findsOneWidget);
+    expect(find.text('Hablando… toca para parar'), findsOneWidget);
+    expect(onHalf(Side.bottom, find.byIcon(Icons.mic)), findsOneWidget);
+    expect(find.text('The other person hears your words'), findsOneWidget);
+    // Who is spoken to stands out, in another colour than who is listened to.
+    expect(frame(Side.top).a, 1);
+    expect(frame(Side.top), isNot(listening));
+    expect(frame(Side.bottom).a, 0);
+
+    // A tap on either half still interrupts and listens to it.
+    await tester.tap(onHalf(Side.bottom, find.byIcon(Icons.mic)));
+    await tester.pump();
+    await tester.pump();
+    expect(controller.speaking, isFalse);
+    expect(controller.activeSide, Side.bottom);
+    expect(find.text('Speak now'), findsOneWidget);
   });
 
   testWidgets('a start problem is shown in each language with its fix', (

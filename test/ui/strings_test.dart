@@ -62,6 +62,7 @@ final _messages = <_Message>[
   _Message('micStop', (s) => s.micStop),
   _Message('micFinish', (s) => s.micFinish),
   _Message('micStopSpeaking', (s) => s.micStopSpeaking),
+  _Message('partnerHears', (s) => s.partnerHears),
   _Message('interfaceLanguage', (s) => s.interfaceLanguage),
   _Message('phoneLanguage', (s) => s.phoneLanguage),
   _Message('languagesSection', (s) => s.languagesSection),

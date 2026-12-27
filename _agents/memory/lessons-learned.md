@@ -143,3 +143,7 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
   versions at the same time and then with the cores swapped. A suspended laptop spoils any wait
   measured across it: check `journalctl -g Suspending` for the run's time
   ([decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)).
+- **A folder that exists is not a folder that is complete (2026-12-27).** `extractEspeakNgData` of
+  `piper_phonemize` skips the copy when its folder exists, so a first start that was interrupted left the
+  voices without their data for good. Write to a temporary name and rename at the end
+  ([decision 0052](../decisions/0052-the-phonemizers-data-copied-by-our-own-code.md)).

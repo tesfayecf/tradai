@@ -86,7 +86,8 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
 - **Speech synthesis:** sherpa-onnx `OfflineTts` with Piper VITS voices (fp32 files for English,
   Spanish and Catalan, [decision 0017](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)); text is converted to phonemes
   with `piper_phonemize` (espeak-ng)
-  ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)). Most languages have a
+  ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)), whose data `EspeakData` copies out of
+  the assets behind the first screen ([decision 0052](_agents/decisions/0052-the-phonemizers-data-copied-by-our-own-code.md)). Most languages have a
   female and a male voice, chosen in the settings (`AppSettings.voice`, `Catalog.voiceFor`; Spanish's
   male voice is a speaker of the `sharvard` pack;
   [decision 0023](_agents/decisions/0023-a-female-and-a-male-voice-for-each-language.md)). Slovak,
