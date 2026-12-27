@@ -15,6 +15,9 @@ RMS of 0.1) with 1 s before and 2.5 s after the speech in which the background g
   noise10    and a cafeteria, a street, a square, a station, a bus or a metro, 10 dB below; noise5: 5 dB below
   quiet      a tenth of the level, with the noise of a microphone
   short      Common Voice test clips with less than 2 s of speech
+CONDITIONS may also name recordings of another kind, twice COUNT clips each, as they were recorded: voxpopuli (European Parliament, CC0), books
+(Multilingual LibriSpeech, CC BY 4.0, German and Spanish), dialects (KSE's Ukrainian ones, CC BY 4.0) and television (Yehor/broadcast-speech-uk, no
+licence stated: only listened to).
 Writes <condition>.<pack>.tsv, what final_latency.dart writes, and ref.<condition>/test.tsv, for tool/bench/score_tsv.py.
 """
 import csv
@@ -44,6 +47,13 @@ COUNT = int(os.environ.get("COUNT", 200))
 FLEURS = dict(en="en_us", es="es_419", ca="ca_es", sk="sk_sk", fr="fr_fr", de="de_de", it="it_it", nl="nl_nl", ru="ru_ru", uk="uk_ua")
 PACK = dict(en="asr-en-2", es="asr-es-2", fr="asr-fr-2", de="asr-de-2", it="asr-it-3", nl="asr-nl-3", uk="asr-uk-3")
 CONDITIONS = os.environ.get("CONDITIONS", "clean,babble10,babble5,noise10,noise5,quiet,short").split(",")
+# Recordings of another kind: repository, file and the column of the text.
+OTHERS = {
+    "voxpopuli": ("datasets/facebook/voxpopuli", f"{LANGUAGE}/test-00000-of-00001.parquet", "normalized_text"),
+    "books": ("datasets/facebook/multilingual_librispeech", f"{dict(de='german', es='spanish').get(LANGUAGE)}/test-00000-of-00001.parquet", "transcript"),
+    "dialects": ("datasets/KSE-RESEARCH-Group/ukr-dialects-audio-dataset", "data/test-00000-of-00002.parquet", "text"),
+    "television": ("datasets/Yehor/broadcast-speech-uk", "data/train-00040-of-00071.parquet", "transcription"),
+}
 started = time.time()
 
 
@@ -131,6 +141,24 @@ def fleurs():
     return [(n, clips[n], texts[n]) for n in sorted(clips) if n in texts and frames(clips[n]).max() > 1e-3]
 
 
+def others(name):
+    import pyarrow.parquet as pq
+    repo, path, field = OTHERS[name]
+    file = WORK / f"{name}.parquet"
+    urllib.request.urlretrieve(f"{hub(repo)}/{path}", file)
+    found = []
+    for batch in pq.ParquetFile(file).iter_batches(16, columns=["audio", field]):
+        for x in batch.to_pylist():
+            wav = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "-", "-ar", str(RATE), "-ac", "1", "-f", "f32le", "-"],
+                                 input=x["audio"]["bytes"], capture_output=True).stdout
+            audio = np.frombuffer(wav, np.float32)
+            if len(audio) > RATE // 2 and x[field] and frames(audio).max() > 1e-3:
+                found.append((audio, x[field]))
+            if len(found) >= 2 * COUNT:
+                return found
+    return found
+
+
 def write(condition, clips):
     folder = WORK / condition
     folder.mkdir()
@@ -147,15 +175,15 @@ def prepare():
     rng = random.Random(7)
     clips = fleurs()
     rng.shuffle(clips)
-    spoken, others = clips[:COUNT], [levelled(a) for _, a, _ in clips[COUNT:]]
-    others = [a * (0.05 / speech_level(a)) for a in others]
+    spoken, voices = clips[:COUNT], [levelled(a) for _, a, _ in clips[COUNT:]]
+    voices = [a * (0.05 / speech_level(a)) for a in voices]
     places = [sf.read(next(Path("/kaggle/input").rglob(f"{p}.wav")), dtype="float32")[0] for p in PLACES]
     white = np.random.default_rng(7)
-    made = {c: [] for c in CONDITIONS if c != "short"}
+    made = {c: [] for c in CONDITIONS if c != "short" and c not in OTHERS}
     for i, (_, audio, text) in enumerate(spoken):
         audio = levelled(audio)
         whole, level = padded(audio), speech_level(audio)
-        talk = sum(piece(np.concatenate(rng.sample(others, 4)), len(whole), rng) for _ in range(4))
+        talk = sum(piece(np.concatenate(rng.sample(voices, 4)), len(whole), rng) for _ in range(4))
         place = piece(places[i % len(places)], len(whole), rng)
         for c in made:
             if c.startswith(("babble", "noise")):
@@ -168,6 +196,9 @@ def prepare():
                 made[c].append((whole, text))
     for c, x in made.items():
         write(c, x)
+    for c in CONDITIONS:
+        if c in OTHERS:
+            write(c, others(c))
     if "short" in CONDITIONS:
         found = common_voice()
         rng.shuffle(found)
