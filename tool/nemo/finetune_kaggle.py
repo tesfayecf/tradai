@@ -33,7 +33,7 @@ LIMIT = int(os.environ.get("LIMIT", 0))
 # "mixes": the weights of the tuned model are worked out again, the mix is chosen on dev, and both are scored on test.
 # SETS names the test sets it scores, so that several kernels can share the work.
 EVALUATE = os.environ.get("EVALUATE", "")
-SETS = os.environ.get("SETS", "other,unseen,dialects,fleurs,cv").split(",")
+SETS = os.environ.get("SETS", "other,unseen,dialects,books-dev,books,fleurs,cv").split(",")
 if "ONE_LANGUAGE" not in os.environ:
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "nemo_toolkit[asr]==3.0.0", "soundfile"], check=True)
 if "," in LANGUAGE:  # a kernel has two GPUs and costs the same: one language on each
@@ -136,6 +136,17 @@ UNSEEN = {
 # Its development recordings help to choose the mix: one that hurts another kind of speech should not win on dev.
 if "unseen" in UNSEEN and "voxpopuli" in UNSEEN["unseen"][0][0]:
     UNSEEN["other"] = ([f"facebook/voxpopuli/resolve/main/{LANGUAGE}/validation-00000-of-00001.parquet"], "normalized_text", 2)
+# Read books (Multilingual LibriSpeech, CC BY 4.0), which NVIDIA trained its German and Spanish models on and this job does not.
+if LANGUAGE in ("de", "es"):
+    BOOKS = f"facebook/multilingual_librispeech/resolve/main/{'german' if LANGUAGE == 'de' else 'spanish'}"
+    UNSEEN["books"] = ([f"{BOOKS}/test-00000-of-00001.parquet"], "transcript", 2)
+    UNSEEN["books-dev"] = ([f"{BOOKS}/dev-00000-of-00001.parquet"], "transcript", 4)
+DEVELOPMENT = ("other", "books-dev")
+# REHEARSE=4000: that many clips of VoxPopuli's training set, with what the original model writes for them. German trained without
+# them lost 2.7 points on that kind of speech, which NVIDIA had trained it on.
+REHEARSE = int(os.environ.get("REHEARSE", 0))
+UNSEEN["rehearsal"] = ([f"facebook/voxpopuli/resolve/main/{LANGUAGE}/train-{i:05}-of-{dict(de=16, es=10).get(LANGUAGE, 0):05}.parquet"
+                        for i in (0, 1)], "normalized_text", 1)
 
 
 def unseen(name, pool):
@@ -145,12 +156,15 @@ def unseen(name, pool):
     path = str(DATA / f"{name}.parquet")
     wav = DATA / f"{name}-test"; wav.mkdir(parents=True, exist_ok=True)
     work, row = [], 0
+    most = LIMIT or (200 if name in DEVELOPMENT else REHEARSE if name == "rehearsal" else 600)
     for file in files:
+        if len(work) >= most:
+            break
         urllib.request.urlretrieve(f"{HUB}/datasets/{file}", path)
         for batch in pq.ParquetFile(path).iter_batches(16, columns=["audio", field]):
             for item in batch.to_pylist():
                 row += 1
-                if (row - 1) % (skip + 1) == 0 and len(work) < (LIMIT or (200 if name == "other" else 600)) and item[field]:
+                if (row - 1) % (skip + 1) == 0 and len(work) < most and item[field]:
                     raw = wav / f"{len(work)}.audio"  # soundfile refuses to read a header from a *.raw
                     raw.write_bytes(item["audio"]["bytes"])
                     work.append((str(raw), item[field], str(wav / f"{len(work)}.wav")))
@@ -211,7 +225,9 @@ def main():
     gpu = torch.cuda.is_available()
     print(torch.cuda.get_device_name() if gpu else "no GPU", flush=True)
     with ProcessPoolExecutor(4) as pool:
-        sets = {(n, "dev" if n == "other" else "test"): unseen(n, pool) for n in UNSEEN if n in SETS and (n != "other" or not EVALUATE or EVALUATE == "mixes")}
+        sets = {(n, "dev" if n in DEVELOPMENT else "test"): unseen(n, pool) for n in UNSEEN
+                if n in SETS and (n not in DEVELOPMENT or not EVALUATE or EVALUATE == "mixes")}
+        rehearsal = unseen("rehearsal", pool) if REHEARSE and not EVALUATE else []
         sets.update({(n, s): corpus(n, s, pool) for n in COUNTS if n in SETS
                      for s in (["dev", "test"] if EVALUATE == "mixes" else ["test"] if EVALUATE else COUNTS[n])})
 
@@ -277,6 +293,15 @@ def main():
             good = [x for x in sets[name, "train"] if set(x["text"]) <= known and 1 <= x["duration"] <= 18]
             print(name, "train kept", len(good), "of", len(sets[name, "train"]), flush=True)
             train += good * repeat
+        if rehearsal:
+            with torch.inference_mode(), torch.autocast("cuda", dtype=torch.float16, enabled=gpu):
+                wrote = model.transcribe([x["audio_filepath"] for x in rehearsal], batch_size=4 if LIMIT else 32, verbose=False)
+            wrote = [getattr(f, "text", f) for f in (wrote[0] if isinstance(wrote, tuple) else wrote)]
+            good = [{**x, "text": w} for x, w in zip(rehearsal, wrote) if 1 <= x["duration"] <= 18 and norm(x["text"])
+                    and edits(norm(x["text"]), norm(w)) <= 0.15 * len(norm(x["text"])) and set(w) <= known]
+            print(LANGUAGE, "rehearsal kept", len(good), "of", len(rehearsal), "for example", good[0]["text"][:90], flush=True)
+            train += good
+            model.train()
         behind = DATA / "behind.json"
         behind.write_text("".join(json.dumps(x) + "\n" for x in talk(sets["cv", "train"], "behind", 20 if LIMIT else 500, 3)))
         manifest = DATA / "train.json"
