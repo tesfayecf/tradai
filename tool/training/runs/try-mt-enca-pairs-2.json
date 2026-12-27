@@ -1,0 +1,19 @@
+{
+ "run": "try-mt-enca-pairs-2",
+ "kind": "trial",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "b1b58e3",
+ "settings": {
+  "STAGE": "teach",
+  "PAIR": "en-ca",
+  "SHARD": "1/4",
+  "BEAM": "1",
+  "LIMIT": "3000",
+  "HOURS": "0.1"
+ },
+ "uses": [
+  "mt-ende-sentences"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-27T12:05+01:00"
+}

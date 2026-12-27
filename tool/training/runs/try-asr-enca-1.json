@@ -1,0 +1,15 @@
+{
+ "run": "try-asr-enca-1",
+ "kind": "trial",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "bfb110e",
+ "settings": {
+  "LANGUAGE_CODE": "en,ca",
+  "LIMIT": "8",
+  "HOURS": "1",
+  "REHEARSE": "8"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-27T12:11+01:00"
+}
