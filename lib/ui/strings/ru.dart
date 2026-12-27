@@ -107,6 +107,10 @@ class RussianStrings extends AppStrings {
       'Один микрофон: приложение само определяет язык.';
   @override
   String get linkSummary => 'Каждый пользуется своим телефоном.';
+  @override
+  String get copyText => 'Копировать';
+  @override
+  String get copied => 'Скопировано';
 
   @override
   String get interfaceLanguage => 'Язык интерфейса';

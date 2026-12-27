@@ -107,6 +107,10 @@ class SlovakStrings extends AppStrings {
       'Jeden mikrofón: aplikácia rozpozná, akým jazykom sa hovorí.';
   @override
   String get linkSummary => 'Každý používa vlastný telefón.';
+  @override
+  String get copyText => 'Kopírovať';
+  @override
+  String get copied => 'Skopírované';
 
   @override
   String get interfaceLanguage => 'Jazyk rozhrania';

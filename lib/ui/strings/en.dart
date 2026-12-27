@@ -107,6 +107,10 @@ class EnglishStrings extends AppStrings {
       'One microphone: the app finds out which language is spoken.';
   @override
   String get linkSummary => 'Each person uses their own phone.';
+  @override
+  String get copyText => 'Copy';
+  @override
+  String get copied => 'Copied';
 
   @override
   String get interfaceLanguage => 'Interface language';

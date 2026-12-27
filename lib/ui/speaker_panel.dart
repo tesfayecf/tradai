@@ -131,6 +131,7 @@ class _SpeakerPanelState extends State<SpeakerPanel> {
               controller: controller,
               bothLanguages: false,
               showOwnCaption: !small,
+              strings: strings,
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
             );
           }

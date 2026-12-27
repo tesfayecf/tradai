@@ -105,6 +105,10 @@ class UkrainianStrings extends AppStrings {
   String get automaticSummary => 'Один мікрофон: застосунок сам визначає мову.';
   @override
   String get linkSummary => 'Кожен користується своїм телефоном.';
+  @override
+  String get copyText => 'Копіювати';
+  @override
+  String get copied => 'Скопійовано';
 
   @override
   String get interfaceLanguage => 'Мова інтерфейсу';

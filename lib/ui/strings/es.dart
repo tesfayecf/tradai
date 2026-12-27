@@ -107,6 +107,10 @@ class SpanishStrings extends AppStrings {
       'Un solo micrófono: la app reconoce qué idioma se habla.';
   @override
   String get linkSummary => 'Cada persona usa su propio móvil.';
+  @override
+  String get copyText => 'Copiar';
+  @override
+  String get copied => 'Copiado';
 
   @override
   String get interfaceLanguage => 'Idioma de la interfaz';

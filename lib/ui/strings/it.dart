@@ -107,6 +107,10 @@ class ItalianStrings extends AppStrings {
       "Un solo microfono: l'app riconosce la lingua parlata.";
   @override
   String get linkSummary => 'Ognuno usa il proprio telefono.';
+  @override
+  String get copyText => 'Copia';
+  @override
+  String get copied => 'Copiato';
 
   @override
   String get interfaceLanguage => "Lingua dell'interfaccia";

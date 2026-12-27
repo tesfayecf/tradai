@@ -203,6 +203,12 @@ abstract class AppStrings {
   /// In the menu, what linking two phones is for.
   String get linkSummary;
 
+  /// What holding a text does, for screen readers.
+  String get copyText;
+
+  /// The text that was held is on the clipboard.
+  String get copied;
+
   // Settings.
 
   /// The setting for the language of the interface.

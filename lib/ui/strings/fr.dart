@@ -107,6 +107,10 @@ class FrenchStrings extends AppStrings {
       "Un seul micro : l'application reconnaît la langue parlée.";
   @override
   String get linkSummary => 'Chaque personne utilise son propre téléphone.';
+  @override
+  String get copyText => 'Copier';
+  @override
+  String get copied => 'Copié';
 
   @override
   String get interfaceLanguage => "Langue de l'interface";

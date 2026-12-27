@@ -106,6 +106,10 @@ class GermanStrings extends AppStrings {
       'Ein Mikrofon: Die App erkennt, welche Sprache gesprochen wird.';
   @override
   String get linkSummary => 'Jede Person nutzt ihr eigenes Handy.';
+  @override
+  String get copyText => 'Kopieren';
+  @override
+  String get copied => 'Kopiert';
 
   @override
   String get interfaceLanguage => 'Sprache der Oberfläche';

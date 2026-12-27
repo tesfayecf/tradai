@@ -107,6 +107,10 @@ class CatalanStrings extends AppStrings {
       "Un sol micròfon: l'app reconeix quin idioma es parla.";
   @override
   String get linkSummary => 'Cada persona fa servir el seu mòbil.';
+  @override
+  String get copyText => 'Copia';
+  @override
+  String get copied => 'Copiat';
 
   @override
   String get interfaceLanguage => 'Idioma de la interfície';

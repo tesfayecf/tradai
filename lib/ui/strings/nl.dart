@@ -108,6 +108,10 @@ class DutchStrings extends AppStrings {
       'Eén microfoon: de app herkent welke taal er gesproken wordt.';
   @override
   String get linkSummary => 'Ieder gebruikt een eigen telefoon.';
+  @override
+  String get copyText => 'Kopiëren';
+  @override
+  String get copied => 'Gekopieerd';
 
   @override
   String get interfaceLanguage => 'Taal van de app';
