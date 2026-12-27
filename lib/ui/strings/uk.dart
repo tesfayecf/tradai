@@ -162,24 +162,9 @@ class UkrainianStrings extends AppStrings {
   String get addressCopied => 'Адресу скопійовано';
 
   @override
-  String neededFor(String top, String bottom) => 'Потрібні для: $top ↔ $bottom';
-  @override
   String get readyOffline => 'Готово до роботи без інтернету.';
   @override
-  String packsToDownload(int missing, int total, String size) =>
-      'Залишилося завантажити пакетів: $missing із $total ($size разом).';
-  @override
-  String get allInstalled => 'Усе встановлено';
-  @override
-  String downloadAll(String size) => 'Завантажити все ($size)';
-  @override
-  String get allPacks => 'Усі пакети';
-  @override
   String get phonesWithSixGb => 'Телефони від 6 ГБ';
-  @override
-  String get extracting => 'Розпакування…';
-  @override
-  String downloading(int percent) => 'Завантаження… $percent %';
   @override
   String get installed => 'Встановлено';
   @override
@@ -223,6 +208,96 @@ class UkrainianStrings extends AppStrings {
   String importFailed(String reason) => 'Не вдалося імпортувати: $reason';
   @override
   String copying(String size) => 'Копіювання… $size';
+
+  // The download of the languages (packs screen).
+  @override
+  String get downloadOnce =>
+      'Завантажте це один раз. Після цього Tradai працює без інтернету.';
+  @override
+  String downloadSize(String size) => 'Завантажити ($size)';
+  @override
+  String continueDownload(String size) => 'Продовжити (залишилося $size)';
+  @override
+  String get pauseDownload => 'Призупинити';
+  @override
+  String downloadedOf(String done, String total) => '$done із $total';
+  @override
+  String minutesLeft(int minutes) => 'Залишилося близько $minutes хв';
+  @override
+  String get underMinuteLeft => 'Залишилося менше хвилини';
+  @override
+  String get preparingFiles => 'Підготовка файлів…';
+  @override
+  String get waitingForNetwork =>
+      'Немає з’єднання. Завантаження продовжиться саме, щойно воно '
+      'з’явиться.';
+  @override
+  String get waitingForServer =>
+      'Сервер не відповідає. Невдовзі буде нова спроба.';
+  @override
+  String get waitingDamaged =>
+      'Файл надійшов пошкодженим і завантажується знову.';
+  @override
+  String get tryNow => 'Спробувати зараз';
+  @override
+  String get otherAppsMeanwhile =>
+      'Тим часом можна користуватися іншими застосунками.';
+  @override
+  String get failedServer =>
+      'Завантаження зупинено: сервер не відповідає. Перевірте з’єднання і '
+      'спробуйте пізніше.';
+  @override
+  String get failedUnavailable =>
+      'Завантаження зупинено: на сервері немає файлу. Оновіть застосунок '
+      'або спробуйте пізніше.';
+  @override
+  String get failedDamaged =>
+      'Завантаження зупинено: файл щоразу надходить пошкодженим. Спробуйте '
+      'в іншій мережі.';
+  @override
+  String get failedNoSpace =>
+      'Пам’ять телефону заповнена. Звільніть місце і продовжте.';
+  @override
+  String get failedStorage =>
+      'Не вдалося зберегти файли на цьому телефоні. Перезавантажте його і '
+      'спробуйте ще раз.';
+  @override
+  String get noSpaceTitle => 'Недостатньо місця';
+  @override
+  String noSpaceBody(String needed, String missing) =>
+      'Потрібно $needed вільного місця. Звільніть ще $missing, наприклад '
+      'видаливши відео або застосунки, і спробуйте ще раз.';
+  @override
+  String get startTalking => 'Почати розмову';
+  @override
+  String get packListening => 'Розпізнавання мовлення';
+  @override
+  String get packVoice => 'Голос';
+  @override
+  String get packTranslation => 'Переклад';
+  @override
+  String get packPunctuation => 'Пунктуація';
+  @override
+  String get packVoiceDetection => 'Виявлення голосу';
+  @override
+  String get packLanguageDetection => 'Визначення мови';
+  @override
+  String get packsForAll => 'Для всіх мов';
+  @override
+  String get details => 'Докладніше';
+  @override
+  String get detailsHint => 'Розміри, інші мови та видалення';
+  @override
+  String onThisPhone(String size) => '$size на цьому телефоні';
+  @override
+  String get notOnThisPhone => 'Немає на цьому телефоні';
+  @override
+  String get downloadingLanguages => 'Завантаження мов';
+  @override
+  String get importNoPacks => 'У цій теці немає мовних пакетів.';
+  @override
+  String get importNoPicker =>
+      'На цьому телефоні немає застосунку для вибору теки.';
 
   @override
   String get checkNumber => 'Перевірте число';
@@ -327,8 +402,6 @@ class UkrainianStrings extends AppStrings {
   String get translatedInto => 'Мова перекладу';
   @override
   String get addLanguage => 'Додати мову';
-  @override
-  String get neededForAutomatic => 'Потрібні для автоматичного перекладу';
   @override
   String removeLanguage(String language) => 'Прибрати мову: $language';
   @override

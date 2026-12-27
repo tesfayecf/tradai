@@ -4,6 +4,7 @@
 /// vectors in `test/link/crypto_test.dart`.
 library;
 
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 const List<int> _k = [
@@ -25,21 +26,63 @@ const int _mask = 0xffffffff;
 int _rotr(int x, int n) => ((x >>> n) | (x << (32 - n))) & _mask;
 
 /// The SHA-256 digest of [data], 32 bytes.
-Uint8List sha256(List<int> data) {
-  final h = Uint32List.fromList(const [
+Uint8List sha256(List<int> data) => (Sha256()..add(data)).close();
+
+/// SHA-256 of data that arrives in pieces, such as a file too large to hold
+/// in memory.
+class Sha256 {
+  final Uint32List _h = Uint32List.fromList(const [
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, //
     0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
   ]);
-  // Padding: a 1 bit, zeros, and the length in bits as 64-bit big endian.
-  final bitLength = data.length * 8;
-  final padded = Uint8List(((data.length + 9 + 63) ~/ 64) * 64)
-    ..setRange(0, data.length, data);
-  padded[data.length] = 0x80;
-  final view = ByteData.sublistView(padded);
-  view.setUint32(padded.length - 8, bitLength ~/ 0x100000000);
-  view.setUint32(padded.length - 4, bitLength & _mask);
-  final w = Uint32List(64);
-  for (var block = 0; block < padded.length; block += 64) {
+  final Uint32List _w = Uint32List(64);
+
+  /// The start of a block that is not complete yet.
+  final Uint8List _pending = Uint8List(64);
+  int _pendingLength = 0;
+  int _length = 0;
+
+  /// Adds [data] to what is hashed.
+  void add(List<int> data) {
+    final bytes = data is Uint8List ? data : Uint8List.fromList(data);
+    _length += bytes.length;
+    var from = 0;
+    if (_pendingLength > 0) {
+      from = math.min(64 - _pendingLength, bytes.length);
+      _pending.setRange(_pendingLength, _pendingLength + from, bytes);
+      _pendingLength += from;
+      if (_pendingLength < 64) return;
+      _block(ByteData.sublistView(_pending), 0);
+    }
+    final view = ByteData.sublistView(bytes);
+    for (; from + 64 <= bytes.length; from += 64) {
+      _block(view, from);
+    }
+    _pendingLength = bytes.length - from;
+    _pending.setRange(0, _pendingLength, bytes, from);
+  }
+
+  /// The digest of everything added, 32 bytes. Nothing may be added after.
+  Uint8List close() {
+    // Padding: a 1 bit, zeros, and the length in bits as 64-bit big endian.
+    final bitLength = _length * 8;
+    final padding = Uint8List((_pendingLength < 56 ? 64 : 128) - _pendingLength)
+      ..[0] = 0x80;
+    ByteData.sublistView(padding)
+      ..setUint32(padding.length - 8, bitLength ~/ 0x100000000)
+      ..setUint32(padding.length - 4, bitLength & _mask);
+    add(padding);
+    final out = ByteData(32);
+    for (var i = 0; i < 8; i++) {
+      out.setUint32(i * 4, _h[i]);
+    }
+    return out.buffer.asUint8List();
+  }
+
+  /// Hashes the 64 bytes of [view] at [block].
+  void _block(ByteData view, int block) {
+    final h = _h;
+    final w = _w;
     for (var i = 0; i < 16; i++) {
       w[i] = view.getUint32(block + i * 4);
     }
@@ -75,11 +118,6 @@ Uint8List sha256(List<int> data) {
     h[6] = (h[6] + g) & _mask;
     h[7] = (h[7] + hh) & _mask;
   }
-  final out = ByteData(32);
-  for (var i = 0; i < 8; i++) {
-    out.setUint32(i * 4, h[i]);
-  }
-  return out.buffer.asUint8List();
 }
 
 /// HMAC-SHA256 of [message] under [key], 32 bytes.

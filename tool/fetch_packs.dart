@@ -6,11 +6,14 @@
 //
 // `--all` installs every pack except those for high-end devices only
 // (Nemotron), which must be named explicitly. `--verify` installs nothing: it
-// checks that the installed packs hold every file the catalog refers to.
+// checks that the installed packs hold every file the catalog refers to, and
+// the SHA-256 of the ones that are downloaded as they are.
 import 'dart:io';
 
 import 'package:tradai/catalog/catalog.dart';
+import 'package:tradai/catalog/digests.dart';
 import 'package:tradai/catalog/pack_installer.dart';
+import 'package:tradai/core/download/downloader.dart';
 
 Future<void> main(List<String> args) async {
   if (args.isEmpty || args.contains('--help') || args.contains('-h')) {
@@ -30,9 +33,14 @@ Future<void> main(List<String> args) async {
     exit(64);
   }
 
-  final installer = PackInstaller(outDir);
+  // Gives up after a few minutes without a connection: nobody may be there to
+  // stop it.
+  final installer = PackInstaller(
+    outDir,
+    retry: const RetryPolicy(networkAttempts: 12),
+  );
   if (verify) {
-    exit(_verify(installer, rest.isEmpty ? null : packs));
+    exit(await _verify(installer, rest.isEmpty ? null : packs));
   }
   if (packs.isEmpty) {
     stderr.writeln('No packs selected.');
@@ -54,25 +62,32 @@ Future<void> main(List<String> args) async {
         pack,
         onProgress: (p) {
           final percent = p.total == 0 ? 0 : p.received * 100 ~/ p.total;
-          final line = p.stage == 'download'
-              ? '  downloading ${_mb(p.received)} / ${_mb(p.total)}'
-              : p.received == 0
-              ? '  extracting...'
-              : '  extracted';
+          final line = switch (p.stage) {
+            InstallStage.downloading =>
+              '  downloading ${_mb(p.received)} / ${_mb(p.total)}',
+            InstallStage.waiting =>
+              '  ${p.pause!.failure.name} problem, trying again in '
+                  '${p.pause!.length.inSeconds} s',
+            InstallStage.checking => '  checking',
+            InstallStage.unpacking => '  unpacking ${_mb(p.unpacked)}',
+          };
           // On a terminal redraw the line; in a log print every 10 %.
           final key = tty
               ? line
-              : '${p.stage} ${percent ~/ 10} ${p.received == 0}';
+              : p.stage == InstallStage.waiting
+              ? line
+              : '${p.stage} ${percent ~/ 10}';
           if (key == lastLine) return;
+          if (!tty && p.stage == InstallStage.checking) return;
           lastLine = key;
           if (tty) {
             stdout.write('\r${line.padRight(60)}');
-            if (p.stage == 'extract' && p.received != 0) stdout.writeln();
           } else {
             stdout.writeln(line);
           }
         },
       );
+      if (stdout.hasTerminal) stdout.writeln();
       stdout.writeln('${pack.id}: done');
     } on Object catch (e) {
       stdout.writeln();
@@ -117,7 +132,7 @@ List<ModelPack> _select(List<String> args) {
 
 /// Checks the installed packs (all of them when [only] is null) and returns
 /// the process exit code.
-int _verify(PackInstaller installer, List<ModelPack>? only) {
+Future<int> _verify(PackInstaller installer, List<ModelPack>? only) async {
   final packs = only ?? Catalog.packs.values.toList();
   var checked = 0;
   var problems = 0;
@@ -142,6 +157,14 @@ int _verify(PackInstaller installer, List<ModelPack>? only) {
         );
       } else if (file.lengthSync() == 0) {
         missing.add('${entry.key} (empty)');
+      }
+    }
+    // Archives are gone once unpacked; single files can be hashed again.
+    for (final source in pack.sources.whereType<FileSource>()) {
+      final file = File('$dir/${source.path}');
+      if (!file.existsSync() || file.lengthSync() != source.bytes) continue;
+      if (await sha256OfFile(file.path) != digestOf(source.url)) {
+        missing.add('${source.path} (damaged: its SHA-256 differs)');
       }
     }
     if (missing.isEmpty) {

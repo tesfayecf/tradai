@@ -164,24 +164,9 @@ class EnglishStrings extends AppStrings {
   String get addressCopied => 'Address copied';
 
   @override
-  String neededFor(String top, String bottom) => 'Needed for $top ↔ $bottom';
-  @override
   String get readyOffline => 'Ready to use offline.';
   @override
-  String packsToDownload(int missing, int total, String size) =>
-      '$missing of $total packs to download ($size in all).';
-  @override
-  String get allInstalled => 'All installed';
-  @override
-  String downloadAll(String size) => 'Download all ($size)';
-  @override
-  String get allPacks => 'All packs';
-  @override
   String get phonesWithSixGb => '6 GB+ phones';
-  @override
-  String get extracting => 'Extracting…';
-  @override
-  String downloading(int percent) => 'Downloading… $percent %';
   @override
   String get installed => 'Installed';
   @override
@@ -225,6 +210,94 @@ class EnglishStrings extends AppStrings {
   String importFailed(String reason) => 'Import failed: $reason';
   @override
   String copying(String size) => 'Copying… $size';
+
+  // The download of the languages (packs screen).
+  @override
+  String get downloadOnce =>
+      'Download this once. After that Tradai works without internet.';
+  @override
+  String downloadSize(String size) => 'Download ($size)';
+  @override
+  String continueDownload(String size) => 'Continue ($size left)';
+  @override
+  String get pauseDownload => 'Pause';
+  @override
+  String downloadedOf(String done, String total) => '$done of $total';
+  @override
+  String minutesLeft(int minutes) => 'About $minutes min left';
+  @override
+  String get underMinuteLeft => 'Less than a minute left';
+  @override
+  String get preparingFiles => 'Preparing the files…';
+  @override
+  String get waitingForNetwork =>
+      'No connection. The download goes on by itself as soon as there is '
+      'one.';
+  @override
+  String get waitingForServer =>
+      'The server is not answering. Trying again in a moment.';
+  @override
+  String get waitingDamaged =>
+      'A file arrived damaged and is being fetched again.';
+  @override
+  String get tryNow => 'Try now';
+  @override
+  String get otherAppsMeanwhile => 'You can use other apps meanwhile.';
+  @override
+  String get failedServer =>
+      'The download stopped: the server is not answering. Check the '
+      'connection and try again later.';
+  @override
+  String get failedUnavailable =>
+      'The download stopped: a file is missing on the server. Update the '
+      'app or try again later.';
+  @override
+  String get failedDamaged =>
+      'The download stopped: a file keeps arriving damaged. Try again on '
+      'another network.';
+  @override
+  String get failedNoSpace =>
+      'The phone is full. Free up some space, then continue.';
+  @override
+  String get failedStorage =>
+      'The files could not be saved on this phone. Restart it and try '
+      'again.';
+  @override
+  String get noSpaceTitle => 'Not enough space';
+  @override
+  String noSpaceBody(String needed, String missing) =>
+      'This needs $needed of free space. Free up $missing more, for '
+      'example by deleting videos or apps, and try again.';
+  @override
+  String get startTalking => 'Start talking';
+  @override
+  String get packListening => 'Listening';
+  @override
+  String get packVoice => 'Voice';
+  @override
+  String get packTranslation => 'Translation';
+  @override
+  String get packPunctuation => 'Punctuation';
+  @override
+  String get packVoiceDetection => 'Voice detection';
+  @override
+  String get packLanguageDetection => 'Language detection';
+  @override
+  String get packsForAll => 'For all languages';
+  @override
+  String get details => 'Details';
+  @override
+  String get detailsHint => 'Sizes, other languages and deleting';
+  @override
+  String onThisPhone(String size) => '$size on this phone';
+  @override
+  String get notOnThisPhone => 'Not on this phone';
+  @override
+  String get downloadingLanguages => 'Downloading languages';
+  @override
+  String get importNoPacks => 'There are no language packs in this folder.';
+  @override
+  String get importNoPicker => 'This phone has no app for choosing a folder.';
 
   @override
   String get checkNumber => 'Check the number';
@@ -328,8 +401,6 @@ class EnglishStrings extends AppStrings {
   String get translatedInto => 'Translated into';
   @override
   String get addLanguage => 'Add a language';
-  @override
-  String get neededForAutomatic => 'Needed for automatic translation';
   @override
   String removeLanguage(String language) => 'Remove $language';
   @override
