@@ -88,12 +88,10 @@ class InstallNeeds {
 class PackInstaller {
   /// Creates an installer for packs below [packsDir].
   ///
-  /// [clientFactory] creates the HTTP client used for downloads (tests and
-  /// proxies); the client is closed after each [install]. [digest] gives the
-  /// SHA-256 of what a URL holds and [retry] how a download tries again.
+  /// [digest] gives the SHA-256 of what a URL holds and [retry] how a
+  /// download tries again.
   PackInstaller(
     this.packsDir, {
-    this._clientFactory,
     this._digest = digestOf,
     this._retry = const RetryPolicy(),
   });
@@ -101,7 +99,6 @@ class PackInstaller {
   /// Folder holding all packs.
   final String packsDir;
 
-  final HttpClient Function()? _clientFactory;
   final String? Function(String url) _digest;
   final RetryPolicy _retry;
 
@@ -191,14 +188,14 @@ class PackInstaller {
     CancelSignal? cancel,
   }) async {
     if (isInstalled(pack)) return;
-    final client = _clientFactory?.call();
+    final client = DownloadClient();
     try {
       await _install(pack, onProgress ?? (_) {}, cancel, client);
     } on FileSystemException catch (e) {
       if (cancel?.isCancelled ?? false) throw const DownloadCancelled();
       throw DownloadException.storage(e);
     } finally {
-      client?.close(force: true);
+      client.close();
     }
   }
 
@@ -206,7 +203,7 @@ class PackInstaller {
     ModelPack pack,
     void Function(InstallProgress) onProgress,
     CancelSignal? cancel,
-    HttpClient? client,
+    DownloadClient client,
   ) async {
     final dir = Directory(dirOf(pack.id));
     await dir.create(recursive: true);

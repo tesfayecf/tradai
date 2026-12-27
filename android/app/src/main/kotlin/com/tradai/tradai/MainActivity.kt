@@ -129,6 +129,8 @@ class MainActivity : FlutterActivity() {
         link?.release()
         routes?.stop()
         stopService(Intent(this, CaptureService::class.java))
+        // The download runs in the Flutter engine, which ends with this activity.
+        DownloadService.end(this)
         pendingPermission?.success(false)
         pendingPermission = null
         // A copy that is still running finishes on its own; its reply is dropped.
@@ -204,7 +206,7 @@ class MainActivity : FlutterActivity() {
                 }
                 result.success(null)
             }
-            else -> result.notImplemented()
+            else -> if (!DownloadService.onMethodCall(this, call, result)) result.notImplemented()
         }
     }
 

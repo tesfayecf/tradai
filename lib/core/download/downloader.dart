@@ -145,6 +145,21 @@ class DownloadPause {
   }
 }
 
+/// The connections that several downloads share: opening a secure one takes
+/// longer than a small file.
+class DownloadClient {
+  HttpClient? _client;
+
+  HttpClient get _open => _client ??= HttpClient();
+
+  /// Closes every connection; the next download opens new ones. After a
+  /// change of network the old ones hang.
+  void close() {
+    _client?.close(force: true);
+    _client = null;
+  }
+}
+
 /// Maximum number of redirects followed for one request.
 const _maxRedirects = 10;
 
@@ -173,7 +188,8 @@ const _progressInterval = Duration(milliseconds: 100);
 /// isolate of its own. [connectTimeout] limits connecting and waiting for the
 /// response headers, [idleTimeout] the silence between two chunks.
 ///
-/// A [client] passed in is not closed.
+/// Downloads that share a [client] reuse its connections; the caller closes
+/// it.
 ///
 /// Throws [DownloadCancelled] when [cancel] fires and [DownloadException] on
 /// every other failure.
@@ -186,7 +202,7 @@ Future<void> downloadFile(
   void Function(DownloadPause pause)? onPause,
   void Function()? onCheck,
   CancelSignal? cancel,
-  HttpClient? client,
+  DownloadClient? client,
   RetryPolicy retry = const RetryPolicy(),
   Duration connectTimeout = const Duration(seconds: 30),
   Duration idleTimeout = const Duration(seconds: 30),
@@ -248,7 +264,7 @@ class _Download {
   final void Function(DownloadPause pause)? onPause;
   final void Function()? onCheck;
   final CancelSignal? cancel;
-  final HttpClient? client;
+  final DownloadClient? client;
   final RetryPolicy retry;
   final Duration connectTimeout;
   final Duration idleTimeout;
@@ -278,17 +294,16 @@ class _Download {
 
   Future<void> _fetchUntilIntact() async {
     var failures = 0;
+    final client = this.client ?? DownloadClient();
     while (true) {
       final before = _partLength();
-      // A client of our own is new for each attempt: after a change of
-      // network the old one would reuse a connection that is dead.
-      final http = client ?? HttpClient();
       try {
-        await _fetch(http);
+        await _fetch(client._open);
         if (await _intact(part)) return;
         await part.delete();
         throw _damaged('The SHA-256 of $url differs');
       } on DownloadException catch (e) {
+        client.close();
         _checkCancelled();
         if (_restarts > retry.restarts) rethrow;
         failures = _partLength() > before ? 1 : failures + 1;
@@ -307,7 +322,7 @@ class _Download {
         }
         await _pause(e.failure, retry._pauseAfter(failures));
       } finally {
-        if (client == null) http.close(force: true);
+        if (this.client == null) client.close();
       }
     }
   }

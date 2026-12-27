@@ -29,6 +29,20 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   probably minutes on a budget phone, and it needs 380 MB of free space for 137 MB of files. Publishing
   the files of these six archives in a release of our own, one asset per file, would end both; it needs
   the owner's word, and new pack ids if the files keep their places (decision 0048).
+- **Downloads in the background are not built or tried yet (2026-12-27).** `DownloadService.kt` and the
+  changes of `MainActivity.kt`, `PackImporter.kt` and the manifest were written without a Kotlin
+  compiler ([decision 0049](../decisions/0049-downloads-go-on-in-the-background.md)). To try, on Android
+  13 or later and on an older one: leave the app during a download (home, screen off for five minutes,
+  another app) and see that it goes on; the notification's text, its progress, a tap on it and the last
+  one when it is done; Pause, then Continue; airplane mode for a minute, in front and in the background;
+  swiping the app away, then opening it (Continue, with less left); a download that fails at once; the
+  notification permission refused. For the six hours of Android 15: `adb shell device_config put
+  activity_manager data_sync_fgs_timeout_duration 60000`, leave the app for a minute: the service
+  must stop without a crash and the download go on when the app is opened (delete the setting after).
+- **The notification permission is asked with the microphone, not with the first download
+  (2026-12-27).** On Android 13 and later a person who downloads before talking sees no progress outside the
+  app. Asking earlier would put a system question between the button and the download; for the owner
+  (decision 0049).
 - **The new downloads are not tried on a phone (2026-12-27).** Tested on the development machine against
   a local server: the time SHA-256 and unpacking take on ARM, the first estimate of the time left
   (1.4 MB/s of unpacking is a guess), a change from Wi-Fi to mobile data in the middle, and the free
@@ -101,8 +115,6 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   ([decision 0004](../decisions/0004-android-first-ios-later.md)).
 - **Bergamot engine (2026-12-06).** Smaller and faster than Opus-MT; needs a native build of
   bergamot-translator for Android and iOS ([decision 0006](../decisions/0006-opus-mt-onnx-through-our-own-ffi.md)).
-- **Background downloads (2026-12-06).** Downloads run while the app is open and resume with HTTP
-  range requests after an interruption; the brief asked for WorkManager.
 - **Kokoro voices (2026-12-06).** The available int8 Kokoro archive covers Chinese and English only
   and needs lexicon and jieba handling; not offered yet. With Chinese dropped (decision 0013), it
   could only serve English.

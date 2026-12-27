@@ -13,6 +13,7 @@ import 'package:tradai/core/platform/native_bridge.dart';
 import 'package:tradai/core/storage/settings_store.dart';
 import 'package:tradai/link/link_service.dart';
 import 'package:tradai/ui/download_advice.dart';
+import 'package:tradai/ui/download_texts.dart';
 import 'package:tradai/ui/pack_names.dart' show languageOfPack;
 import 'package:tradai/ui/packs_screen.dart';
 import 'package:tradai/ui/settings_screen.dart';
@@ -142,6 +143,54 @@ void main() {
       expect(find.textContaining('tool/fetch_packs.dart'), findsOneWidget);
     });
 
+    testWidgets('in the automatic mode is what its languages need', (
+      tester,
+    ) async {
+      final packs = await setUpMissing(tester);
+      mockPhone(tester, {'isUnmetered': true});
+      await tester.runAsync(services.controller.startAutomatic);
+      await pumpScreen(tester, PacksScreen(bridge: NativeBridge()));
+      final needed = services.controller.requiredPacks();
+      expect(needed.map((p) => p.id), contains(languageIdPackId));
+
+      expect(find.text('Automatic translation'), findsOneWidget);
+      expect(find.text('Spanish'), findsOneWidget);
+      expect(find.text('English'), findsOneWidget);
+      await tester.tap(
+        find.text(
+          'Download (${megabytes(needed.fold(0, (s, p) => s + p.downloadBytes))})',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(packs.calls, ['installAll ${needed.length}']);
+    });
+
+    testWidgets('of a linked phone is its own language and one direction', (
+      tester,
+    ) async {
+      await setUpMissing(tester);
+      final partner = FakePartner(partnerLanguage: 'fr');
+      await tester.runAsync(() => services.controller.startLinked(partner));
+      await pumpScreen(tester, const PacksScreen());
+
+      // The partner's language is not one this phone listens to or speaks.
+      expect(find.text('French → English'), findsOneWidget);
+      expect(find.text('English'), findsOneWidget);
+      expect(find.text('French'), findsNothing);
+      expect(find.text('Translation'), findsOneWidget);
+      final needed = services.controller.requiredPacks();
+      expect(
+        needed.map((p) => p.id),
+        unorderedEquals([vadPackId, 'asr-en-2', 'voice-en-3', 'mt-fr-en']),
+      );
+      expect(
+        find.text(
+          'Download (${megabytes(needed.fold(0, (s, p) => s + p.downloadBytes))})',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('one button downloads all of it', (tester) async {
       final packs = await setUpMissing(tester);
       mockPhone(tester, {'isUnmetered': true, 'freeBytes': 5000000000});
@@ -214,6 +263,22 @@ void main() {
 
       await tester.tap(find.text('Pause'));
       expect(packs.calls, ['cancel']);
+    });
+
+    testWidgets('says that it goes on in the background only when the phone '
+        'allows it', (tester) async {
+      final packs = await setUpMissing(tester);
+      final bridge = NativeBridge();
+      await pumpScreen(tester, PacksScreen(bridge: bridge));
+      packs.show(download: spanishDownload());
+      await tester.pump();
+      const text = 'You can use other apps meanwhile.';
+      expect(find.text(text), findsNothing);
+
+      mockPhone(tester, {'showDownload': true});
+      await bridge.showDownload(title: '', text: '', percent: 1, active: true);
+      await tester.pump();
+      expect(find.text(text), findsOneWidget);
     });
 
     testWidgets('a dropped connection says that it goes on by itself', (

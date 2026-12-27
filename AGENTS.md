@@ -171,6 +171,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0045 German ↔ English with three decoder layers](_agents/decisions/0045-german-and-english-with-three-decoder-layers.md) | Changing the German translation models, or making a base translation model smaller |
 | [0046 every training run is recorded](_agents/decisions/0046-every-training-run-is-recorded.md) | Training or measuring a model on Kaggle, changing `tool/kaggle.sh` or a `*_kaggle.py` script, or adding training data |
 | [0048 downloads that check themselves](_agents/decisions/0048-downloads-that-check-themselves-and-go-on.md) | Changing a URL or a release of the catalog, how downloads retry, resume or are checked, the free space check, or the packs screen |
+| [0049 downloads in the background](_agents/decisions/0049-downloads-go-on-in-the-background.md) | Changing `DownloadService.kt`, a foreground service, its notification or its permission, or `targetSdk` |
 | [0052 the phonemizer's data](_agents/decisions/0052-the-phonemizers-data-copied-by-our-own-code.md) | Upgrading `piper_phonemize`, or changing what the app does before its first screen |
 | [0053 Flutter's own widgets](_agents/decisions/0053-flutters-own-widgets-in-the-languages-of-the-app.md) | Using a widget of Flutter's that shows or speaks a text of its own, or adding a language |
 
