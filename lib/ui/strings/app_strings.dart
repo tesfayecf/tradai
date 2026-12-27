@@ -194,6 +194,15 @@ abstract class AppStrings {
   /// What this person said is being spoken to the other one.
   String get partnerHears;
 
+  /// The button between the two halves that opens the other screens.
+  String get menu;
+
+  /// In the menu, what the automatic mode is for.
+  String get automaticSummary;
+
+  /// In the menu, what linking two phones is for.
+  String get linkSummary;
+
   // Settings.
 
   /// The setting for the language of the interface.

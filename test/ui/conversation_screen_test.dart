@@ -8,6 +8,7 @@ import 'package:tradai/conversation/conversation_controller.dart';
 import 'package:tradai/core/storage/settings_store.dart';
 import 'package:tradai/link/link_service.dart';
 import 'package:tradai/ui/conversation_screen.dart';
+import 'package:tradai/ui/settings_screen.dart';
 import 'package:tradai/ui/speaker_panel.dart';
 
 import '../conversation/fakes.dart';
@@ -57,7 +58,10 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        home: AppScope(services: services, child: const ConversationScreen()),
+        // Above the navigator, as in the app: the menu needs it too.
+        builder: (context, child) =>
+            AppScope(services: services, child: child!),
+        home: const ConversationScreen(),
       ),
     );
   }
@@ -130,17 +134,74 @@ void main() {
     expect(find.bySemanticsLabel('Finish speaking'), findsOneWidget);
   });
 
-  testWidgets('the middle bar has swap, packs and settings buttons', (
+  testWidgets('the bar has two buttons; the menu names the other screens', (
     tester,
   ) async {
     await setUpServices(tester, installed: true);
     await pumpScreen(tester);
 
     expect(find.byTooltip('Swap languages'), findsOneWidget);
-    expect(find.byTooltip('Language packs'), findsOneWidget);
-    expect(find.byTooltip('Settings'), findsOneWidget);
-    expect(find.byType(Badge), findsOneWidget);
+    expect(find.byTooltip('Menu'), findsOneWidget);
     expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
+
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    for (final name in [
+      'Automatic translation',
+      'Connect to another phone',
+      'Language packs',
+      'Settings',
+    ]) {
+      expect(find.widgetWithText(ListTile, name), findsOneWidget);
+    }
+    // The two modes also say what they are for.
+    expect(find.text('Each person uses their own phone.'), findsOneWidget);
+    expect(find.textContaining('which language is spoken'), findsOneWidget);
+    // Nothing is missing.
+    expect(find.byType(Badge), findsOneWidget);
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(ConversationScreen), findsOneWidget);
+    expect(find.text('Automatic translation'), findsNothing);
+  });
+
+  testWidgets('swapping exchanges the languages of the halves', (tester) async {
+    await setUpServices(tester, installed: true);
+    await pumpScreen(tester);
+    await tester.tap(find.byTooltip('Swap languages'));
+    await tester.pump();
+    expect(services.settings.value.topLanguage, 'en');
+    expect(services.settings.value.bottomLanguage, 'es');
+  });
+
+  testWidgets('missing packs show on the menu button and in the menu', (
+    tester,
+  ) async {
+    await setUpServices(tester, installed: false);
+    await pumpScreen(tester);
+    final missing = services.packs
+        .missing(services.controller.requiredPacks())
+        .length;
+    final button = tester.widget<Badge>(find.byType(Badge));
+    expect(button.isLabelVisible, isTrue);
+    expect(find.text('$missing'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('Menu. Language packs, $missing missing')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'Language packs'),
+        matching: find.text('$missing'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('shows the missing packs in each language, without the mic', (

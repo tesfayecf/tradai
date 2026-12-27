@@ -29,8 +29,8 @@ translation of what the other says, but does not hear it.
 
 ## Two phones
 
-Each person can also use their own phone, with headphones. On both phones, tap the button with two
-people between the halves; the phones must be on the same Wi-Fi network, or one joins the other's
+Each person can also use their own phone, with headphones. On both phones, open the menu between the
+halves and choose "Connect to another phone"; the phones must be on the same Wi-Fi network, or one joins the other's
 hotspot, which works anywhere without internet. Both people check that their phones show the same
 six digits. Then each phone listens to its own person, and the other person hears the translation
 in their headphones in their own language and can talk at the same time. The phones talk to each
@@ -39,7 +39,7 @@ other directly and encrypted; nothing goes through the internet
 
 ## Automatic translation
 
-With the ear button between the halves nobody has to press a button for each turn. Choose up to three
+With "Automatic translation" in the same menu nobody has to press a button for each turn. Choose up to three
 languages and what each is translated into (Spanish into English, English into Spanish, French into
 English), tap the microphone once and speak one at a time: the app finds out which of the languages it
 hears and says the translation. It tells you when it hears a language that is not in your list. A

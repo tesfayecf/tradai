@@ -101,6 +101,13 @@ class DutchStrings extends AppStrings {
   // The two halves, the menu between them and how the app looks.
   @override
   String get partnerHears => 'De ander hoort je woorden';
+  @override
+  String get menu => 'Menu';
+  @override
+  String get automaticSummary =>
+      'Eén microfoon: de app herkent welke taal er gesproken wordt.';
+  @override
+  String get linkSummary => 'Ieder gebruikt een eigen telefoon.';
 
   @override
   String get interfaceLanguage => 'Taal van de app';
@@ -255,8 +262,8 @@ class DutchStrings extends AppStrings {
   String get phonesNearby => 'Telefoons in de buurt';
   @override
   String get lookingForPhones =>
-      'Telefoons zoeken… Open op de andere telefoon Tradai en tik op de knop '
-      'met twee mensen, tussen de twee helften.';
+      'Telefoons zoeken… Open op de andere telefoon Tradai, tik op het menu '
+      'tussen de twee helften en kies "$connectToPhone".';
   @override
   String get calling => 'Bellen…';
   @override

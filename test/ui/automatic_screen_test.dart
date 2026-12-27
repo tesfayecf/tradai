@@ -77,7 +77,9 @@ void main() {
         home: const ConversationScreen(),
       ),
     );
-    await tester.tap(find.byTooltip('Automatic translation'));
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Automatic translation'));
     await tester.pumpAndSettle();
   }
 

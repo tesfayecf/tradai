@@ -308,6 +308,14 @@ void main() {
     await shot(tester, '07-picker');
   }, skip: skip);
 
+  testWidgets('menu', (tester) async {
+    await setUp(tester, installed: false);
+    await show(tester, const ConversationScreen());
+    await tester.tap(find.byTooltip(_texts.menu));
+    await tester.pumpAndSettle();
+    await shot(tester, '07b-menu');
+  }, skip: skip);
+
   testWidgets('packs', (tester) async {
     await setUp(tester, installed: false);
     await show(tester, const PacksScreen());

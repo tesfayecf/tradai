@@ -100,6 +100,13 @@ class SpanishStrings extends AppStrings {
   // The two halves, the menu between them and how the app looks.
   @override
   String get partnerHears => 'La otra persona oye tus palabras';
+  @override
+  String get menu => 'Menú';
+  @override
+  String get automaticSummary =>
+      'Un solo micrófono: la app reconoce qué idioma se habla.';
+  @override
+  String get linkSummary => 'Cada persona usa su propio móvil.';
 
   @override
   String get interfaceLanguage => 'Idioma de la interfaz';
@@ -250,8 +257,8 @@ class SpanishStrings extends AppStrings {
   String get phonesNearby => 'Móviles cercanos';
   @override
   String get lookingForPhones =>
-      'Buscando móviles… En el otro móvil, abre Tradai y toca el botón con '
-      'dos personas, entre las dos mitades.';
+      'Buscando móviles… En el otro móvil, abre Tradai, toca el menú entre '
+      'las dos mitades y elige «$connectToPhone».';
   @override
   String get calling => 'Llamando…';
   @override

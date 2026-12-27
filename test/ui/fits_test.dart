@@ -152,6 +152,15 @@ Widget _link() => const LinkScreen(addresses: _addresses);
 final _cases = <_Case>[
   _Case('settings', () => const SettingsScreen()),
   _Case('packs', () => const PacksScreen(), installed: false),
+  _Case(
+    'menu',
+    _conversation,
+    installed: false,
+    drive: (tester, _) async {
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+    },
+  ),
   _Case('automatic', () => const AutomaticScreen()),
   _Case(
     'automatic, packs missing',

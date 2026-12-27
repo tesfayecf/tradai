@@ -99,6 +99,13 @@ class GermanStrings extends AppStrings {
   // The two halves, the menu between them and how the app looks.
   @override
   String get partnerHears => 'Die andere Person hört Ihre Worte';
+  @override
+  String get menu => 'Menü';
+  @override
+  String get automaticSummary =>
+      'Ein Mikrofon: Die App erkennt, welche Sprache gesprochen wird.';
+  @override
+  String get linkSummary => 'Jede Person nutzt ihr eigenes Handy.';
 
   @override
   String get interfaceLanguage => 'Sprache der Oberfläche';
@@ -254,9 +261,9 @@ class GermanStrings extends AppStrings {
   String get phonesNearby => 'Handys in der Nähe';
   @override
   String get lookingForPhones =>
-      'Suche nach Handys… Öffnen Sie auf dem anderen Handy Tradai und '
-      'tippen Sie auf die Schaltfläche mit den zwei Personen zwischen den '
-      'beiden Hälften.';
+      'Suche nach Handys… Öffnen Sie auf dem anderen Handy Tradai, tippen '
+      'Sie auf das Menü zwischen den beiden Hälften und wählen Sie '
+      '„$connectToPhone“.';
   @override
   String get calling => 'Verbindungsaufbau…';
   @override

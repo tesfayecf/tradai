@@ -100,6 +100,13 @@ class SlovakStrings extends AppStrings {
   // The two halves, the menu between them and how the app looks.
   @override
   String get partnerHears => 'Druhá osoba počuje vaše slová';
+  @override
+  String get menu => 'Ponuka';
+  @override
+  String get automaticSummary =>
+      'Jeden mikrofón: aplikácia rozpozná, akým jazykom sa hovorí.';
+  @override
+  String get linkSummary => 'Každý používa vlastný telefón.';
 
   @override
   String get interfaceLanguage => 'Jazyk rozhrania';
@@ -250,8 +257,8 @@ class SlovakStrings extends AppStrings {
   String get phonesNearby => 'Telefóny v okolí';
   @override
   String get lookingForPhones =>
-      'Hľadám telefóny… Na druhom telefóne otvorte Tradai a ťuknite na '
-      'tlačidlo s dvoma osobami medzi oboma polovicami.';
+      'Hľadám telefóny… Na druhom telefóne otvorte Tradai, ťuknite na '
+      'ponuku medzi oboma polovicami a vyberte „$connectToPhone“.';
   @override
   String get calling => 'Volá sa…';
   @override

@@ -32,7 +32,7 @@ flutter build apk --release --split-per-abi   # build/app/outputs/flutter-apk/ap
 Install packs from the app's packs screen, or import them from a folder (see [`README.md`](README.md#language-packs)).
 
 To try two linked phones, install the app on two phones on the same Wi-Fi network (or one on the
-other's hotspot) and tap the button with two people on both. Each phone needs the packs for its
+other's hotspot) and choose "Connect to another phone" in the menu of both. Each phone needs the packs for its
 own person's language and the translation from the other person's; the link screen offers them.
 
 With one phone, a computer on the same network can play the other phone, without models: it sends

@@ -100,6 +100,13 @@ class EnglishStrings extends AppStrings {
   // The two halves, the menu between them and how the app looks.
   @override
   String get partnerHears => 'The other person hears your words';
+  @override
+  String get menu => 'Menu';
+  @override
+  String get automaticSummary =>
+      'One microphone: the app finds out which language is spoken.';
+  @override
+  String get linkSummary => 'Each person uses their own phone.';
 
   @override
   String get interfaceLanguage => 'Interface language';
@@ -251,8 +258,8 @@ class EnglishStrings extends AppStrings {
   String get phonesNearby => 'Phones nearby';
   @override
   String get lookingForPhones =>
-      'Looking for phones… On the other phone, open Tradai and tap the '
-      'button with two people, between the two halves.';
+      'Looking for phones… On the other phone, open Tradai, tap the menu '
+      'between the two halves and choose "$connectToPhone".';
   @override
   String get calling => 'Calling…';
   @override

@@ -100,6 +100,13 @@ class CatalanStrings extends AppStrings {
   // The two halves, the menu between them and how the app looks.
   @override
   String get partnerHears => "L'altra persona sent les teves paraules";
+  @override
+  String get menu => 'Menú';
+  @override
+  String get automaticSummary =>
+      "Un sol micròfon: l'app reconeix quin idioma es parla.";
+  @override
+  String get linkSummary => 'Cada persona fa servir el seu mòbil.';
 
   @override
   String get interfaceLanguage => 'Idioma de la interfície';
@@ -252,8 +259,8 @@ class CatalanStrings extends AppStrings {
   String get phonesNearby => 'Mòbils a prop';
   @override
   String get lookingForPhones =>
-      "Cercant mòbils… A l'altre mòbil, obre Tradai i toca el botó amb dues "
-      'persones, entre les dues meitats.';
+      "Cercant mòbils… A l'altre mòbil, obre Tradai, toca el menú entre les "
+      'dues meitats i tria «$connectToPhone».';
   @override
   String get calling => 'Trucant…';
   @override

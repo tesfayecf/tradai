@@ -117,11 +117,18 @@ void main() {
     });
   }
 
-  linkTest('the middle bar opens the link screen', (tester) async {
+  /// From the conversation screen, through its menu.
+  Future<void> openLink(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Connect to another phone'));
+    await settle(tester);
+  }
+
+  linkTest('the menu opens the link screen', (tester) async {
     await setUpServices(tester);
     await pumpScreen(tester, const ConversationScreen());
-    await tester.tap(find.byTooltip('Connect to another phone'));
-    await settle(tester);
+    await openLink(tester);
     expect(find.byType(LinkScreen), findsOneWidget);
     expect(link.calls, contains('start Pixel 8 en'));
   });
@@ -191,7 +198,10 @@ void main() {
     await pumpScreen(tester, const LinkScreen(addresses: _addresses));
     // The help is below the list of phones; the list moves on the next
     // frame.
-    await tester.ensureVisible(find.text('The phones do not find each other?'));
+    await tester.scrollUntilVisible(
+      find.text('The phones do not find each other?'),
+      100,
+    );
     await tester.pump();
     await tester.tap(find.text('The phones do not find each other?'));
     await settle(tester);
@@ -379,8 +389,7 @@ void main() {
   ) async {
     await setUpServices(tester);
     await pumpScreen(tester, const ConversationScreen());
-    await tester.tap(find.byTooltip('Connect to another phone'));
-    await settle(tester);
+    await openLink(tester);
     await connect(tester);
     await tester.tap(find.byTooltip('End the conversation'));
     await settle(tester);
