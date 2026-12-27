@@ -58,3 +58,4 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0045](0045-german-and-english-with-three-decoder-layers.md) | German ↔ English with three of the six decoder layers | Accepted | 2026-12-27 |
 | [0046](0046-every-training-run-is-recorded.md) | Every training run is recorded in the repository, on fixed versions of its data | Accepted | 2026-12-27 |
 | [0048](0048-downloads-that-check-themselves-and-go-on.md) | Downloads that check themselves and go on by themselves | Accepted | 2026-12-27 |
+| [0049](0049-downloads-go-on-in-the-background.md) | Downloads go on in the background, in a foreground service of our own | Accepted | 2026-12-27 |

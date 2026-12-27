@@ -14,6 +14,7 @@ import '../catalog/pack_store.dart';
 import '../conversation/conversation_controller.dart';
 import '../core/platform/native_bridge.dart';
 import 'download_advice.dart';
+import 'download_texts.dart';
 import 'large_text.dart';
 import 'obsolete_packs.dart';
 import 'pack_names.dart';
@@ -147,7 +148,7 @@ class _DownloadCard extends StatelessWidget {
     final missing = store.missing(wanted.packs);
     final Widget action;
     if (download != null) {
-      action = _Progress(download: download, store: store);
+      action = _Progress(download: download, store: store, bridge: bridge);
     } else if (missing.isEmpty) {
       action = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -297,30 +298,24 @@ class _PartRow extends StatelessWidget {
 
 /// The running download: one bar for all of it.
 class _Progress extends StatelessWidget {
-  const _Progress({required this.download, required this.store});
+  const _Progress({
+    required this.download,
+    required this.store,
+    required this.bridge,
+  });
 
   final PackDownload download;
   final PackStore store;
+  final NativeBridge bridge;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final strings = AppStrings.of(context);
     final waitingFor = download.waitingFor;
-    final left = download.timeLeft;
-    final String? time;
-    if (waitingFor != null) {
-      time = null;
-    } else if (left == null) {
-      time = null;
-    } else if (left < const Duration(minutes: 1)) {
-      time = strings.underMinuteLeft;
-    } else {
-      time = strings.minutesLeft((left.inSeconds / 60).ceil());
-    }
-    final busyWithFiles =
-        download.stage == InstallStage.unpacking ||
-        download.stage == InstallStage.checking;
+    final time = waitingFor == null
+        ? timeLeftText(strings, download.timeLeft)
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -334,14 +329,7 @@ class _Progress extends StatelessWidget {
           alignment: WrapAlignment.spaceBetween,
           spacing: 16,
           children: [
-            Text(
-              busyWithFiles
-                  ? strings.preparingFiles
-                  : strings.downloadedOf(
-                      megabytes(download.received),
-                      megabytes(download.total),
-                    ),
-            ),
+            Text(bytesText(strings, download)),
             if (time != null) Text(time),
           ],
         ),
@@ -354,7 +342,22 @@ class _Progress extends StatelessWidget {
             text: waitingText(strings, waitingFor),
             color: theme.colorScheme.tertiary,
           ),
-        ],
+        ] else
+          // Only when the system lets the download go on in the background.
+          ValueListenableBuilder(
+            valueListenable: bridge.downloadInBackground,
+            builder: (context, inBackground, _) => inBackground
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      strings.otherAppsMeanwhile,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
         const SizedBox(height: 12),
         if (waitingFor != null) ...[
           FilledButton.tonal(

@@ -1,6 +1,6 @@
 # 0008: Packs are downloaded in the app or imported from a folder
 
-- **Status:** Accepted; what counts as installed is amended by 0015
+- **Status:** Accepted; what counts as installed is amended by 0015, how a download goes on by [0048](0048-downloads-that-check-themselves-and-go-on.md) and [0049](0049-downloads-go-on-in-the-background.md)
 - **Date:** 2026-12-06
 
 ## Context

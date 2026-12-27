@@ -13,6 +13,7 @@ import 'package:tradai/core/platform/native_bridge.dart';
 import 'package:tradai/core/storage/settings_store.dart';
 import 'package:tradai/link/link_service.dart';
 import 'package:tradai/ui/download_advice.dart';
+import 'package:tradai/ui/download_texts.dart';
 import 'package:tradai/ui/pack_names.dart' show languageOfPack;
 import 'package:tradai/ui/packs_screen.dart';
 import 'package:tradai/ui/settings_screen.dart';
@@ -214,6 +215,22 @@ void main() {
 
       await tester.tap(find.text('Pause'));
       expect(packs.calls, ['cancel']);
+    });
+
+    testWidgets('says that it goes on in the background only when the phone '
+        'allows it', (tester) async {
+      final packs = await setUpMissing(tester);
+      final bridge = NativeBridge();
+      await pumpScreen(tester, PacksScreen(bridge: bridge));
+      packs.show(download: spanishDownload());
+      await tester.pump();
+      const text = 'You can use other apps meanwhile.';
+      expect(find.text(text), findsNothing);
+
+      mockPhone(tester, {'showDownload': true});
+      await bridge.showDownload(title: '', text: '', percent: 1, active: true);
+      await tester.pump();
+      expect(find.text(text), findsOneWidget);
     });
 
     testWidgets('a dropped connection says that it goes on by itself', (

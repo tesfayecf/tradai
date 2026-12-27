@@ -44,6 +44,9 @@ before (`.tmp/APP.md`, stream B, 27 December 2026).
   counts as had. The sizes of the seven archives once unpacked are in `lib/catalog/unpacked_sizes.dart`
   (also enforced by a test). With less than that and 20 MB of reserve the download does not start, and
   the message says how much is missing. A phone that does not answer never blocks a download.
+- **The files of a pack share their connections** (`DownloadClient`), dropped after any failure because
+  those of another network hang. A translation pack is up to seven small files, and opening a secure
+  connection for each took 0.6 to 3.2 s more per pack from the development server.
 - **One download, one bar.** `PackStore` runs one download of any number of packs and reports its
   bytes, its fraction (unpacking included) and the time left from the speed of the last ten seconds.
 - **The packs in plain words.** The packs screen shows languages, one button and one bar; the packs

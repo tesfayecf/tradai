@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../conversation/ports.dart';
@@ -165,6 +164,58 @@ class NativeBridge implements AudioPort, LinkDiscovery {
       return await _method.invokeMethod<int>('freeBytes');
     } on Object {
       return null;
+    }
+  }
+
+  /// Whether the running download goes on when the app leaves the screen: the
+  /// system accepted the service of [showDownload].
+  ValueListenable<bool> get downloadInBackground => _downloadInBackground;
+  final ValueNotifier<bool> _downloadInBackground = ValueNotifier(false);
+  bool _downloadShown = false;
+
+  /// Shows a running download in a notification, whose foreground service keeps
+  /// the app alive in the background; called again it changes the
+  /// notification. [percent] is how much is done, and [active] is false while
+  /// the download only waits for a connection.
+  ///
+  /// Never throws: without the service a download still runs while the app is
+  /// open.
+  Future<void> showDownload({
+    required String title,
+    required String text,
+    required int percent,
+    required bool active,
+  }) async {
+    _downloadShown = true;
+    bool accepted;
+    try {
+      accepted =
+          await _method.invokeMethod<bool>('showDownload', {
+            'title': title,
+            'text': text,
+            'percent': percent,
+            'active': active,
+          }) ??
+          false;
+    } on Object {
+      accepted = false;
+    }
+    // The answer may come after the end.
+    _downloadInBackground.value = accepted && _downloadShown;
+  }
+
+  /// The download ended. With a [title] and a [text] a notification stays
+  /// that says how, for a person who left the app. Never throws.
+  Future<void> endDownload({String? title, String? text}) async {
+    _downloadShown = false;
+    _downloadInBackground.value = false;
+    try {
+      await _method.invokeMethod<void>('endDownload', {
+        'title': title,
+        'text': text,
+      });
+    } on Object {
+      // Nothing was shown.
     }
   }
 

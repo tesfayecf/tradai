@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../catalog/catalog.dart';
 import '../catalog/pack_store.dart';
 import '../core/platform/native_bridge.dart';
+import 'background_download.dart';
 import 'pack_names.dart';
 import 'strings/app_strings.dart';
 
@@ -37,7 +38,13 @@ Future<void> startDownload(
     bytes: needs.download,
     size: megabytes(needs.download),
   );
-  if (go) await store.installAll(packs);
+  if (!go || !context.mounted) return;
+  await BackgroundDownload(
+    store: store,
+    packs: packs,
+    bridge: bridge,
+    strings: AppStrings.of(context),
+  ).during(() => store.installAll(packs));
 }
 
 /// Whether the phone has [bytes] free. When it has not, says how much is
@@ -121,21 +128,3 @@ Future<bool> confirmLargeDownload(
       return proceed ?? false;
   }
 }
-
-/// What a download that stopped for [failure] tells the person.
-String failureText(AppStrings strings, DownloadFailure failure) =>
-    switch (failure) {
-      DownloadFailure.network || DownloadFailure.server => strings.failedServer,
-      DownloadFailure.unavailable => strings.failedUnavailable,
-      DownloadFailure.damaged => strings.failedDamaged,
-      DownloadFailure.noSpace => strings.failedNoSpace,
-      DownloadFailure.storage => strings.failedStorage,
-    };
-
-/// What a download that waits to try again tells the person.
-String waitingText(AppStrings strings, DownloadFailure failure) =>
-    switch (failure) {
-      DownloadFailure.network => strings.waitingForNetwork,
-      DownloadFailure.damaged => strings.waitingDamaged,
-      _ => strings.waitingForServer,
-    };

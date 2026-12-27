@@ -25,6 +25,9 @@ void main() {
   final cuts = <int>[];
   final requests = <String>[];
 
+  /// The connection of each request, by the client's port.
+  final connections = <int>[];
+
   /// What the next answer holds instead of the file, by path.
   final damaged = <String, Uint8List>{};
   late int port;
@@ -35,6 +38,7 @@ void main() {
   Future<void> serve(HttpRequest request) async {
     final range = request.headers.value(HttpHeaders.rangeHeader);
     requests.add('${request.uri.path} ${range ?? ''}'.trim());
+    connections.add(request.connectionInfo!.remotePort);
     final response = request.response;
     final file = damaged.remove(request.uri.path) ?? files[request.uri.path];
     if (file == null) {
@@ -78,6 +82,7 @@ void main() {
     cuts.clear();
     damaged.clear();
     requests.clear();
+    connections.clear();
     await listen();
     port = server.port;
   });
@@ -159,6 +164,31 @@ void main() {
         '/a.x bytes=30000-',
       ]);
       expect(requests.where((r) => r.startsWith('/a.y')).length, 2);
+    });
+
+    test('opens one connection for the files of a pack, and a new one after '
+        'a failure', () async {
+      final a = pack('a', {
+        for (final (i, name) in ['v', 'w', 'x', 'y', 'z'].indexed)
+          name: bytes(1000, i + 1),
+      });
+      final store = storeWith();
+      await store.installAll([a]);
+      expect(connections.toSet(), hasLength(1));
+      expect(connections, hasLength(5));
+
+      connections.clear();
+      final b = pack('b', {'x': bytes(5000, 3), 'y': bytes(5000, 5)});
+      final other = PackInstaller(
+        '${work.path}/packs',
+        digest: digests(),
+        retry: const RetryPolicy(pauses: [Duration(milliseconds: 1)]),
+      );
+      cuts.add(2000);
+      await other.install(b);
+      expect(connections, hasLength(3));
+      expect(connections[1], isNot(connections[0]));
+      expect(connections[2], connections[1]);
     });
 
     test('shows one bar that never goes back, up to its end', () async {
