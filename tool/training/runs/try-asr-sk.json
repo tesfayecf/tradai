@@ -1,0 +1,28 @@
+{
+ "run": "try-asr-sk",
+ "kind": "trial",
+ "script": "tool/nemo/slovak_train_kaggle.py",
+ "commit": "6e0abfb",
+ "settings": {
+  "PUPILS": "pl",
+  "LIMIT": "10"
+ },
+ "uses": [
+  "try-sk-data"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-26T14:34+01:00",
+ "ended": "2026-12-26T14:44+01:00",
+ "result": "complete",
+ "hours": 0.12,
+ "amounts": [
+  "cv-train 60 clips 0.1 h",
+  "fleurs-train 60 clips 0.2 h",
+  "parliament-train-01 47 clips 0.1 h",
+  "parliament-train-29 49 clips 0.1 h"
+ ],
+ "files": {
+  "pl.nemo": "361f7e8149c0e2fca5010c76b358990acc7c1c165eb014051defeac7ab84c1fa"
+ },
+ "written": "2026-12-27, from the pushed script and the log"
+}

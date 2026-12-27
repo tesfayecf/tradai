@@ -1,0 +1,39 @@
+{
+ "run": "mt-uk-1",
+ "kind": "training",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "3bcadf6",
+ "saved_script": "scripts/distill_kaggle-b57189cc4f21.py",
+ "settings": {
+  "STAGE": "train",
+  "PAIR": "en-uk",
+  "STUDENTS": "base,short",
+  "HOURS": "2.5"
+ },
+ "uses": [
+  "mt-uk-pairs"
+ ],
+ "machine": "GPU",
+ "pushed": "2026-12-25T17:45+01:00",
+ "ended": "2026-12-25T20:23+01:00",
+ "result": "complete",
+ "hours": 2.6,
+ "amounts": [
+  "short 3916767 pairs ready",
+  "base 3916767 pairs ready"
+ ],
+ "sources": {
+  "Helsinki-NLP/opus-mt-en-uk": "634fdc4b28bf0c8a1d4359cbbcfb29190a09dc0e",
+  "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz": "sha256:b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6",
+  "https://object.pouta.csc.fi/Tatoeba-Challenge-devtest/test-v2021-08-07.tar": "sha256:e9366e14c76fa2d09201d258e716d29494f3e6c666b110fe1a10aa1b72b1b177"
+ },
+ "files": {
+  "base/model.safetensors": "d0f352c86b93f309791beea814161bfcd0bec49995c0d574abdf054a92444da3",
+  "short/model.safetensors": "6cfb4ce0fcd65c41e40d983e4db52dfe203ceb4700055555b7b95fbe25e684be"
+ },
+ "model": "English → Ukrainian, the base model and one with 2 of 6 decoder layers",
+ "trained_on": "3.9 million sentences translated by opus-mt-tc-big-en-zle",
+ "outcome": "Not released: better on written text, worse on everyday sentences; people's translations were added next",
+ "decision": "0042",
+ "written": "2026-12-27, from the pushed script and the log"
+}

@@ -1,0 +1,21 @@
+{
+ "run": "asr-it-export",
+ "kind": "export",
+ "script": ".tmp/export_kaggle.py",
+ "commit": "f15976f",
+ "saved_script": "scripts/export_kaggle-4ef6c04236dd.py",
+ "settings": {
+  "SOURCE_URL": "https://huggingface.co/nvidia/stt_it_fastconformer_hybrid_large_pc",
+  "ORIGINAL": "nvidia/stt_it_fastconformer_hybrid_large_pc",
+  "MIX": "0.7"
+ },
+ "uses": [
+  "asr-ru-it-2"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-26T01:03+01:00",
+ "ended": "2026-12-26T01:07+01:00",
+ "result": "complete",
+ "hours": 0.04,
+ "written": "2026-12-27, from the pushed script and the log"
+}

@@ -1,0 +1,19 @@
+{
+ "run": "asr-nl-1-export",
+ "kind": "export",
+ "script": ".tmp/export_kaggle.py",
+ "commit": "469888d",
+ "saved_script": "scripts/export_kaggle-fd1b6dcf99b3.py",
+ "settings": {
+  "SOURCE_URL": "https://huggingface.co/nvidia/stt_nl_fastconformer_hybrid_large_pc"
+ },
+ "uses": [
+  "asr-nl-1-model"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-25T14:07+01:00",
+ "ended": "2026-12-25T14:11+01:00",
+ "result": "complete",
+ "hours": 0.03,
+ "written": "2026-12-27, from the pushed script and the log"
+}

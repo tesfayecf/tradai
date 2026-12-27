@@ -1,0 +1,46 @@
+{
+ "run": "asr-nluk-2",
+ "kind": "training",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "14856c7",
+ "settings": {
+  "LANGUAGE_CODE": "nl,uk",
+  "HOURS": "3"
+ },
+ "uses": [],
+ "machine": "GPU",
+ "pushed": "2026-12-26T18:10+01:00",
+ "ended": "2026-12-26T22:45+01:00",
+ "result": "complete",
+ "hours": 1.6,
+ "amounts": [
+  "nl fleurs train 2918 of 2918 clips 7.66 h",
+  "uk fleurs train 2810 of 2810 clips 9.03 h",
+  "nl cv train 16000 of 16000 clips 19.71 h",
+  "uk cv train 16000 of 16000 clips 19.63 h",
+  "uk best on dev 0.7",
+  "nl best on dev 0.7"
+ ],
+ "sources": {
+  "datasets/KSE-RESEARCH-Group/ukr-dialects-audio-dataset": "92152824f5f1fcdde135cd1d1a8e5d0be5e30e35",
+  "datasets/Yehor/broadcast-speech-uk": "27e4576fce533f0b37c30f9c04ee4fc49020e1e8",
+  "datasets/facebook/voxpopuli": "42f01879c780b4a2e90ec0b4f616c2ece526e4f1",
+  "datasets/fsicoli/common_voice_17_0": "8262c16bf297c87a9cd88c51997c4758ed7a8ba2",
+  "datasets/google/fleurs": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+  "nvidia/stt_nl_fastconformer_hybrid_large_pc": "609f83107265ae2357dd90645f5ac885179cb15c",
+  "nvidia/stt_ua_fastconformer_hybrid_large_pc": "da51f457db742cd24faa06002a815dfdce92a78b"
+ },
+ "files": {
+  "nl/tuned-0.7.nemo": "af39d0368e3e5026e01a4b6fcbfe9839ab4379e3ff07e64b90cf34b0f4dd5a7b",
+  "uk/tuned-0.7.nemo": "9e1128f8d8f96c16b81e5ff6c751ce9d1a690ac0faf929aaade3c873e19d99b6"
+ },
+ "model": "Dutch and Ukrainian recognizers (NVIDIA's FastConformers)",
+ "trained_on": "Dutch 7.7 h of FLEURS and 19.7 h of Common Voice 17; Ukrainian 9.0 h and 19.6 h; with noise, and three to six people talking behind in four clips of ten",
+ "outcome": "In `asr-6` with 0.7 of the trained weights: errors with people talking nearby 69.7 → 29.0 % (Dutch) and 107 → 51.7 % (Ukrainian) against asr-5",
+ "decision": "0044",
+ "packs": {
+  "asr-nl-3": "asr-6",
+  "asr-uk-3": "asr-6"
+ },
+ "written": "2026-12-27, from the pushed script and the log"
+}

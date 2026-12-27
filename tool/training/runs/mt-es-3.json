@@ -1,0 +1,35 @@
+{
+ "run": "mt-es-3",
+ "kind": "training",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "80c883e",
+ "settings": {
+  "STAGE": "train",
+  "PAIR": "es-en",
+  "STUDENTS": "short,short3",
+  "HOURS": "1.5",
+  "RATE": "5e-5"
+ },
+ "uses": [
+  "mt-es-pairs",
+  "mt-es-2"
+ ],
+ "machine": "GPU",
+ "pushed": "2026-12-26T12:50+01:00",
+ "ended": "2026-12-26T17:09+01:00",
+ "result": "complete",
+ "hours": 1.6,
+ "sources": {
+  "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz": "sha256:b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6",
+  "https://object.pouta.csc.fi/Tatoeba-Challenge-devtest/test-v2021-08-07.tar": "sha256:e9366e14c76fa2d09201d258e716d29494f3e6c666b110fe1a10aa1b72b1b177"
+ },
+ "files": {
+  "short/model.safetensors": "9c41f182340a502b47aa078239438bcc75d5cc38ccceeabd6ff566d20ea2f4ed",
+  "short3/model.safetensors": "9ec12e294d80ca32796c1c6c427079213ca000c09d20b47e061eccb4281e01d3"
+ },
+ "model": "Spanish → English, the base model with 2 or 3 of 6 decoder layers",
+ "trained_on": "As mt-es-2, without the pairs in which the teacher wrote \"unknown\". Went on from it",
+ "outcome": "Not released: a loss on written text and still \"??\" in names. Smaller Spanish → English models are given up",
+ "decision": "0043",
+ "written": "2026-12-27, from the pushed script and the log"
+}

@@ -1,0 +1,47 @@
+{
+ "run": "lid-1",
+ "kind": "training",
+ "script": "tool/lid/train_kaggle.py",
+ "commit": "74c39b6",
+ "settings": {
+  "STEPS": "7000"
+ },
+ "uses": [],
+ "machine": "GPU",
+ "pushed": "2026-12-25T11:56+01:00",
+ "ended": "2026-12-25T12:04+01:00",
+ "result": "error",
+ "hours": 0.14,
+ "amounts": [
+  "fleurs train en 2500 clips 5.73 h",
+  "cv train en 2499 clips 2.91 h",
+  "fleurs train es 2500 clips 6.36 h",
+  "cv train es 2498 clips 2.73 h",
+  "fleurs train fr 2500 clips 5.64 h",
+  "cv train fr 2476 clips 2.13 h",
+  "fleurs train de 2500 clips 5.76 h",
+  "cv train de 2498 clips 2.55 h",
+  "fleurs train ca 2300 clips 5.33 h",
+  "cv train ca 2497 clips 2.88 h",
+  "fleurs train sk 1957 clips 4.47 h",
+  "fleurs train it 2500 clips 5.67 h",
+  "cv train it 2489 clips 2.74 h",
+  "fleurs train nl 2500 clips 5.24 h",
+  "cv train nl 2500 clips 2.3 h",
+  "fleurs train ru 2500 clips 6.13 h",
+  "cv train ru 2494 clips 2.96 h",
+  "fleurs train uk 2500 clips 6.34 h",
+  "cv train uk 2464 clips 2.3 h",
+  "cv train sk 2497 clips 5.99 h"
+ ],
+ "sources": {
+  "datasets/facebook/voxpopuli": "42f01879c780b4a2e90ec0b4f616c2ece526e4f1",
+  "datasets/fsicoli/common_voice_17_0": "8262c16bf297c87a9cd88c51997c4758ed7a8ba2",
+  "datasets/google/fleurs": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+  "speechbrain/lang-id-voxlingua107-ecapa": "0253049ae131d6a4be1c4f0d8b0ff483a0f8c8e9"
+ },
+ "model": "Language identifier, ten languages",
+ "trained_on": "57 h of FLEURS and 29 h of Common Voice 17",
+ "outcome": "Stopped by an error after 8 minutes",
+ "written": "2026-12-27, from the pushed script and the log"
+}

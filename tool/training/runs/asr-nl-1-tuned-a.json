@@ -1,0 +1,21 @@
+{
+ "run": "asr-nl-1-tuned-a",
+ "kind": "measuring",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "469888d",
+ "saved_script": "scripts/finetune_kaggle-bbf597efc8c3.py",
+ "settings": {
+  "LANGUAGE_CODE": "nl",
+  "EVALUATE": "tuned",
+  "SETS": "fleurs"
+ },
+ "uses": [
+  "asr-nl-1-model"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-25T13:39+01:00",
+ "ended": "2026-12-25T13:55+01:00",
+ "result": "complete",
+ "hours": 0.13,
+ "written": "2026-12-27, from the pushed script and the log"
+}

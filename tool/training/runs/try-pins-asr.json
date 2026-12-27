@@ -1,0 +1,32 @@
+{
+ "run": "try-pins-asr",
+ "kind": "trial",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "190f23f",
+ "settings": {
+  "LANGUAGE_CODE": "nl",
+  "LIMIT": "8",
+  "HOURS": "1"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-27T10:54+01:00",
+ "ended": "2026-12-27T11:03+01:00",
+ "result": "complete",
+ "hours": 0.13,
+ "amounts": [
+  "nl fleurs train 8 of 8 clips 0.02 h",
+  "nl cv train 8 of 8 clips 0.01 h",
+  "nl best on dev 0.3 {0.3: 24.11967418546366, 0.5: 24.953007518796994, 0.7: 24.536340852130326, 1.0: 24.925519443770717}"
+ ],
+ "sources": {
+  "datasets/facebook/voxpopuli": "42f01879c780b4a2e90ec0b4f616c2ece526e4f1",
+  "datasets/fsicoli/common_voice_17_0": "8262c16bf297c87a9cd88c51997c4758ed7a8ba2",
+  "datasets/google/fleurs": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+  "nvidia/stt_nl_fastconformer_hybrid_large_pc": "609f83107265ae2357dd90645f5ac885179cb15c"
+ },
+ "files": {
+  "tuned-0.3.nemo": "861e766e1c5de56daab6afeea048d338a768c251e0a01ab42ffa1dd7c65d9f33"
+ },
+ "outcome": "The recognizer script trains, mixes and scores on fixed versions"
+}

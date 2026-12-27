@@ -1,0 +1,32 @@
+{
+ "run": "try-enes-2",
+ "kind": "trial",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "08a570b",
+ "settings": {
+  "STAGE": "teach+train",
+  "PAIR": "en-es",
+  "STUDENTS": "tiny+2r,tiny+2",
+  "REVERSED": "mt-es-pairs",
+  "LIMIT": "40",
+  "STEPS": "30"
+ },
+ "uses": [
+  "mt-ende-sentences",
+  "mt-es-pairs"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-26T12:59+01:00",
+ "ended": "2026-12-26T13:30+01:00",
+ "result": "complete",
+ "hours": 0.51,
+ "amounts": [
+  "en-es 1116 pairs turned round, 800 kept",
+  "en-es 185332 human translations, 111526 not like a test sentence"
+ ],
+ "files": {
+  "tiny-human2-back/model.safetensors": "db4ca9f2b5edcd1eb8dc386b7abfd11e79a676d27bf731f464b772205fe11333",
+  "tiny-human2/model.safetensors": "29f4c78dbc0e1ea325d7b9e3df91e5f93c73f1cea0e3abe8825332fce54b7204"
+ },
+ "written": "2026-12-27, from the pushed script and the log"
+}

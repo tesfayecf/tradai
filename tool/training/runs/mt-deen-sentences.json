@@ -1,0 +1,34 @@
+{
+ "run": "mt-deen-sentences",
+ "kind": "data",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "3bcadf6",
+ "saved_script": "scripts/distill_kaggle-b57189cc4f21.py",
+ "settings": {
+  "STAGE": "collect",
+  "PAIR": "de-en",
+  "COUNT": "4500000"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-25T17:55+01:00",
+ "ended": "2026-12-25T18:28+01:00",
+ "result": "complete",
+ "hours": 0.08,
+ "amounts": [
+  "COLLECTING-DONE 4425639 5 min"
+ ],
+ "sources": {
+  "datasets/HuggingFaceFW/fineweb-2": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "datasets/OpenAssistant/oasst2": "179dd21fc55192153d94adb0e0ce8f69e222bf75",
+  "datasets/fsicoli/common_voice_17_0": "8262c16bf297c87a9cd88c51997c4758ed7a8ba2",
+  "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz": "sha256:b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6",
+  "https://downloads.tatoeba.org/exports/": "downloaded 2026-12-25",
+  "https://object.pouta.csc.fi/Tatoeba-Challenge-devtest/test-v2021-08-07.tar": "sha256:e9366e14c76fa2d09201d258e716d29494f3e6c666b110fe1a10aa1b72b1b177"
+ },
+ "files": {
+  "sentences.tsv.gz": "30eb31d3c3b13ab63c231fca340216a20a32e05d4a24cf0eef184817b8966d03"
+ },
+ "outcome": "4,425,639 German sentences",
+ "written": "2026-12-27, from the pushed script and the log"
+}

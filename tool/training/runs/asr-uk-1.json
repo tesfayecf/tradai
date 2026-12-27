@@ -1,0 +1,38 @@
+{
+ "run": "asr-uk-1",
+ "kind": "training",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "469888d",
+ "settings": {
+  "LANGUAGE_CODE": "uk",
+  "HOURS": "3"
+ },
+ "uses": [],
+ "machine": "GPU",
+ "pushed": "2026-12-25T12:06+01:00",
+ "ended": "2026-12-25T13:24+01:00",
+ "result": "error",
+ "hours": 1.29,
+ "amounts": [
+  "fleurs train 2810 clips 9.03 h",
+  "cv train 16000 clips 19.63 h",
+  "best on dev 0.7"
+ ],
+ "sources": {
+  "datasets/Yehor/broadcast-speech-uk": "27e4576fce533f0b37c30f9c04ee4fc49020e1e8",
+  "datasets/fsicoli/common_voice_17_0": "8262c16bf297c87a9cd88c51997c4758ed7a8ba2",
+  "datasets/google/fleurs": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+  "nvidia/stt_ua_fastconformer_hybrid_large_pc": "da51f457db742cd24faa06002a815dfdce92a78b"
+ },
+ "files": {
+  "tuned-0.7.nemo": "e7bf5d4751aeca9adc34362408d49074f963e38600323a38fa3941726a626ca1"
+ },
+ "model": "Ukrainian recognizer (NVIDIA's FastConformer)",
+ "trained_on": "9.0 h of FLEURS and 19.6 h of Common Voice 17, with noise",
+ "outcome": "In `asr-5` with 0.7 of the trained weights: FLEURS 25.2 → 22.1 % errors, Common Voice 2.2 → 3.1 %; replaced by asr-nluk-2. The run stopped on a test clip after it had kept its model",
+ "decision": "0041",
+ "packs": {
+  "asr-uk-2": "asr-5"
+ },
+ "written": "2026-12-27, from the pushed script and the log"
+}

@@ -1,0 +1,21 @@
+{
+ "run": "real-uk-2",
+ "kind": "measuring",
+ "script": "tool/bench/conditions_kaggle.py",
+ "commit": "563cd83",
+ "settings": {
+  "LANGUAGE_CODE": "uk",
+  "COMMIT": "563cd833083751ca0aeefbdac7cacf404d24f7cd",
+  "PACKS": "base,tuned"
+ },
+ "uses": [
+  "bench-noise",
+  "asr-uk-2-export"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-26T22:50+01:00",
+ "ended": "2026-12-27T01:33+01:00",
+ "result": "complete",
+ "hours": 2.7,
+ "written": "2026-12-27, from the pushed script and the log"
+}

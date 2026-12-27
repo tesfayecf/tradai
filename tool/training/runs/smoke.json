@@ -1,0 +1,13 @@
+{
+ "run": "smoke",
+ "kind": "trial",
+ "script": "tool/lid/train_kaggle.py",
+ "commit": "e23bd83",
+ "saved_script": "scripts/train_kaggle-341a9fcba636.py",
+ "settings": {},
+ "uses": [],
+ "machine": "GPU",
+ "pushed": "2026-12-25T11:48+01:00",
+ "result": "error",
+ "written": "2026-12-27, from the pushed script and the log"
+}

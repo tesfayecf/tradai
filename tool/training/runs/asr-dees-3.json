@@ -1,0 +1,25 @@
+{
+ "run": "asr-dees-3",
+ "kind": "training",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "494e0da",
+ "settings": {
+  "LANGUAGE_CODE": "de,es",
+  "HOURS": "3",
+  "REHEARSE": "4000"
+ },
+ "uses": [],
+ "machine": "GPU",
+ "pushed": "2026-12-27T07:54+01:00",
+ "sources": {
+  "datasets/facebook/multilingual_librispeech": "2e83e61823b4c47dcbcb1980bb88601274127609",
+  "datasets/facebook/voxpopuli": "42f01879c780b4a2e90ec0b4f616c2ece526e4f1",
+  "datasets/fsicoli/common_voice_17_0": "8262c16bf297c87a9cd88c51997c4758ed7a8ba2",
+  "datasets/google/fleurs": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+  "nvidia/stt_de_fastconformer_hybrid_large_pc": "f4df00ef37d9b044cb19d824dde17cc65f68630e",
+  "nvidia/stt_es_fastconformer_hybrid_large_pc": "d3fcff82e2ddec13517256402aa5da86400c5893"
+ },
+ "model": "German and Spanish recognizers",
+ "trained_on": "As asr-itde-2, and 4,000 clips a language of VoxPopuli with what the original model writes for them",
+ "written": "2026-12-27, from the pushed script and the log"
+}

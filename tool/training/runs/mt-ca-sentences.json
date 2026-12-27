@@ -1,0 +1,33 @@
+{
+ "run": "mt-ca-sentences",
+ "kind": "data",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "08a570b",
+ "settings": {
+  "STAGE": "collect",
+  "PAIR": "ca-en",
+  "COUNT": "4000000"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-26T16:38+01:00",
+ "ended": "2026-12-26T16:45+01:00",
+ "result": "complete",
+ "hours": 0.09,
+ "amounts": [
+  "COLLECTING-DONE 3569126 5 min"
+ ],
+ "sources": {
+  "datasets/HuggingFaceFW/fineweb-2": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "datasets/OpenAssistant/oasst2": "179dd21fc55192153d94adb0e0ce8f69e222bf75",
+  "datasets/fsicoli/common_voice_17_0": "8262c16bf297c87a9cd88c51997c4758ed7a8ba2",
+  "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz": "sha256:b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6",
+  "https://downloads.tatoeba.org/exports/": "downloaded 2026-12-26",
+  "https://object.pouta.csc.fi/Tatoeba-Challenge-devtest/test-v2021-08-07.tar": "sha256:e9366e14c76fa2d09201d258e716d29494f3e6c666b110fe1a10aa1b72b1b177"
+ },
+ "files": {
+  "sentences.tsv.gz": "baa88438c5ca4944ef5f2f394fda72e4285b2e9f4f036857c1c08f74e85afe8a"
+ },
+ "outcome": "3,569,126 Catalan sentences",
+ "written": "2026-12-27, from the pushed script and the log"
+}

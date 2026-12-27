@@ -1,0 +1,19 @@
+{
+ "run": "real-fr",
+ "kind": "measuring",
+ "script": "tool/bench/conditions_kaggle.py",
+ "commit": "838cb73",
+ "settings": {
+  "LANGUAGE_CODE": "fr",
+  "COMMIT": "ea09db9df0a469a45a330916182051740f87c1b7"
+ },
+ "uses": [
+  "bench-noise"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-26T15:43+01:00",
+ "ended": "2026-12-26T17:19+01:00",
+ "result": "complete",
+ "hours": 1.57,
+ "written": "2026-12-27, from the pushed script and the log"
+}

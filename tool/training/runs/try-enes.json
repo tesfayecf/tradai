@@ -1,0 +1,21 @@
+{
+ "run": "try-enes",
+ "kind": "trial",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "838cb73",
+ "settings": {
+  "STAGE": "teach",
+  "PAIR": "en-es",
+  "LIMIT": "300",
+  "BEAM": "2"
+ },
+ "uses": [
+  "mt-ende-sentences"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-26T12:25+01:00",
+ "ended": "2026-12-26T12:33+01:00",
+ "result": "complete",
+ "hours": 0.12,
+ "written": "2026-12-27, from the pushed script and the log"
+}

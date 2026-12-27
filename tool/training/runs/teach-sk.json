@@ -1,0 +1,17 @@
+{
+ "run": "teach-sk",
+ "kind": "measuring",
+ "script": "tool/nemo/teacher_kaggle.py",
+ "commit": "838cb73",
+ "settings": {
+  "LANGUAGE_CODE": "sk",
+  "MODELS": "kinit/parakeet-tdt-0.6b-v3-sk,nvidia/parakeet-tdt-0.6b-v3,app"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-26T12:26+01:00",
+ "ended": "2026-12-26T13:55+01:00",
+ "result": "error",
+ "hours": 1.48,
+ "written": "2026-12-27, from the pushed script and the log"
+}

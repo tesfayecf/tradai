@@ -1,0 +1,17 @@
+{
+ "run": "teach-sk-app",
+ "kind": "measuring",
+ "script": "tool/nemo/teacher_kaggle.py",
+ "commit": "29adcdb",
+ "settings": {
+  "LANGUAGE_CODE": "sk",
+  "MODELS": "app"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-26T14:04+01:00",
+ "ended": "2026-12-26T14:34+01:00",
+ "result": "complete",
+ "hours": 0.49,
+ "written": "2026-12-27, from the pushed script and the log"
+}

@@ -1,0 +1,26 @@
+{
+ "run": "try-asr-nl-2",
+ "kind": "trial",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "14856c7",
+ "settings": {
+  "LANGUAGE_CODE": "nl",
+  "LIMIT": "8",
+  "HOURS": "1"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-26T16:28+01:00",
+ "ended": "2026-12-26T16:38+01:00",
+ "result": "complete",
+ "hours": 0.14,
+ "amounts": [
+  "nl fleurs train 8 of 8 clips 0.02 h",
+  "nl cv train 8 of 8 clips 0.01 h",
+  "nl best on dev 0.3"
+ ],
+ "files": {
+  "tuned-0.3.nemo": "f27d7605d038efedb9b74dd2e330d9b904aa8a21d616d1adfc7ea6834fd33769"
+ },
+ "written": "2026-12-27, from the pushed script and the log"
+}

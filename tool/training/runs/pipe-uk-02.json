@@ -1,0 +1,20 @@
+{
+ "run": "pipe-uk-02",
+ "kind": "measuring",
+ "script": ".tmp/pipeline_kaggle.py",
+ "commit": "87a9368",
+ "saved_script": "scripts/pipeline_kaggle-d13cd28326fa.py",
+ "settings": {
+  "LANGUAGE_CODE": "uk",
+  "VARIANTS": "base:0.2,tuned:0.2"
+ },
+ "uses": [
+  "asr-tuned-1"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-25T14:28+01:00",
+ "ended": "2026-12-25T15:54+01:00",
+ "result": "complete",
+ "hours": 1.19,
+ "written": "2026-12-27, from the pushed script and the log"
+}
