@@ -78,6 +78,18 @@ def noise():
     say("NOISE-DONE")
 
 
+def fetched(url, name):
+    """The whole file, on the disk. A stream that is read slowly, clip by clip, was cut off by the server after some minutes, twice."""
+    path = WORK / name
+    for attempt in (1, 2, 3):
+        try:
+            urllib.request.urlretrieve(url, path)
+            return path
+        except OSError as e:  # ContentTooShortError too
+            say(name, "attempt", attempt, "failed:", e)
+    raise SystemExit(f"{name} could not be downloaded")
+
+
 def frames(audio, size=RATE // 10):
     whole = audio[: len(audio) // size * size].reshape(-1, size)
     return np.sqrt((whole ** 2).mean(1))
@@ -119,7 +131,7 @@ def common_voice():
     table = urllib.request.urlopen(f"{base}/transcript/{LANGUAGE}/test.tsv").read().decode()
     texts = {r["path"]: r["sentence"] for r in csv.DictReader(io.StringIO(table), delimiter="\t", quoting=csv.QUOTE_NONE)}
     found = []
-    with urllib.request.urlopen(f"{base}/audio/{LANGUAGE}/test/{LANGUAGE}_test_0.tar") as r, tarfile.open(fileobj=r, mode="r|") as tar:
+    with tarfile.open(fetched(f"{base}/audio/{LANGUAGE}/test/{LANGUAGE}_test_0.tar", "short.tar")) as tar:
         for member in tar:
             name = member.name.split("/")[-1]
             if name not in texts or member.size > 40_000:  # an mp3 of 48 kbit/s or so: up to about 6 s
@@ -137,7 +149,7 @@ def common_voice():
 
 def fleurs():
     base = f"{hub('datasets/google/fleurs')}/data/{FLEURS[LANGUAGE]}"
-    with urllib.request.urlopen(f"{base}/audio/test.tar.gz") as r, tarfile.open(fileobj=r, mode="r|gz") as tar:
+    with tarfile.open(fetched(f"{base}/audio/test.tar.gz", "speech.tar.gz")) as tar:
         clips = {m.name.split("/")[-1]: sf.read(io.BytesIO(tar.extractfile(m).read()), dtype="float32")[0]
                  for m in tar if m.name.endswith(".wav")}
     rows = urllib.request.urlopen(f"{base}/test.tsv").read().decode().splitlines()
