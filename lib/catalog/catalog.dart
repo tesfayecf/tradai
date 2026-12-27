@@ -408,6 +408,10 @@ const _ownAsr4 = 'https://github.com/tesfayecf/tradai/releases/download/asr-4';
 /// layout: Italian, Dutch and Ukrainian (decision 0041).
 const _ownAsr5 = 'https://github.com/tesfayecf/tradai/releases/download/asr-5';
 
+/// The release of those trained once more, with people talking behind the
+/// speaker: Dutch and Ukrainian (decision 0044).
+const _ownAsr6 = 'https://github.com/tesfayecf/tradai/releases/download/asr-6';
+
 /// GitHub release holding our language identifier, trained further by this
 /// project (decision 0038), one asset per file named `lang-id.<file>` (see
 /// DEVELOP.md, "Exporting the language identifier").
@@ -492,13 +496,18 @@ const germanAsrPackId = 'asr-de-2';
 const fastConformerLanguages = ['it', 'nl', 'ru', 'uk'];
 
 /// Those of [fastConformerLanguages] whose recognizer this project trained
-/// further (decision 0041). Their files can have the sizes of the old ones,
-/// so the packs have ids of their own.
-const retrainedAsrLanguages = {'it', 'nl', 'uk'};
+/// further, with the number their pack id ends in: 2 for the first round
+/// (decision 0041), 3 for the second (decision 0044). Their files have the
+/// sizes of the ones they replace, and an update keeps a file whose size did
+/// not change, so each round has ids of its own.
+const retrainedAsrLanguages = {'it': 2, 'nl': 3, 'uk': 3};
 
 /// Pack id of the recognizer of one of [fastConformerLanguages].
 String fastConformerPackId(String code) =>
-    retrainedAsrLanguages.contains(code) ? 'asr-$code-2' : 'asr-$code';
+    switch (retrainedAsrLanguages[code]) {
+      final round? => 'asr-$code-$round',
+      null => 'asr-$code',
+    };
 
 /// Pack id of the translation direction [from] → [to].
 String translationPackId(String from, String to) =>
@@ -578,7 +587,7 @@ class Catalog {
       code: 'nl',
       englishName: 'Dutch',
       nativeName: 'Nederlands',
-      asrPackId: 'asr-nl-2',
+      asrPackId: 'asr-nl-3',
       femaleVoicePackId: 'voice-nl',
       maleVoicePackId: 'voice-nl-male',
     ),
@@ -593,7 +602,7 @@ class Catalog {
       code: 'uk',
       englishName: 'Ukrainian',
       nativeName: 'Українська',
-      asrPackId: 'asr-uk-2',
+      asrPackId: 'asr-uk-3',
       femaleVoicePackId: 'voice-uk',
     ),
   ];
@@ -1090,7 +1099,11 @@ ModelPack _ownAsrPack(
     ].indexed)
       FileSource(
         url:
-            '${retrainedAsrLanguages.contains(code) ? _ownAsr5 : _ownAsr3}'
+            '${switch (retrainedAsrLanguages[code]) {
+              2 => _ownAsr5,
+              3 => _ownAsr6,
+              _ => _ownAsr3,
+            }}'
             '/asr-$code.$file',
         bytes: sizes[i],
         path: file,
@@ -1099,7 +1112,7 @@ ModelPack _ownAsrPack(
   memoryBytes: sizes[0] + sizes[1] + sizes[2],
   licence:
       'NVIDIA STT $name FastConformer Hybrid Large PC (CC BY 4.0)'
-      '${retrainedAsrLanguages.contains(code) ? ', trained further on FLEURS '
+      '${retrainedAsrLanguages.containsKey(code) ? ', trained further on FLEURS '
                 '(CC BY 4.0) and Common Voice (CC0)' : ''}; its '
       'transducer branch exported to ONNX and quantized to int8 by this '
       'project.',

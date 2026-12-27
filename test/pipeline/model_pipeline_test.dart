@@ -355,7 +355,7 @@ void main() {
         roundTrip(
           language: 'nl',
           text: 'Waar is het treinstation, alstublieft?',
-          asrModel: Catalog.recognizers['asr-nl-2']!,
+          asrModel: Catalog.recognizers['asr-nl-3']!,
           // "treinstation" is sometimes heard as "reinstation".
           expected: ['station'],
         );
@@ -384,7 +384,7 @@ void main() {
         roundTrip(
           language: 'uk',
           text: 'Де знаходиться залізничний вокзал?',
-          asrModel: Catalog.recognizers['asr-uk-2']!,
+          asrModel: Catalog.recognizers['asr-uk-3']!,
           // The Ukrainian voice is the hardest to understand (decision 0033):
           // the last word comes back as "вокзо" or "вобзол" from run to run.
           expected: ['залізничн'],

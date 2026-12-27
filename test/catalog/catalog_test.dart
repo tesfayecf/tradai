@@ -331,8 +331,10 @@ void main() {
         'exported by this project (decision 0033)', () {
       expect(fastConformerLanguages, ['it', 'nl', 'ru', 'uk']);
       for (final code in fastConformerLanguages) {
-        final retrained = retrainedAsrLanguages.contains(code);
-        final id = retrained ? 'asr-$code-2' : 'asr-$code';
+        // Italian once (decision 0041), Dutch and Ukrainian twice (0044).
+        final round = {'it': 2, 'nl': 3, 'uk': 3}[code];
+        final retrained = round != null;
+        final id = retrained ? 'asr-$code-$round' : 'asr-$code';
         expect(fastConformerPackId(code), id);
         expect(Catalog.language(code).asrPackId, id);
         final model = Catalog.recognizerFor(code, useNemotron: false);
@@ -351,10 +353,19 @@ void main() {
         // All but Russian were trained further (decision 0041): their old
         // packs are gone, and the licence names what they were trained on.
         expect(pack.licence.contains('trained further on FLEURS'), retrained);
-        if (retrained) expect(Catalog.packs, isNot(contains('asr-$code')));
+        if (retrained) {
+          expect(Catalog.packs, isNot(contains('asr-$code')));
+          // The files of a round have the sizes of the last one's: only a new
+          // id makes a phone download them.
+          expect(Catalog.packs, isNot(contains('asr-$code-${round - 1}')));
+        }
         for (final source in pack.sources) {
           final path = (source as FileSource).path;
-          final release = retrained ? 'asr-5' : 'asr-3';
+          final release = switch (round) {
+            2 => 'asr-5',
+            3 => 'asr-6',
+            _ => 'asr-3',
+          };
           expect(
             source.url,
             'https://github.com/tesfayecf/tradai/releases/download/$release/'
@@ -861,7 +872,7 @@ void main() {
         'https://huggingface.co/Helsinki-NLP/opus-mt-uk-en',
       );
       expect(
-        source('asr-uk-2'),
+        source('asr-uk-3'),
         'https://huggingface.co/nvidia/stt_ua_fastconformer_hybrid_large_pc',
       );
     });
