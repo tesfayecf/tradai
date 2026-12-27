@@ -36,6 +36,11 @@ final _out = Platform.environment['SHOTS'];
 /// code); the phone's, which is English in a test, when unset.
 final _language = Platform.environment['SHOTS_LANGUAGE'];
 
+/// The screen in dp (SHOTS_SIZE, such as 320x568; a budget phone's when
+/// unset) and the text size (SHOTS_TEXT, 2 for 200 %).
+final _size = (Platform.environment['SHOTS_SIZE'] ?? '360x740').split('x');
+final _textScale = double.parse(Platform.environment['SHOTS_TEXT'] ?? '1');
+
 /// The texts the screenshots look for.
 final _texts = AppStrings.forLanguage(_language ?? 'en');
 
@@ -125,8 +130,10 @@ void main() {
       });
 
   Future<void> show(WidgetTester tester, Widget home) async {
-    // A budget phone: 360 x 740 dp.
-    tester.view.physicalSize = const Size(1080, 2220);
+    tester.view.physicalSize =
+        Size(double.parse(_size[0]), double.parse(_size[1])) * 3;
+    tester.platformDispatcher.textScaleFactorTestValue = _textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     tester.view.devicePixelRatio = 3;
     tester.view.padding = const FakeViewPadding(top: 72, bottom: 48);
     await tester.pumpWidget(
@@ -349,12 +356,15 @@ void main() {
   testWidgets('link: help', (tester) async {
     await setUp(tester);
     await show(tester, const LinkScreen(addresses: _addresses));
-    await tester.ensureVisible(find.text(_texts.notFindingTitle));
+    await tester.scrollUntilVisible(find.text(_texts.notFindingTitle), 200);
     await tester.pump();
     await tester.tap(find.text(_texts.notFindingTitle));
     await settle(tester);
-    await tester.ensureVisible(
+    await tester.scrollUntilVisible(
       find.widgetWithText(FilledButton, _texts.connect),
+      200,
+      // The address field is one too.
+      scrollable: find.byType(Scrollable).first,
     );
     await tester.pump();
     await shot(tester, '11-link-help');
