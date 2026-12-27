@@ -1,11 +1,64 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradai/app/services.dart';
 import 'package:tradai/catalog/catalog.dart';
+import 'package:tradai/catalog/pack_store.dart';
+import 'package:tradai/core/storage/settings_store.dart';
+
+import '../conversation/fakes.dart';
 
 void main() {
   const gib = 1024 * 1024 * 1024;
+
+  group('the languages of a new installation', () {
+    late Directory dir;
+    late SettingsStore settings;
+
+    setUp(() async {
+      dir = Directory.systemTemp.createTempSync('tradai_first_languages');
+      settings = await settingsStoreIn(dir.path);
+    });
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    (String, String) pair() =>
+        (settings.value.topLanguage, settings.value.bottomLanguage);
+    PackStore none() => PackStore('${dir.path}/packs');
+
+    test('are the phone\'s, at the bottom, and English', () async {
+      await chooseFirstLanguages(settings, none(), 'sk');
+      expect(pair(), ('en', 'sk'));
+      expect(settings.value.mappings, const [
+        LanguageMapping('en', 'sk'),
+        LanguageMapping('sk', 'en'),
+      ]);
+      // Kept, whatever language the phone has at the next start.
+      final again = await settingsStoreIn(dir.path);
+      await chooseFirstLanguages(again, none(), 'fr');
+      expect(again.value, settings.value);
+    });
+
+    test('are Spanish and English on a phone in English or in a language '
+        'the app lacks', () async {
+      for (final language in ['en', 'ja']) {
+        await chooseFirstLanguages(settings, none(), language);
+        expect(pair(), ('es', 'en'), reason: language);
+      }
+    });
+
+    test('stay as they are when packs are installed or something was '
+        'saved', () async {
+      final packs = await installedPackStore('${dir.path}/packs');
+      await chooseFirstLanguages(settings, packs, 'sk');
+      expect(pair(), ('es', 'en'));
+      expect(settings.saved, isFalse);
+
+      await settings.update(settings.value.copyWith(handsFree: false));
+      await chooseFirstLanguages(settings, PackStore('${dir.path}/none'), 'sk');
+      expect(pair(), ('es', 'en'));
+    });
+  });
 
   group('DeviceTier', () {
     test('is standard below 5.5 GiB and high from 5.5 GiB', () {

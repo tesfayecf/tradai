@@ -136,6 +136,11 @@ class AppServices {
     await settings.load();
     final packs = PackStore(info.packsDir);
     await packs.load();
+    await chooseFirstLanguages(
+      settings,
+      packs,
+      PlatformDispatcher.instance.locale.languageCode,
+    );
     // Behind the first screen: only a voice needs it, and it waits for it.
     final espeakData = EspeakData(info.supportDir);
     espeakData.folder.ignore();
@@ -206,6 +211,23 @@ class AppServices {
     link.dispose();
     packs.dispose();
     settings.dispose();
+  }
+}
+
+/// Starts a new installation with the language of the phone.
+///
+/// Only when nothing was saved and no pack is there: somebody who already
+/// talks with the default languages keeps them.
+Future<void> chooseFirstLanguages(
+  SettingsStore settings,
+  PackStore packs,
+  String phoneLanguage,
+) async {
+  if (settings.saved || Catalog.packs.keys.any(packs.isInstalled)) return;
+  try {
+    await settings.update(AppSettings.forPhone(phoneLanguage));
+  } on Object {
+    // Not saved, but chosen for now: no reason not to start.
   }
 }
 
