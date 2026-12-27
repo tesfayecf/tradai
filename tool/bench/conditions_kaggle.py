@@ -252,7 +252,7 @@ def main():
     if "tuned" in which:
         shutil.copytree(packs, WORK / "packs-tuned")
         for f in ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"):
-            mounted = [*Path("/kaggle/input").rglob(f"{LANGUAGE}.{f}"), *Path("/kaggle/input").rglob(f)]
+            mounted = [x for name in (f"{LANGUAGE}.{f}", f"{LANGUAGE}/{f}", f) for x in Path("/kaggle/input").rglob(name)]
             shutil.copy(mounted[0], WORK / "packs-tuned" / pack / f)
     lib = str(next((WORK / "pub").glob("hosted/pub.dev/sherpa_onnx_linux-*/linux/x64")))
     sh(f"dart compile exe tool/bench/final_latency.dart -o {WORK}/bench > /dev/null", env=env, cwd=app)

@@ -14,8 +14,8 @@ whose text has any are not trained on, and the scores are given with and without
 LANGUAGE_CODE takes one language or two (it,fr), which then go into a folder each. Pushed by tool/kaggle.sh.
 STAGE=data only gathers the speech, on a CPU, so that no GPU hour goes into it; the training then mounts that run:
 
-    CPU=1 tool/kaggle.sh enca-data tool/nemo/finetune_kaggle.py STAGE=data LANGUAGE_CODE=en,ca REHEARSE=6000
-    SOURCE_RUN=enca-data tool/kaggle.sh asr-enca-1 tool/nemo/finetune_kaggle.py LANGUAGE_CODE=en,ca REHEARSE=6000 HOURS=2 MOST_HOURS=2.4
+    CPU=1 tool/kaggle.sh enca-data tool/nemo/finetune_kaggle.py STAGE=data LANGUAGE_CODE=en,ca REHEARSE=9000
+    SOURCE_RUN=enca-data tool/kaggle.sh asr-enca-1 tool/nemo/finetune_kaggle.py LANGUAGE_CODE=en,ca HOURS=1.95 MOST_HOURS=2.3
 
 Writes tuned-<weight>.nemo (the best mix on dev), trained.nemo (all of the training) and texts.json (what every
 model wrote) to /kaggle/working.
@@ -42,6 +42,14 @@ MOST_HOURS = float(os.environ.get("MOST_HOURS", 11))
 STARTED = float(os.environ.setdefault("STARTED", str(time.time())))
 LIMIT = int(os.environ.get("LIMIT", 0))
 STAGE = os.environ.get("STAGE", "")
+
+
+def setting(name, default):
+    """A number that may differ by language: CV_CLIPS=22000, or CV_CLIPS=en:22000,ca:14000."""
+    text = os.environ.get(name, str(default))
+    return int(dict(x.split(":") for x in text.split(","))[LANGUAGE] if ":" in text else text)
+
+
 RATE_PEAK = float(os.environ.get("RATE", 5e-5))
 # CV_LABELS=original: Common Voice also gets what the original model writes for the clean clip, where that is about what was said, so that the
 # noise is all there is to learn. German and Spanish, which hardly err on it, lost there with the texts of the people who read them.
@@ -71,7 +79,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 MODEL = {"en": "nvidia/parakeet-tdt_ctc-110m", "ca": "projecte-aina/stt_ca-es_conformer_transducer_large"}.get(
     LANGUAGE, f"nvidia/stt_{'ua' if LANGUAGE == 'uk' else LANGUAGE}_fastconformer_hybrid_large_pc")
 FLEURS = {"nl": "nl_nl", "uk": "uk_ua", "it": "it_it", "ru": "ru_ru", "fr": "fr_fr", "es": "es_419", "de": "de_de", "en": "en_us", "ca": "ca_es"}[LANGUAGE]
-COUNTS = {"fleurs": {"train": 4000, "dev": 400, "test": 1000}, "cv": {"train": int(os.environ.get("CV_CLIPS", 16000)), "dev": 600, "test": 800}}
+COUNTS = {"fleurs": {"train": 4000, "dev": 400, "test": 1000}, "cv": {"train": setting("CV_CLIPS", 16000), "dev": 600, "test": 800}}
 WEIGHTS = [0.0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 1.0]
 # Clips in a batch, and batches in a step. Catalan's Conformer keeps twice the frames of a FastConformer, so it needs twice the memory.
 BATCH = {"ca": (8, 4)}.get(LANGUAGE, (16, 2))
@@ -167,7 +175,7 @@ def parlament(name, number=1):
 
 # REHEARSE=4000: that many clips, in all, of the kinds of speech the original model was trained on and this job is not, with what the
 # original model writes for them. German trained without them lost 2.7 points on parliament speech.
-REHEARSE = int(os.environ.get("REHEARSE", 0))
+REHEARSE = setting("REHEARSE", 0)
 # Recordings of another kind: files (data set:path, for an archive also |its table), the column of the text, and how many clips to skip
 # after each one used. The development sets (other, and names with -dev) help to choose the mix: one that hurts another kind of speech
 # should not win on dev.
@@ -212,6 +220,9 @@ def development(name):
     return name == "other" or name.endswith("-dev")
 
 
+SHORT = {"edinburghcstr/ami": 1.5, "distil-whisper/earnings22": 1.0}  # half of the meetings is "yeah" and "mm"
+
+
 def recordings(file, field):
     """The audio files of one file of a data set, in memory, with their texts."""
     repo, _, inside = file.partition(":")
@@ -233,7 +244,7 @@ def recordings(file, field):
     for batch in pq.ParquetFile(path).iter_batches(16, columns=["audio", field]):
         for item in batch.to_pylist():
             data = item["audio"]["bytes"]
-            if repo.startswith("edinburghcstr") and sf.info(io.BytesIO(data)).duration < 1.5:  # half of the meetings is "yeah" and "mm"
+            if repo in SHORT and sf.info(io.BytesIO(data)).duration < SHORT[repo]:
                 continue
             if item[field] and not re.search("[<\\[]", item[field]):  # <inaudible>
                 yield data, item[field]
@@ -343,7 +354,7 @@ def rehearsed(model, clips, known, gpu):
     clips = sorted((x for x in clips if 1 <= x["duration"] <= 18 and norm(x["text"])), key=lambda x: x["duration"])
     with torch.inference_mode(), torch.autocast("cuda", dtype=torch.float16, enabled=gpu):
         wrote = model.transcribe([x["audio_filepath"] for x in clips], batch_size=32 if gpu else 8, verbose=False)
-    wrote = [getattr(f, "text", f) for f in (wrote[0] if isinstance(wrote, tuple) else wrote)]
+    wrote = [clean(getattr(f, "text", f)) for f in (wrote[0] if isinstance(wrote, tuple) else wrote)]  # Catalan's writes ’ here and ' there
     good = [{**x, "text": w} for x, w in zip(clips, wrote)
             if edits(norm(x["text"]), norm(w)) <= 0.15 * len(norm(x["text"])) and set(w) <= known and not re.search(r"\d", w)]
     kinds = {}
@@ -452,7 +463,8 @@ def fits(model, train, batch, hybrid):
         loss.backward()
         # The optimizer will keep two more numbers for every weight.
         need = (torch.cuda.max_memory_allocated() if gpu else 0) + 8 * sum(p.numel() for p in model.parameters())
-    except torch.cuda.OutOfMemoryError:
+    except Exception as e:  # too little memory above all; whatever else it is, a smaller batch is the safer one
+        print(LANGUAGE, "the longest", batch, "clips:", repr(e)[:200], flush=True)
         need = float("inf")
     model.zero_grad(set_to_none=True)
     torch.cuda.empty_cache()
@@ -555,7 +567,7 @@ def main():
         model._skip_nan_grad = False  # it would hide an overflow from the scaler of half precision, which then never lowers its factor
         model.joint.set_fused_batch_size(4)  # the joint network needs most of the memory, so it works on four clips at a time
         batch, accumulate = (4, 1) if LIMIT else BATCH
-        while not fits(model, train, batch, hybrid):
+        while not fits(model, train, batch, hybrid) and batch > 4:
             batch, accumulate = batch // 2, accumulate * 2
         model.load_state_dict(original)  # the trial has moved the statistics of the batch normalization
         with open_dict(model.cfg):
