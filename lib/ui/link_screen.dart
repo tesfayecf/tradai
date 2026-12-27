@@ -15,6 +15,7 @@ import '../link/discovery.dart';
 import '../link/link_service.dart';
 import 'conversation_view.dart';
 import 'language_selection.dart';
+import 'large_text.dart';
 import 'mic_button.dart';
 import 'packs_screen.dart' show PacksScreen, megabytes;
 import 'strings/app_strings.dart';
@@ -159,7 +160,7 @@ class _LinkScreenState extends State<LinkScreen> {
           },
           child: Scaffold(
             appBar: AppBar(
-              title: Text(title, overflow: TextOverflow.ellipsis),
+              title: BarTitle(title),
               actions: [
                 if (talking)
                   IconButton(
@@ -375,39 +376,32 @@ class _SearchViewState extends State<_SearchView> {
                   style: theme.textTheme.titleSmall,
                 ),
               const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _address,
-                      // A port follows a colon, which number pads lack.
-                      keyboardType: TextInputType.url,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      decoration: InputDecoration(
-                        labelText: strings.otherAddress,
-                        hintText: '192.168.1.23',
-                        errorText: _addressError,
-                        border: const OutlineInputBorder(),
+              TextField(
+                controller: _address,
+                // A port follows a colon, which number pads lack.
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(
+                  labelText: strings.otherAddress,
+                  hintText: '192.168.1.23',
+                  errorText: _addressError,
+                  border: const OutlineInputBorder(),
+                ),
+                onSubmitted: (_) => _callAddress(),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: callingAddress
+                    ? OutlinedButton(
+                        onPressed: link.cancelCall,
+                        child: Text(strings.cancel),
+                      )
+                    : FilledButton(
+                        onPressed: link.dialing ? null : _callAddress,
+                        child: Text(strings.connect),
                       ),
-                      onSubmitted: (_) => _callAddress(),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: callingAddress
-                        ? OutlinedButton(
-                            onPressed: link.cancelCall,
-                            child: Text(strings.cancel),
-                          )
-                        : FilledButton(
-                            onPressed: link.dialing ? null : _callAddress,
-                            child: Text(strings.connect),
-                          ),
-                  ),
-                ],
               ),
             ],
           ),
@@ -493,8 +487,15 @@ class _PairingView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.verified_user_outlined, size: 40, color: scheme.primary),
-            const SizedBox(height: 16),
+            // With large text the number needs the room.
+            if (!hasLargeText(context)) ...[
+              Icon(
+                Icons.verified_user_outlined,
+                size: 40,
+                color: scheme.primary,
+              ),
+              const SizedBox(height: 16),
+            ],
             Text(
               pairing.incoming
                   ? strings.wantsToConnect(name)
@@ -515,12 +516,16 @@ class _PairingView extends StatelessWidget {
             Semantics(
               label: code.split('').join(' '),
               excludeSemantics: true,
-              child: Text(
-                shown,
-                style: theme.textTheme.displayMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 4,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              // Always in one line, to compare it at a glance.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  shown,
+                  style: theme.textTheme.displayMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 4,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ),
@@ -651,8 +656,21 @@ class _LinkedConversation extends StatelessWidget {
         }
         return Column(
           children: [
-            _StatusRow(link: link, controller: controller),
-            if (!ended) _RouteRow(controller: controller),
+            // With large text on a small phone these two would leave no room
+            // for the conversation: they scroll within a third of the screen.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height / 3,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    _StatusRow(link: link, controller: controller),
+                    if (!ended) _RouteRow(controller: controller),
+                  ],
+                ),
+              ),
+            ),
             Expanded(
               child:
                   notice ??
@@ -690,36 +708,45 @@ class _StatusRow extends StatelessWidget {
       LinkPhase.reconnecting => (scheme.tertiary, strings.reconnecting),
       _ => (scheme.outline, strings.disconnected),
     };
+    // Side by side when there is room, else one below the other.
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              strings.speaks(languageName(controller.language(Side.top))),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          children: [
+            // Said when the phones were linked; large text needs the room.
+            if (!hasLargeText(context))
+              Text(
+                strings.speaks(languageName(controller.language(Side.top))),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            Semantics(
+              liveRegion: true,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const SizedBox.square(dimension: 8),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(status, style: theme.textTheme.labelLarge),
+                  ),
+                ],
               ),
             ),
-          ),
-          Semantics(
-            liveRegion: true,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const SizedBox.square(dimension: 8),
-                ),
-                const SizedBox(width: 6),
-                Text(status, style: theme.textTheme.labelLarge),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -896,28 +923,36 @@ class _EndedBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final strings = AppStrings.of(context);
+    final message = Semantics(
+      liveRegion: true,
+      child: Text(
+        link.problem ?? strings.partnerLeft(link.partnerName),
+        style: theme.textTheme.bodyLarge,
+      ),
+    );
+    final button = FilledButton(
+      onPressed: onSearchAgain,
+      child: Text(strings.findPhones),
+    );
+    // Large text leaves no room for both beside each other.
+    final stacked = hasLargeText(context);
     return Material(
       color: theme.colorScheme.surfaceContainerHigh,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  link.problem ?? strings.partnerLeft(link.partnerName),
-                  style: theme.textTheme.bodyLarge,
-                ),
+        child: stacked
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [message, const SizedBox(height: 12), button],
+              )
+            : Row(
+                children: [
+                  Expanded(child: message),
+                  const SizedBox(width: 12),
+                  button,
+                ],
               ),
-            ),
-            const SizedBox(width: 12),
-            FilledButton(
-              onPressed: onSearchAgain,
-              child: Text(strings.findPhones),
-            ),
-          ],
-        ),
       ),
     );
   }
