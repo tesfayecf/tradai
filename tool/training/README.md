@@ -76,6 +76,8 @@ of it. **`tool/training/runs.py` writes this file from [`runs/`](runs/); do not 
 
 | Run | Pushed | Hours | Kind | Settings | Builds on | Result | Code |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [`try-caes`](runs/try-caes.json) | 2026-12-27 | 0.1 CPU | trial | `STAGE=teach PAIR=ca-es LIMIT=300 BEAM=1` | mt-ca-sentences | complete | `190f23f` |
+| [`try-caen`](runs/try-caen.json) | 2026-12-27 | 0.1 CPU | trial | `STAGE=teach PAIR=ca-en LIMIT=300 BEAM=1` | mt-ca-sentences | complete | `190f23f` |
 | [`try-real-de`](runs/try-real-de.json) | 2026-12-27 | 0.1 CPU | measuring | `LANGUAGE_CODE=de COMMIT=c4580b4acd8b853b1dc8537c79cc1d6c37bccc93 COUNT=4 CONDITIONS=clean,babble10,voxpopuli,books,short` | bench-noise | complete | `c4580b4` |
 | [`try-export-de`](runs/try-export-de.json) | 2026-12-27 | 0.0 CPU | export | `LANGUAGE_CODE=de COMMIT=c4580b4acd8b853b1dc8537c79cc1d6c37bccc93` | asr-itde-2 | complete | `c4580b4` |
 | [`try-pins-used`](runs/try-pins-used.json) | 2026-12-27 | 0.0 CPU | trial | `PAIRS=nl-uk COUNT=400 LIMIT=1 BRANCH=feat/model-iteration-2` |  | The word piece script loads the shared code and works on fixed versions | `190f23f` |

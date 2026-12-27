@@ -2,8 +2,10 @@
 the one the app uses now, or stops a mistake of it.
 
 STAGE=collect (needs no GPU: CPU=1 in tool/kaggle.sh): sentences of openly licensed text, into sentences.tsv.gz.
-STAGE=teach: a large model translates them, and the pairs go to pairs.tsv.gz (with CPU=1, HOURS=11 and SHARD=0/2 it costs
-no GPU hours). STAGE=teach+train does this and the next in one kernel. STAGE=train:
+STAGE=teach: a large model translates them, and the pairs go to pairs.tsv.gz. With CPU=1, HOURS=11 (Kaggle stops a kernel after 12,
+and HOURS counts from its start), BEAM=1 and SHARD=0/3 it costs no GPU hours: the shards of a direction, runs mt-enca-pairs-1 to -3,
+have the same MIX and number of shards, so that none repeats another, and a training that mounts them reads them all.
+STAGE=teach+train does this and the next in one kernel. STAGE=train:
 fine-tunes a student on them on each GPU and scores it, before and after, with chrF.
 
 Each stage mounts the output of the one before it (SOURCE_RUN in tool/kaggle.sh).
@@ -41,6 +43,7 @@ COUNT = int(os.environ.get("COUNT", 5_000_000))
 REVERSED = os.environ.get("REVERSED")  # the run whose pairs are turned round, for students named with an r: tiny+2r
 OUT = Path("/kaggle/working")
 SRC, TGT = PAIR.split("-")
+STARTED = time.time()
 
 # The base model the app uses, the tiny one, and the teacher. Licences: Apache-2.0, but for the teachers, CC BY 4.0
 # (attribution), and opus-mt-en-de, CC BY 4.0.
@@ -61,6 +64,9 @@ MODELS = {
     "sk-en": ("opus-mt-sk-en", None, "opus-mt-tc-big-ces_slk-en", ""),
 }
 ISO = dict(en="eng", es="spa", de="deu", uk="ukr", ca="cat", sk="slk")
+# People wrote only about 2,500 translations from or to these on Tatoeba (Spanish - English: 111,000), so students also learn from the
+# teacher's translations of its sentences, but for those of the newer test, which are left out when the teacher translates.
+SCARCE = {"ca"}
 FLORES = dict(en="eng_Latn", es="spa_Latn", de="deu_Latn", uk="ukr_Cyrl", ca="cat_Latn", sk="slk_Latn")
 
 
@@ -233,8 +239,8 @@ def mounted(name):
 
 def backwards(pair):
     """Pairs of the opposite direction, REVERSED=mt-es-pairs for English -> Spanish, turned round: the target side is what
-    people wrote and the source side the teacher's translation. Without Tatoeba, where the newest tests come from, and without
-    any pair that shares four words in a row with a test sentence, on either side."""
+    people wrote and the source side the teacher's translation. Without Tatoeba, where the newest tests come from (but see SCARCE), and
+    without any pair that shares four words in a row with a test sentence, on either side."""
     global SRC, TGT
     found = [p for p in mounted("pairs.tsv.gz") if REVERSED and REVERSED in str(p)]
     if not found:
@@ -243,14 +249,16 @@ def backwards(pair):
     tests = [x for split in ("dev", "devtest") for x in flores(split)] + tatoeba_tests()
     banned = [set().union(*(grams(x[side]) for x in tests)) for side in (0, 1)]
     kept, read = [], 0
-    with gzip.open(found[0], "rt", encoding="utf-8") as f:
-        for line in f:
-            kind, t, s = line.rstrip("\n").split("\t")
-            read += 1
-            if kind != "tatoeba" and "⁇" not in line and not grams(s) & banned[0] and not grams(t) & banned[1]:
-                kept.append((s, t))
-            if LIMIT and len(kept) >= 20 * LIMIT:
-                break
+    for path in found:
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            for line in f:
+                kind, t, s = line.rstrip("\n").split("\t")
+                read += 1
+                if ((kind != "tatoeba" or SCARCE & {SRC, TGT}) and "⁇" not in line
+                        and not grams(s) & banned[0] and not grams(t) & banned[1]):
+                    kept.append((s, t))
+                if LIMIT and len(kept) >= 20 * LIMIT:
+                    break
     print(pair, read, "pairs turned round,", len(kept), "kept, for example", kept[:2], flush=True)
     return kept
 
@@ -319,18 +327,37 @@ def teach():
         compute_type="int8_float16" if cuda else "int8", **({} if cuda else {"inter_threads": os.cpu_count(), "intra_threads": 1}))
     spm = [sentencepiece.SentencePieceProcessor(f"{folder}/{n}.spm") for n in ("source", "target")]
     head = [tag.strip()] if tag else []
+    chosen, tokens = int(os.environ.get("BEAM", 2)), 6144
 
     def translate(texts, beam):
         found = translator.translate_batch(
-            [head + p + ["</s>"] for p in spm[0].encode(texts, out_type=str)], beam_size=beam, max_batch_size=6144,
+            [head + p + ["</s>"] for p in spm[0].encode(texts, out_type=str)], beam_size=beam, max_batch_size=tokens,
             batch_type="tokens", max_decoding_length=200,
             disable_unk=True)  # or it writes "unknown" where its pieces lack a sign, and the student learns to
-        return [spm[1].decode(r.hypotheses[0]).strip() for r in found]
+        texts = [spm[1].decode(r.hypotheses[0]).strip() for r in found]
+        if TGT == "ca":  # the teacher of English writes "instal.lació"
+            texts = [re.sub(r"(?<=[lL])[.•‧](?=[lL])", "·", t.replace("’", "'")) for t in texts]
+        return texts
+
+    with gzip.open(mounted("sentences.tsv.gz")[0], "rt", encoding="utf-8") as f:
+        items = [tuple(reversed(line.rstrip("\n").split("\t"))) for line in f]
+    # MIX=voice:0.5,web:0.35 keeps that share of a kind of sentences, the same ones in every shard.
+    mix = dict(x.split(":") for x in os.environ.get("MIX", "").split(",") if x)
+    chance = random.Random(2)
+    items = [x for x in items if chance.random() < float(mix.get(x[1], 1))]
+    if not cuda:  # which size is fastest depends on the processor
+        some, seconds = [s for s, _ in items[:1500]], {}
+        for tokens in (6144, 2048, 1024, 512):
+            at = time.time()
+            translate(some, chosen)
+            seconds[tokens] = time.time() - at
+        tokens = min(seconds, key=seconds.get)
+        print("sentences/s by batch size", {k: round(len(some) / v, 1) for k, v in seconds.items()}, flush=True)
 
     import sacrebleu
     texts = {}
     for name, pairs in (("flores", flores("devtest")), ("tatoeba", tatoeba_tests()[:2000])):
-        for beam in (1, 2, 4):
+        for beam in (1, 2, 4) if "BEAM" not in os.environ else (chosen,):
             at = time.time()
             out = texts[f"teacher-{beam}|{name}"] = translate([s for s, _ in pairs[: LIMIT or None]], beam)
             score = sacrebleu.corpus_chrf(out, [[t for _, t in pairs[: LIMIT or None]]]).score
@@ -339,22 +366,22 @@ def teach():
                 raise SystemExit("this teacher does not translate")
     (OUT / "texts-teacher.json").write_text(json.dumps(texts, ensure_ascii=False))
 
-    with gzip.open(mounted("sentences.tsv.gz")[0], "rt", encoding="utf-8") as f:
-        items = [tuple(reversed(line.rstrip("\n").split("\t"))) for line in f]
     # SHARD=0/2: every second sentence, so that kernels without a GPU, which have no weekly limit, can share the work.
     shard, shards = map(int, os.environ.get("SHARD", "0/1").split("/"))
     items = items[shard::shards][: LIMIT or None]
     # The sentences may have been collected for another pair, whose tests are others.
     tests = [x for split in ("dev", "devtest") for x in flores(split)] + tatoeba_tests()[:5000]
+    if SCARCE & {SRC, TGT}:
+        tests += human(PAIR, since="2022-04-01")
     banned = set().union(*(grams(s) for s, _ in tests))
     before = len(items)
     items = [x for x in items if not grams(x[0]) & banned]
     print(len(items), "sentences to translate,", before - len(items), "like a test sentence left out", flush=True)
-    began, done, dropped = time.time(), 0, 0
+    done, dropped, size = 0, 0, 50_000 if cuda else 5_000
     with gzip.open(OUT / "pairs.tsv.gz", "wt", encoding="utf-8", compresslevel=3) as f:
-        for at in range(0, len(items), 50_000):
-            part = items[at: at + 50_000]
-            for (s, name), t in zip(part, translate([s for s, _ in part], int(os.environ.get("BEAM", 2)))):
+        for at in range(0, len(items), size):
+            part = items[at: at + size]
+            for (s, name), t in zip(part, translate([s for s, _ in part], chosen)):
                 a, b = len(s), len(t)
                 bad = (not t or b > 3 * a + 20 or a > 3 * b + 20 or "\t" in s + t or (s == t and a > 25)
                        or TGT == "uk" and re.search("[ыэёъ]", t.lower()))
@@ -362,8 +389,8 @@ def teach():
                 if not bad:
                     f.write(f"{name}\t{s}\t{t}\n")
             done += len(part)
-            hours = (time.time() - began) / 3600
-            if at % 250_000 == 0:
+            hours = (time.time() - STARTED) / 3600
+            if at % (5 * size) == 0:
                 print(f"{done} translated, {dropped} dropped, {hours * 60:.0f} min", flush=True)
             if hours > HOURS:
                 break
@@ -449,8 +476,9 @@ def student(name, device, tests, pair):
                 if getattr(attention, "layer_idx", None) is not None:
                     attention.layer_idx = i
 
-    ahead = [p for p in mounted("pairs.tsv.gz") if REVERSED is None or REVERSED not in str(p)]
-    paths = [p for p in ahead if f"mt-{pair.replace('-', '')}-pairs" in str(p)] or ahead
+    paths = [p for p in mounted("pairs.tsv.gz") if f"mt-{pair.replace('-', '')}-pairs" in str(p)]  # every shard
+    paths = paths or [p for p in mounted("pairs.tsv.gz") if REVERSED is None or REVERSED not in str(p)]
+    print(pair, label, "reads", *paths, flush=True)
     back = backwards(pair) if turned else []
     if not paths and not back:
         raise SystemExit("no pairs.tsv.gz: mount the teaching kernel")
@@ -468,7 +496,8 @@ def student(name, device, tests, pair):
     # worse than the published model on those: English -> Ukrainian lost 2.8 chrF points on them.
     if repeat:
         extra = human(pair)[: 200 if LIMIT else None] * repeat
-        rest = [(s, t) for s, t, k in zip(sources, targets, kinds) if k != "tatoeba"]
+        scarce, known = bool(SCARCE & set(pair.split("-"))), {s for s, _ in extra}
+        rest = [(s, t) for s, t, k in zip(sources, targets, kinds) if k != "tatoeba" or scarce and s not in known]
         if pair.endswith("-de"):
             wrong = lower_nouns([t for _, t in extra[: len(extra) // repeat]])
             before = len(rest)
@@ -592,7 +621,9 @@ def train():
     for pair in {p for _, p in jobs}:
         SRC, TGT = pair.split("-")
         everyday = tatoeba_tests()
-        tests[pair] = {"flores": flores("devtest"), "tatoeba": everyday[:2000], "flores-dev": flores("dev"), "tatoeba-dev": everyday[2000:3000]}
+        cut = 2000 if len(everyday) >= 2500 else len(everyday) * 4 // 5  # Catalan has about 1,500
+        tests[pair] = {"flores": flores("devtest"), "tatoeba": everyday[:cut], "flores-dev": flores("dev"),
+                       "tatoeba-dev": everyday[cut: cut + 1000]}
         if LIMIT:
             tests[pair] = {k: v[:LIMIT] for k, v in tests[pair].items()}
         (OUT / f"tests-{pair}.json").write_text(json.dumps(tests[pair], ensure_ascii=False))
