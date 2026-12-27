@@ -25,6 +25,31 @@
    "licence": "CC BY 4.0",
    "changed": "2024-08-12"
   },
+  "datasets/openslr/librispeech_asr": {
+   "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1",
+   "licence": "CC BY 4.0",
+   "changed": "2025-07-25"
+  },
+  "datasets/edinburghcstr/ami": {
+   "revision": "46f28f2503e2ec48f8867a84eef356c70476beab",
+   "licence": "CC BY 4.0",
+   "changed": "2026-01-13"
+  },
+  "datasets/distil-whisper/earnings22": {
+   "revision": "0a034f9ed86d33a3859d9025d3e621cf243773ab",
+   "licence": "CC BY-SA 4.0 (Rev's own licence of Earnings-22; this copy's card says CC BY 4.0): only listened to, as a test",
+   "changed": "2023-10-13"
+  },
+  "datasets/projecte-aina/parlament_parla_v3": {
+   "revision": "10743b326fd465ce3a5f38b17a0131d3b63a46b0",
+   "licence": "CC BY 4.0",
+   "changed": "2026-10-26"
+  },
+  "datasets/BSC-LT/distilled-catalan-youtube-speech": {
+   "revision": "85ac3a24f6167d400d99b271e9de74f3a5c7f3d8",
+   "licence": "MIT; the recordings are CC BY videos of YouTube: only listened to, as a test",
+   "changed": "2026-05-04"
+  },
   "datasets/bond005/podlodka_speech": {
    "revision": "4a9161485a70ea849ccaa54a72faa9bfc0a60627",
    "licence": "none stated: only listened to, as a test",
@@ -119,6 +144,16 @@
    "revision": "541d1f99c6b0c3cd0b11a95167540bb8edefd82b",
    "licence": "CC BY 4.0",
    "changed": "2026-08-05"
+  },
+  "nvidia/parakeet-tdt_ctc-110m": {
+   "revision": "431a349f3051ab85c22b9b7a2741b5fe77065665",
+   "licence": "CC BY 4.0",
+   "changed": "2025-02-18"
+  },
+  "projecte-aina/stt_ca-es_conformer_transducer_large": {
+   "revision": "1443963569fb64b5f24b758a6106b9279f9d4aed",
+   "licence": "CC BY 4.0",
+   "changed": "2026-10-26"
   },
   "kinit/parakeet-tdt-0.6b-v3-sk": {
    "revision": "cd1ee3b325b9140abcba7b83048f20ebcfffffad",

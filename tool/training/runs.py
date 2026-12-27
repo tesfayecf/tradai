@@ -66,6 +66,8 @@ def kind(script, settings):
     name = Path(script).name
     if "LIMIT" in settings:
         return "trial"
+    if name == "finetune_kaggle.py" and settings.get("STAGE") == "data":
+        return "data"
     if name in ("train_kaggle.py", "slovak_train_kaggle.py") or name == "finetune_kaggle.py" and "EVALUATE" not in settings \
             or name == "distill_kaggle.py" and "train" in settings.get("STAGE", "teach"):
         return "training"
