@@ -40,6 +40,11 @@
    "licence": "none stated: only listened to, as a test",
    "changed": "2025-02-20"
   },
+  "datasets/espnet/yodas3.1": {
+   "revision": "0f84863482334602de47c4bfe2ff8f0b1dd25a46",
+   "licence": "CC BY 3.0 (the recordings, given by their authors on YouTube; the collection is CC BY 4.0)",
+   "changed": "2026-12-04"
+  },
   "datasets/streams-sro/trepal": {
    "revision": "7618dcd3a88a81e6db53e72e7024a64b66503acb",
    "licence": "CC BY 4.0",
