@@ -170,6 +170,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0044 people talking behind the speaker](_agents/decisions/0044-recognizers-trained-with-people-talking-behind.md) | Training or releasing a recognizer (what it must be tested on), or changing the Dutch, Ukrainian or Italian one |
 | [0045 German ↔ English with three decoder layers](_agents/decisions/0045-german-and-english-with-three-decoder-layers.md) | Changing the German translation models, or making a base translation model smaller |
 | [0046 every training run is recorded](_agents/decisions/0046-every-training-run-is-recorded.md) | Training or measuring a model on Kaggle, changing `tool/kaggle.sh` or a `*_kaggle.py` script, or adding training data |
+| [0052 the phonemizer's data](_agents/decisions/0052-the-phonemizers-data-copied-by-our-own-code.md) | Upgrading `piper_phonemize`, or changing what the app does before its first screen |
 | [0053 Flutter's own widgets](_agents/decisions/0053-flutters-own-widgets-in-the-languages-of-the-app.md) | Using a widget of Flutter's that shows or speaks a text of its own, or adding a language |
 
 ### PRDs (`_agents/prds/`, immutable, historical)

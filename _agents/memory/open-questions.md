@@ -165,6 +165,14 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   direct models (`opus-mt-fr-es` and others) against the route through English for French, Spanish
   and German ([decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)).
 
+- **Models tidied once would load in about half the time (2026-12-27).** Loading is processor time that ONNX Runtime
+  spends on simplifying the graph, and follows the number of nodes, not the size: `tool/bench/first_tap.dart` waited 3.4 s for the
+  Slovak recognizer (69 MB) and 2.2 s for the English voice (19 MB), but 1.0 s for the English recognizer (131 MB), on the busy
+  development machine. Saved once with ONNX Runtime 1.32's basic optimizations and loaded again, the English voice took 0.41 instead of 0.81 s of
+  processor time with exactly the same sound, the Slovak encoder 0.79 instead of 1.47 s. Not done: it needs new files in a
+  release, a check of the texts of the recognizer, and that the ONNX Runtime of the app reads them; sherpa-onnx has no
+  setting for it. Nothing is measured on a phone.
+
 ## Unverified
 
 - **The quality pass of decision 0035 on a phone (2026-12-15).** Everything in [decision 0035](../decisions/0035-quality-over-speed-for-recognizers-and-translation.md) was measured on

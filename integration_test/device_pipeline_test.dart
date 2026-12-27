@@ -11,10 +11,10 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:piper_phonemize/piper_phonemize.dart' as piper;
 import 'package:tradai/catalog/catalog.dart';
 import 'package:tradai/catalog/pack_installer.dart';
 import 'package:tradai/core/platform/native_bridge.dart';
+import 'package:tradai/core/storage/espeak_data.dart';
 import 'package:tradai/pipeline/audio_utils.dart';
 import 'package:tradai/pipeline/listen_worker.dart';
 import 'package:tradai/pipeline/speak_worker.dart';
@@ -39,10 +39,12 @@ void main() {
         await installer.install(Catalog.pack(id));
         expect(installer.isInstalled(Catalog.pack(id)), isTrue, reason: id);
       }
-      final espeakDataDir = await piper.extractEspeakNgData();
+      final watch = Stopwatch()..start();
+      final espeakDataDir = await EspeakData(info.supportDir).folder;
+      final espeakMs = watch.elapsedMilliseconds;
 
       // Speak: English text to Spanish speech.
-      final watch = Stopwatch()..start();
+      watch.reset();
       final speak = await SpeakWorker.spawn(
         SpeakConfig(
           packsDir: info.packsDir,
@@ -128,7 +130,7 @@ void main() {
       // ignore: avoid_print
       print(
         'device pipeline: translation "$translation"; heard "$heard"; '
-        'speak load ${loadMs}ms, speak ${speakMs}ms, listen load '
+        'phonemizer data ${espeakMs}ms, speak load ${loadMs}ms, speak ${speakMs}ms, listen load '
         '${listenLoadMs}ms, recognize ${recognizeMs}ms for '
         '${(speech.length / 16000).toStringAsFixed(1)}s of speech',
       );
