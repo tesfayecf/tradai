@@ -99,9 +99,8 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **Some texts stay English whatever the interface language (2026-12-12).** The messages that the
   conversation, link and pack code write (errors that carry an exception's text, "The other phone
   could not translate this.", "Lost the connection to the other phone."), the titles of the packs in
-  the catalog, the text of the capture service's notification (`CaptureService.kt`) and Flutter's own
-  widgets (back button tooltip, text selection toolbar, the licences page). Translating the first
-  group needs typed problems in `lib/conversation/` and `lib/link/`.
+  the catalog, and the text of the capture service's notification (`CaptureService.kt`). Translating the
+  first group needs typed problems in `lib/conversation/` and `lib/link/`.
 - **Phone locale list (2026-12-12).** The interface follows the phone's primary locale only; with
   Japanese first and Spanish second in the phone's list it is English. Whether to use the first
   language of the list that the app has is not decided.

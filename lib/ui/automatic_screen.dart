@@ -11,6 +11,7 @@ import '../catalog/catalog.dart';
 import '../conversation/conversation_controller.dart';
 import '../core/storage/settings_store.dart';
 import 'conversation_view.dart';
+import 'large_text.dart';
 import 'mic_button.dart';
 import 'packs_screen.dart' show PacksScreen, megabytes;
 import 'strings/app_strings.dart';
@@ -93,7 +94,7 @@ class _AutomaticScreenState extends State<AutomaticScreen> {
     final services = AppScope.of(context);
     final strings = AppStrings.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(strings.automaticMode)),
+      appBar: AppBar(title: BarTitle(strings.automaticMode)),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: Listenable.merge([
@@ -137,7 +138,16 @@ class _AutomaticScreenState extends State<AutomaticScreen> {
             final empty = controller.turns.isEmpty && !controller.hearing;
             return Column(
               children: [
-                _Mappings(settings: services.settings),
+                // Three languages in large text would leave no room for the
+                // conversation: they scroll within 40 % of the screen.
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+                  ),
+                  child: SingleChildScrollView(
+                    child: _Mappings(settings: services.settings),
+                  ),
+                ),
                 Expanded(
                   child:
                       notice ??
@@ -174,7 +184,6 @@ class _Mappings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final mappings = settings.value.mappings;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -185,52 +194,38 @@ class _Mappings extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (final (i, m) in mappings.indexed)
-                Row(
-                  children: [
-                    Expanded(
-                      child: _LanguageMenu(
-                        tooltip: strings.spokenLanguage,
-                        selected: m.from,
-                        codes: [
-                          for (final l in Catalog.languages)
-                            if (l.code == m.from ||
-                                !mappings.any((o) => o.from == l.code))
-                              l.code,
-                        ],
-                        onSelected: (code) =>
-                            _set(changeMapping(mappings, i, from: code)),
-                      ),
+                _MappingRow(
+                  from: _LanguageMenu(
+                    tooltip: strings.spokenLanguage,
+                    selected: m.from,
+                    codes: [
+                      for (final l in Catalog.languages)
+                        if (l.code == m.from ||
+                            !mappings.any((o) => o.from == l.code))
+                          l.code,
+                    ],
+                    onSelected: (code) =>
+                        _set(changeMapping(mappings, i, from: code)),
+                  ),
+                  to: _LanguageMenu(
+                    tooltip: strings.translatedInto,
+                    selected: m.to,
+                    codes: [
+                      for (final l in Catalog.languages)
+                        if (l.code != m.from) l.code,
+                    ],
+                    onSelected: (code) =>
+                        _set(changeMapping(mappings, i, to: code)),
+                  ),
+                  remove: IconButton(
+                    tooltip: strings.removeLanguage(
+                      strings.languageName(m.from),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Icon(
-                        Icons.arrow_forward,
-                        size: 20,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    Expanded(
-                      child: _LanguageMenu(
-                        tooltip: strings.translatedInto,
-                        selected: m.to,
-                        codes: [
-                          for (final l in Catalog.languages)
-                            if (l.code != m.from) l.code,
-                        ],
-                        onSelected: (code) =>
-                            _set(changeMapping(mappings, i, to: code)),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: strings.removeLanguage(
-                        strings.languageName(m.from),
-                      ),
-                      icon: const Icon(Icons.close, size: 20),
-                      onPressed: mappings.length == 1
-                          ? null
-                          : () => _set([...mappings]..removeAt(i)),
-                    ),
-                  ],
+                    icon: const Icon(Icons.close, size: 20),
+                    onPressed: mappings.length == 1
+                        ? null
+                        : () => _set([...mappings]..removeAt(i)),
+                  ),
                 ),
               if (mappings.length < LanguageMapping.max)
                 TextButton.icon(
@@ -242,6 +237,52 @@ class _Mappings extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// One language and what it is translated into: side by side, or one below
+/// the other when large text would cut the names off.
+class _MappingRow extends StatelessWidget {
+  const _MappingRow({
+    required this.from,
+    required this.to,
+    required this.remove,
+  });
+
+  final Widget from;
+  final Widget to;
+  final Widget remove;
+
+  @override
+  Widget build(BuildContext context) {
+    final arrow = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Icon(
+        Icons.arrow_forward,
+        size: 20,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
+    return Row(
+      children: hasLargeText(context)
+          ? [
+              Expanded(
+                child: Column(
+                  children: [
+                    from,
+                    Row(
+                      children: [
+                        arrow,
+                        Expanded(child: to),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              remove,
+            ]
+          : [Expanded(child: from), arrow, Expanded(child: to), remove],
     );
   }
 }
@@ -276,10 +317,14 @@ class _LanguageMenu extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text(
-                strings.languageName(selected),
-                style: theme.textTheme.titleMedium,
-                overflow: TextOverflow.ellipsis,
+              // A long name gets smaller instead of losing its end.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  strings.languageName(selected),
+                  style: theme.textTheme.titleMedium,
+                ),
               ),
             ),
             Icon(
