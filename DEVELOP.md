@@ -63,7 +63,7 @@ the helper, which sets the `TRADAI_*` environment variables the tests read:
 
 ```bash
 dart run tool/fetch_packs.dart models/tradai-packs vad-silero-v5 asr-en-2 asr-es-2 asr-fr-2 asr-de-2 voice-en-3 voice-en-male-2 voice-es-3 voice-fr-2 voice-fr-male-2 voice-de-2 voice-de-female-2 voice-ca-male \
-  mt-en-es-2 mt-es-en-2 mt-en-fr mt-fr-en mt-en-de mt-de-en \
+  mt-en-es-2 mt-es-en-2 mt-en-fr mt-fr-en mt-en-de-2 mt-de-en-2 \
   asr-ca asr-sk punct-romance voice-ca-3 voice-sk-2 mt-en-ca mt-ca-en mt-es-ca mt-ca-es mt-en-sk mt-sk-en mt-sk-es
 dart run tool/fetch_packs.dart models/tradai-packs asr-nemotron-3.5-streaming   # optional, 475 MB
 tool/model_tests.sh models/tradai-packs                                         # all tests
@@ -259,6 +259,10 @@ py tool/opus_mt/export.py $PWD/blend/es-en raw/mt-es-en
 py tool/opus_mt/trim.py raw/mt-es-en out6/mt-es-en tool/opus_mt/used_pieces.json es-en
 # English to Spanish, the trained weights as they are (a tiny model has no rows to cut):
 py tool/opus_mt/export.py $PWD/models/kaggle/mt-enes-1/tiny-human2 out6/mt-en-es
+# English and German, three decoder layers (decision 0045):
+py tool/opus_mt/export.py $PWD/models/kaggle/mt-de-2/short3 raw/mt-en-de
+py tool/opus_mt/export.py $PWD/models/kaggle/mt-de-2/de-en-short3 raw/mt-de-en
+for p in en-de de-en; do py tool/opus_mt/trim.py raw/mt-$p out6/mt-$p tool/opus_mt/used_pieces.json $p; done
 ```
 
 `export.py` converts the model with opset 14 into an encoder and a merged decoder (the first step
@@ -279,7 +283,7 @@ py tool/opus_mt/reference.py out/mt-en-es "Hello, how are you today?"
 ```
 
 Upload the files as assets of their release, each named `opus-mt-<pair>.<file>`, which is what
-`_ownMtPack` in `lib/catalog/catalog.dart` downloads (`models-5` for the base models and `models-6` for Spanish to English, with a
+`_ownMtPack` in `lib/catalog/catalog.dart` downloads (`models-5` for the base models and `models-6` for Spanish to English and both ways of German, with a
 `target_vocab.json`; of the tiny ones `models-6` for English to Spanish, `models-2` for the others of English, Spanish and Catalan, `models-3` for the rest), and
 put the file sizes in the catalog.
 A release's assets never change once an app version uses them: new exports go into a new release.
@@ -382,8 +386,8 @@ the files, and to say what was modified. Each release of our own exports therefo
 model files, `LICENSE-<name>.txt` (the verbatim licence text) and `NOTICE.md` (the original model, its
 author, source, revision and licence, and what we changed). The files are in `tool/licences/`, kept
 with the export scripts because they describe what those scripts do: the two licence texts at the top
-(`LICENSE-Apache-2.0.txt` for `models-2`, `models-3`, `models-6`, `punct-1`, `lang-1` and `lang-2`, `LICENSE-CC-BY-4.0.txt` for `asr-1`
-to `asr-6`, both for `models-4` and `models-5`, whose `opus-mt-en-de` is CC BY 4.0, with `SHA256SUMS`) and a
+(`LICENSE-Apache-2.0.txt` for `models-2`, `models-3`, `punct-1`, `lang-1` and `lang-2`, `LICENSE-CC-BY-4.0.txt` for `asr-1`
+to `asr-6`, both for `models-4` to `models-6`, whose `opus-mt-en-de` is CC BY 4.0, with `SHA256SUMS`) and a
 `NOTICE.md` in a folder named after each release. Change a `NOTICE.md` when an
 export script changes what it does, and add one for every new release of our own exports.
 

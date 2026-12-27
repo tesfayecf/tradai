@@ -77,7 +77,7 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
   inputs. English, Spanish, Catalan, French, German, Italian, Dutch and Russian use the tiny Opus-MT
   models (35 MB per direction), Slovak, Ukrainian and the direct pairs other than Catalan ↔ Spanish
   the base ones (about 100 MB), and so do Spanish → English and English ↔ German, which translate
-  2.3 to 3.2 chrF points better with them; English → Ukrainian, Spanish → English and the tiny English → Spanish are trained further by us; all are exported by us and hosted as GitHub release assets
+  2.3 to 3.2 chrF points better with them; English → Ukrainian, Spanish → English, the tiny English → Spanish and, with half of the decoder's layers, English ↔ German are trained further by us; all are exported by us and hosted as GitHub release assets
   ([decisions 0015](_agents/decisions/0015-faster-translation.md),
   [0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md),
   [0035](_agents/decisions/0035-quality-over-speed-for-recognizers-and-translation.md) and
@@ -298,4 +298,4 @@ and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tes
 0037 an automatic mode that finds out the language, 0038 its language identifier trained further, 0039 silence around every offline decode,
 0040 base translation models without the words they never use, 0041 Dutch, Ukrainian and Italian recognizers trained further,
 0042 translation models trained further, 0043 Spanish ↔ English trained further at the same size,
-0044 recognizers trained with people talking behind the speaker.
+0044 recognizers trained with people talking behind the speaker, 0045 German ↔ English with three of the six decoder layers.
