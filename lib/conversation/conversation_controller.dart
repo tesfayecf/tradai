@@ -89,6 +89,21 @@ class ConversationProblem {
   final String message;
 }
 
+/// The sentence of a turn's translation that is being spoken.
+class SpokenSentence {
+  /// Creates the sentence.
+  const SpokenSentence(this.turn, this.sentence, this.length);
+
+  /// The turn.
+  final Turn turn;
+
+  /// Which of [Turn.translations] it is.
+  final int sentence;
+
+  /// How long the voice needs for it.
+  final Duration length;
+}
+
 /// Creates the speak engine.
 typedef SpeakEngineFactory = Future<SpeakEngine> Function();
 
@@ -227,6 +242,7 @@ class ConversationController extends ChangeNotifier {
   Timer? _notHeardTimer;
   Timer? _handedOverTimer;
   Side? _playingSpeaker;
+  SpokenSentence? _spoken;
   ConversationProblem? _problem;
   final ValueNotifier<double> _level = ValueNotifier(0);
   String? _lastError;
@@ -318,6 +334,13 @@ class ConversationController extends ChangeNotifier {
 
   /// Whether translated audio is playing (or about to continue).
   bool get speaking => _speaking;
+
+  /// The sentence being spoken; between two sentences, the last one. Null
+  /// when nothing is spoken.
+  SpokenSentence? get spoken => _spoken;
+
+  /// The side the app speaks to; null when nothing is spoken.
+  Side? get spokenTo => _spoken?.turn.speaker.other;
 
   /// Whether the active side is talking right now (voice detected, the
   /// utterance not ended yet).
@@ -445,7 +468,13 @@ class ConversationController extends ChangeNotifier {
     if (clips == null || clips.isEmpty) return;
     for (final clip in clips) {
       _clips.add(
-        _Clip(clip.turnId, clip.samples, clip.sampleRate, replay: true),
+        _Clip(
+          clip.turnId,
+          clip.sentence,
+          clip.samples,
+          clip.sampleRate,
+          replay: true,
+        ),
       );
     }
     unawaited(_pump());
@@ -569,6 +598,7 @@ class ConversationController extends ChangeNotifier {
       _clipsLeft.clear();
       _speaking = false;
       _playingSpeaker = null;
+      _spoken = null;
       _tellAloud(false);
       _notify();
       await _audio.stopPlayback();
@@ -1421,13 +1451,13 @@ class ConversationController extends ChangeNotifier {
         turn.translations[index] = translation;
         _reportHeard(turn);
         _notify();
-      case SpeakAudio(:final samples, :final sampleRate):
+      case SpeakAudio(:final index, :final samples, :final sampleRate):
         if (turn == null) return;
         // Muted since the request was made: only the text is wanted.
         if (isMuted(turn.speaker.other)) return;
         turn.status = TurnStatus.speaking;
         _clipsLeft[id] = (_clipsLeft[id] ?? 0) + 1;
-        final clip = _Clip(id, samples, sampleRate);
+        final clip = _Clip(id, index, samples, sampleRate);
         _clips.add(clip);
         _keepForReplay(clip);
         _notify();
@@ -1492,7 +1522,12 @@ class ConversationController extends ChangeNotifier {
     try {
       while (_clips.isNotEmpty) {
         final clip = _clips.removeFirst();
-        if (!clip.replay) _playingSpeaker = _turnsById[clip.turnId]?.speaker;
+        final turn = _turnsById[clip.turnId];
+        if (!clip.replay) _playingSpeaker = turn?.speaker;
+        _spoken = turn == null
+            ? null
+            : SpokenSentence(turn, clip.sentence, clip.length);
+        _notify();
         // Each clip renews it: the partner's phone forgets it after a while.
         if (!_route.headphones) _tellAloud(true);
         try {
@@ -1543,6 +1578,7 @@ class ConversationController extends ChangeNotifier {
     _speaking = false;
     final spoke = _playingSpeaker;
     _playingSpeaker = null;
+    _spoken = null;
     _tellAloud(false);
     _notify();
     _handOver(spoke);
@@ -1636,14 +1672,22 @@ class ConversationController extends ChangeNotifier {
 class _Clip {
   const _Clip(
     this.turnId,
+    this.sentence,
     this.samples,
     this.sampleRate, {
     this.replay = false,
   });
 
   final int turnId;
+
+  /// Which of the turn's translations it says.
+  final int sentence;
   final Float32List samples;
   final int sampleRate;
+
+  Duration get length => Duration(
+    microseconds: samples.length * Duration.microsecondsPerSecond ~/ sampleRate,
+  );
 
   /// Played again on request: it does not count towards the turn's
   /// progress and does not hand the turn over.

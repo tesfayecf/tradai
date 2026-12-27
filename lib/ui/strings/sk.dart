@@ -97,6 +97,10 @@ class SlovakStrings extends AppStrings {
   @override
   String get micStopSpeaking => 'Zastaviť hlas';
 
+  // The two halves, the menu between them and how the app looks.
+  @override
+  String get partnerHears => 'Druhá osoba počuje vaše slová';
+
   @override
   String get interfaceLanguage => 'Jazyk rozhrania';
   @override

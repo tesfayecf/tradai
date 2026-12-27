@@ -97,6 +97,10 @@ class SpanishStrings extends AppStrings {
   @override
   String get micStopSpeaking => 'Parar la voz';
 
+  // The two halves, the menu between them and how the app looks.
+  @override
+  String get partnerHears => 'La otra persona oye tus palabras';
+
   @override
   String get interfaceLanguage => 'Idioma de la interfaz';
   @override

@@ -189,6 +189,11 @@ abstract class AppStrings {
   /// The button stops the spoken translation.
   String get micStopSpeaking;
 
+  // The two halves, the menu between them and how the app looks.
+
+  /// What this person said is being spoken to the other one.
+  String get partnerHears;
+
   // Settings.
 
   /// The setting for the language of the interface.

@@ -84,7 +84,7 @@ class _MiddleBar extends StatelessWidget {
     final strings = AppStrings.of(context);
     // A small pill between the two halves, out of the way of both people.
     return SizedBox(
-      height: 56,
+      height: 48,
       child: Center(
         child: Material(
           color: theme.colorScheme.surfaceContainerHigh,

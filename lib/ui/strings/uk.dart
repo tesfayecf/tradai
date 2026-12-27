@@ -96,6 +96,10 @@ class UkrainianStrings extends AppStrings {
   @override
   String get micStopSpeaking => 'Зупинити голос';
 
+  // The two halves, the menu between them and how the app looks.
+  @override
+  String get partnerHears => 'Співрозмовник чує ваші слова';
+
   @override
   String get interfaceLanguage => 'Мова інтерфейсу';
   @override

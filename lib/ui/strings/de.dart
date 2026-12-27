@@ -96,6 +96,10 @@ class GermanStrings extends AppStrings {
   @override
   String get micStopSpeaking => 'Wiedergabe stoppen';
 
+  // The two halves, the menu between them and how the app looks.
+  @override
+  String get partnerHears => 'Die andere Person hört Ihre Worte';
+
   @override
   String get interfaceLanguage => 'Sprache der Oberfläche';
   @override

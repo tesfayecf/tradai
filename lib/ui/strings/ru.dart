@@ -97,6 +97,10 @@ class RussianStrings extends AppStrings {
   @override
   String get micStopSpeaking => 'Остановить голос';
 
+  // The two halves, the menu between them and how the app looks.
+  @override
+  String get partnerHears => 'Собеседник слышит ваши слова';
+
   @override
   String get interfaceLanguage => 'Язык интерфейса';
   @override

@@ -465,6 +465,40 @@ void main() {
       },
     );
 
+    test('says which sentence is spoken, how long it is and to whom', () async {
+      await say();
+      expect(controller.spokenTo, isNull);
+      speak
+        ..sentence(0, 0, 'One.', 'Uno.')
+        ..audio(0, 0, 22050)
+        ..sentence(0, 1, 'Two.', 'Dos.')
+        ..audio(0, 1, 2 * 22050)
+        ..done(0);
+      await settle();
+      expect(controller.spokenTo, Side.bottom);
+      expect(controller.spoken!.turn, controller.turns.single);
+      expect(controller.spoken!.sentence, 0);
+      expect(controller.spoken!.length, const Duration(seconds: 1));
+
+      audio.plays.last.complete(true);
+      await settle();
+      expect(controller.spoken!.sentence, 1);
+      expect(controller.spoken!.length, const Duration(seconds: 2));
+
+      audio.plays.last.complete(true);
+      await settle();
+      expect(controller.spoken, isNull);
+      expect(controller.spokenTo, isNull);
+
+      // Played again, it is for the same person.
+      controller.replay(controller.turns.single);
+      await settle();
+      expect(controller.spokenTo, Side.bottom);
+      expect(controller.spoken!.sentence, 0);
+      await controller.stopSpeaking();
+      expect(controller.spokenTo, isNull);
+    });
+
     test('a request that ends without audio does not set speaking', () async {
       await say();
       speak.done(0);
