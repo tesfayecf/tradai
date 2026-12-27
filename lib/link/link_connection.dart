@@ -175,7 +175,6 @@ class LinkConnection {
     required LinkTimeouts timeouts,
   }) : _channel = SecureChannel(keys),
        _timeouts = timeouts {
-    _clock.start();
     _pinger = Timer.periodic(timeouts.ping, (_) => _tick());
     // May deliver frames that already arrived, or the end, at once.
     _reader.deliver(_onFrame, () => _finish(LinkEnd.closed));
@@ -294,8 +293,11 @@ class LinkConnection {
   final _FrameReader _reader;
   final SecureChannel _channel;
   final LinkTimeouts _timeouts;
-  final Stopwatch _clock = Stopwatch();
-  Duration _lastHeard = Duration.zero;
+
+  /// Pings sent since something arrived. Counted, not timed: a phone that
+  /// slept has not listened meanwhile, and what the other one sent is still
+  /// waiting to be read.
+  int _unheard = 0;
   late final Timer _pinger;
 
   /// The other phone.
@@ -396,7 +398,7 @@ class LinkConnection {
 
   void _onFrame(Uint8List frame) {
     if (_ended.isCompleted) return;
-    _lastHeard = _clock.elapsed;
+    _unheard = 0;
     final Map<String, Object?> json;
     try {
       json = decodeJsonFrame(_channel.open(frame));
@@ -422,7 +424,7 @@ class LinkConnection {
   }
 
   void _tick() {
-    if (_clock.elapsed - _lastHeard > _timeouts.silence) {
+    if (_timeouts.ping * ++_unheard > _timeouts.silence) {
       _finish(LinkEnd.timeout);
       return;
     }
