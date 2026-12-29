@@ -23,9 +23,9 @@ class PivotTranslator {
   static const String pivotLanguage = 'en';
 
   /// The directions whose model gets the text as it was heard: they had no
-  /// scraps to cure, and long sentences without a mark lost from [asSentence]
+  /// scraps to cure, and sentences without a mark lost from [asSentence]
   /// (decision 0054).
-  static const Set<(String, String)> asHeard = {('uk', 'ru')};
+  static const Set<(String, String)> asHeard = {('uk', 'ru'), ('it', 'en')};
 
   /// Returns the translator for the direction [from] to [to].
   final Translator Function(String from, String to) directionFor;

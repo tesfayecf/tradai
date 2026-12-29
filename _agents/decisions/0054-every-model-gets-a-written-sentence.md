@@ -37,8 +37,9 @@ Catalan with Slovak goes through English, so both directions have it.
 
 1. **`PivotTranslator` gives every model its text in the form of a written sentence** (`asSentence`,
    `lib/pipeline/translation/sentence_form.dart`): a capital letter at the start and a full stop at the end, if they are missing, on both legs
-   of a route through English. A quotation mark without its other half goes. **Only Ukrainian → Russian gets the text as it was heard**
-   (`PivotTranslator.asHeard`): it had no scraps, and long sentences without a mark got worse (−1.9 [−3.1, −0.9] chrF).
+   of a route through English. A quotation mark without its other half goes. **Only Ukrainian → Russian and Italian → English get the text
+   as it was heard** (`PivotTranslator.asHeard`): they had no scraps, and sentences without a mark got worse (long ones from Ukrainian −1.9 [−3.1, −0.9] chrF, everyday ones
+   from Italian −1.3 [−2.5, −0.3]).
 2. **Byte codes become the letters they stand for** (`restoreByteCodes`, `marian_translator.dart`), in every model's answer.
 3. **An answer without any word, or with a sign that nobody says and the text does not have** (`→`, `≥`, `{`, `♪`, `✔`, `0x`: `isScrap`), **is tried once more**
    with the text in another form (`otherForm`): curly quotation marks and long dashes as plain ones, or, for up to four words, the bare fragment instead of
@@ -77,12 +78,12 @@ bootstrap 95 % interval. The last one counts answers with a figure, a sign or a 
 | Ukrainian → English | 97/98 | +0.2 [−0.9, +1.4] | +8.9 [+6.9, +10.5] | 15 → 3 |
 | English → Russian | 99/99 | +0.2 [−1.0, +1.3] | not measured | 7 → 0 |
 | Russian → English | 100/100 | +0.4 [−0.5, +1.7] | not measured | 9 → 0 |
-| English → French | 99/99 | −0.3 [−1.1, +0.4] | not measured | 3 → 0 |
+| English → French | 99/99 | −0.3 [−1.1, +0.4] | +0.2 [−0.7, +1.2] | 3 → 0 |
 | French → English | 96/96 | +0.4 [−0.3, +1.1] | +0.7 [−0.2, +1.6] | 1 → 0 |
-| English → Italian | 98/99 | +0.3 [−0.4, +1.1] | not measured | 1 → 0 |
-| Italian → English | 100/100 | −0.3 [−1.1, +0.5] | not measured | 0 → 0 |
+| English → Italian | 98/99 | +0.3 [−0.4, +1.1] | +0.4 [−0.7, +1.4] | 1 → 0 |
+| Italian → English (left as heard) | 100/100 | (−0.3 [−1.1, +0.5]) | (−0.9 [−2.1, +0.4]) | 0 → 0 |
 | English → Dutch | 98/99 | +0.7 [+0.0, +1.5] | not measured | 0 → 0 |
-| Dutch → English | 98/98 | +0.1 [−0.8, +0.9] | not measured | 2 → 0 |
+| Dutch → English | 98/98 | +0.1 [−0.8, +0.9] | +0.2 [−0.7, +1.2] | 2 → 0 |
 | German → Ukrainian | 99/99 | +1.2 [−0.7, +2.8] | +3.6 [+2.1, +5.1] | 0 → 1 |
 | Spanish → Ukrainian | 95/95 | −1.5 [−2.9, −0.2] | +4.9 [+3.2, +6.6] | 2 → 0 |
 | Dutch → Ukrainian | 98/98 | +0.7 [−0.5, +1.9] | +3.2 [+1.6, +4.9] | 7 → 4 |
@@ -100,7 +101,7 @@ bootstrap 95 % interval. The last one counts answers with a figure, a sign or a 
 
 - **Whole sentences do not change**, except where the answer had a sign or a code (14 of 3,147 in the direct pairs). On the routes through English 10 of 492 changed, most of
   them where the English in the middle had no mark.
-- **Everyday text without marks is translated better or as well**, by up to 8.9 chrF. When only the last mark is missing, English → Catalan loses a little (−0.7 [−1.4, −0.0]); it stays in,
+- **Everyday text without marks is translated better or as well**, by up to 8.9 chrF, in the 28 direct pairs measured on it (Dutch and Russian from and to English were not) but the two left out. When only the last mark is missing, English → Catalan loses a little (−0.7 [−1.4, −0.0]); it stays in,
   because its single words gain far more (19 of 1,000 were empty, now none) and English speech comes with its marks. Long written sentences in lower case stay the same but for two: Russian →
   Ukrainian and Spanish → Ukrainian lose 2.4 and 1.5 chrF, and gain 3.4 and 4.9 on everyday ones, which is what the app hears.
 - **Single words too.** The 184 one-word sentences among them: 60.1 → 67.2 (+7.2 [+2.6, +11.9]) before and after. "Cool" was "fresco" in Spanish and is "Genial.", as its translator
@@ -122,7 +123,7 @@ bootstrap 95 % interval. The last one counts answers with a figure, a sign or a 
 - **Taking the added full stop out of the answer:** a single word now comes back with one ("Sí."), where most answers had none. That is what every recognizer that writes marks already
   gives, it is right for a whole sentence whose mark was lost, and taking it away would break "8 p.m.".
 - **The bare word first, and the sentence form only when the answer is a scrap:** 60.1 → 61.0 on the one-word sentences instead of 67.2.
-- **Only for Slovak:** the other base models and the Catalan ones have the fault too, Ukrainian above all, and all pairs but one gain or stay as they are.
+- **Only for Slovak:** the other base models and the Catalan ones have the fault too, Ukrainian above all, and all pairs but the two left out gain or stay about as they are.
 - **New models:** training on bare words would work as well, but the fault is in packs people already have.
 
 ## Consequences
