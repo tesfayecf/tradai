@@ -1,6 +1,6 @@
 # 0056: A Spanish recognizer from the version under CC BY 4.0
 
-- **Status:** Proposed: it waits for the owner's approval
+- **Status:** Accepted
 - **Date:** 2026-12-29
 
 ## Context
