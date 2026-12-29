@@ -54,13 +54,17 @@ const _progressInterval = Duration(milliseconds: 100);
 
 /// Downloads [url] to [dest].
 ///
-/// The bytes are written to `<dest>.part`. If that file exists, the download
-/// resumes with a `Range` request; a server that answers `200` instead of
-/// `206` makes it restart from zero. When exactly [expectedBytes] have been
-/// received the `.part` file is renamed to [dest]. A wrong size deletes the
-/// `.part` file and throws [DownloadException]. After a network failure the
-/// `.part` file stays, so the next call resumes. If [dest] already has
-/// [expectedBytes] bytes nothing is downloaded.
+/// The bytes are written to `<dest>.<expectedBytes>.part`. If that file exists,
+/// the download resumes with a `Range` request; a server that answers `200`
+/// instead of `206` makes it restart from zero. When exactly [expectedBytes]
+/// have been received the `.part` file is renamed to [dest]. A wrong size
+/// deletes the `.part` file and throws [DownloadException]. After a network
+/// failure the `.part` file stays, so the next call resumes. If [dest] already
+/// has [expectedBytes] bytes nothing is downloaded.
+///
+/// The size is in the name because it tells the versions of a pack's file
+/// apart (see `PackInstaller`): what is left of an older version is deleted,
+/// not continued with the bytes of the new one.
 ///
 /// Redirects (also to another host, as GitHub releases and Hugging Face do)
 /// are followed. [onProgress] is called at most ten times per second and once
@@ -86,7 +90,8 @@ Future<void> downloadFile(
     return;
   }
   await dest.parent.create(recursive: true);
-  final part = File('${dest.path}.part');
+  final part = File('${dest.path}.$expectedBytes.part');
+  await _deleteOtherParts(dest, part);
   final http = client ?? HttpClient();
   try {
     await _download(
@@ -103,6 +108,19 @@ Future<void> downloadFile(
     );
   } finally {
     if (client == null) http.close(force: true);
+  }
+}
+
+/// Deletes the partial downloads of [dest] other than [part]: those of another
+/// size, and the `<dest>.part` that app versions before 0.6.1 wrote.
+Future<void> _deleteOtherParts(File dest, File part) async {
+  await for (final entity in dest.parent.list(followLinks: false)) {
+    if (entity is File &&
+        entity.path != part.path &&
+        entity.path.startsWith('${dest.path}.') &&
+        entity.path.endsWith('.part')) {
+      await entity.delete();
+    }
   }
 }
 

@@ -306,6 +306,31 @@ void main() {
       });
     }
 
+    test('letters the Catalan models spell in byte codes come out as '
+        'letters', () {
+      for (final (pair, text, expected) in [
+        ('en-ca', 'Obviously.', 'Òbviament.'),
+        (
+          'ca-es',
+          'Les Illes de l\'Àfrica Oriental es troben a l\'Oceà Índic davant '
+              'la costa oriental de l\'Àfrica.',
+          'Las Islas del África Oriental se encuentran en el Océano Índico '
+              'frente a la costa oriental de África.',
+        ),
+        (
+          'ca-en',
+          'El torneig anual més important d\'aquest esport té lloc al '
+              'desembre als camps de polo de Las Cañitas.',
+          'The most important annual tournament of this sport takes place in '
+              'December in the polo fields of Las Cañitas.',
+        ),
+      ]) {
+        final translator = MarianTranslator('$root/${_packId(pair)}', ort);
+        expect(translator.translate(text), expected);
+        translator.dispose();
+      }
+    });
+
     test('reports the model size and works through the interface', () {
       final dir = '$root/${_packId('en-es')}';
       final translator = MarianTranslator(dir, ort);

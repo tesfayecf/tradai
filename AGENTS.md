@@ -166,6 +166,13 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0040 base translation models without unused words](_agents/decisions/0040-base-translation-models-without-the-words-they-never-use.md) | Exporting, trimming or replacing a base translation model, or its word lists |
 | [0041 Dutch, Ukrainian and Italian trained further](_agents/decisions/0041-dutch-ukrainian-and-italian-recognizers-trained-further.md) | Training a recognizer further, choosing its training or test recordings, or changing the Dutch, Ukrainian or Italian recognizer |
 | [0042 translation models trained further](_agents/decisions/0042-translation-models-trained-further.md) | Training a translation model further, choosing its teacher, its text or its tests, or changing the English → Ukrainian model |
+| [0043 Spanish ↔ English trained further](_agents/decisions/0043-spanish-and-english-trained-further.md) | Changing the Spanish–English models, or releasing any model retrained at the same size (it needs a new pack id) |
+| [0044 people talking behind the speaker](_agents/decisions/0044-recognizers-trained-with-people-talking-behind.md) | Training or releasing a recognizer (what it must be tested on), or changing the Dutch, Ukrainian or Italian one |
+| [0045 German ↔ English with three decoder layers](_agents/decisions/0045-german-and-english-with-three-decoder-layers.md) | Changing the German translation models, or making a base translation model smaller |
+| [0046 every training run is recorded](_agents/decisions/0046-every-training-run-is-recorded.md) | Training or measuring a model on Kaggle, changing `tool/kaggle.sh` or a `*_kaggle.py` script, or adding training data |
+| [0054 every model gets a written sentence](_agents/decisions/0054-every-model-gets-a-written-sentence.md) | Changing what text goes into a translation model, the sentence splitter, or testing a translation model |
+| [0055 German recognizer with rehearsal](_agents/decisions/0055-a-german-recognizer-that-rehearses-what-it-knew.md) | Training a recognizer that NVIDIA trained on data we lack, or changing the German one |
+| [0056 Spanish recognizer under CC BY 4.0](_agents/decisions/0056-a-spanish-recognizer-from-the-version-under-cc-by.md) | Changing the Spanish recognizer, or taking a model from somebody else's conversion |
 | [0058 the icon](_agents/decisions/0058-the-icon-is-one-voice-across-the-line.md) | Changing the launcher icon, the notification icon, the brand colours or the Play images |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
