@@ -264,6 +264,14 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   `asr-nl-2`, released with app 0.6.0, was worse among people than the model it replaced (+17.4 points), and `asr-it-2` slightly (+5.4). Trained
   with people talking behind the speaker, Dutch, Ukrainian and Italian got far better ([decision 0044](../decisions/0044-recognizers-trained-with-people-talking-behind.md)); the other
   recognizers have not had that training yet.
+- **The tiny models lose accented capitals (2026-12-27).** Their word lists have no piece for most of them, nor for "€": English → Spanish lacks
+  Á, É, Í, Ó, Ú and Ñ, those to Catalan À, È, Í, Ò, Ú and Ç, and French, Italian, Dutch and Russian some too. The model answers with the unknown
+  word, which the app drops: "África" can come out as "frica" (5 of the 1,012 FLORES sentences from English to Spanish, 5 to Catalan, about 14 from Spanish to
+  Catalan). The Catalan models often spell the letter in byte codes instead, which the app now reads
+  ([decision 0054](../decisions/0054-every-model-gets-a-written-sentence.md)). Not tried: forbidding the unknown word in the decoder, as Marian itself
+  does by default, or sentences with such letters when a tiny model is trained further.
+- **The Slovak recognizer makes up figures when people talk behind the speaker (2026-12-27).** 8 and 10 of 200 clips at 10 and 5 dB had a figure
+  nobody said ("Každý rok napríklad 4."), 0 of 1,000 clean, quiet, noisy or single-word clips and none of 19 noises. It is also the only recognizer that writes figures at all.
 - **Slovak needs another kind of recognizer (2026-12-27).** The streaming one writes down people nearby more than those that hear the whole
   utterance (38 % word errors at −10 dB). A small FastConformer taught Slovak from NVIDIA's Croatian one, 6 hours on a T4 with 88 hours of
   speech (`tool/nemo/slovak_train_kaggle.py`), makes 19.9 % on FLEURS and 15.9 % on VoxPopuli, against 10.2 and 9.2 % for today's: not used.

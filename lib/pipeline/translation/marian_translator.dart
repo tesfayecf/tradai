@@ -284,7 +284,7 @@ String? trimRepeatedTail(String text, {int minUnit = 4}) {
 ///
 /// The published Catalan models learnt from text in which another program had
 /// left such codes, and spell letters they have no word piece for that way
-/// (decision 0053). Bytes that make no letter, as when the answer was cut in
+/// (decision 0054). Bytes that make no letter, as when the answer was cut in
 /// the middle of one, are dropped.
 String restoreByteCodes(String text) => text.replaceAllMapped(
   _byteCodes,

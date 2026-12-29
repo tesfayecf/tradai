@@ -8,7 +8,7 @@ import 'package:tradai/pipeline/translation/translator.dart';
 
 /// Words a person says alone or a recognizer cuts off, as it writes them, that
 /// the base models answered with figures and signs from the tables they learnt
-/// from (`no` → `4.`, `kým` → `≥ 100.000 a < 200.000`; decision 0053).
+/// from (`no` → `4.`, `kým` → `≥ 100.000 a < 200.000`; decision 0054).
 const Map<(String, String), List<String>> _fragments = {
   ('sk', 'en'): ['na', 'mi', 'neho', 'nej', 'ňou'],
   ('en', 'sk'): ['trying', 'difference'],

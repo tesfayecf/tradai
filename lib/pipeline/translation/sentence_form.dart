@@ -14,7 +14,7 @@ const String _closers = '"\'“”’»)] ';
 /// The Opus-MT models learnt from written text, where a bare `no` or `kým` is
 /// a cell of a table: the base models answered such words with memorized
 /// figures (`4.`, `≥ 100.000 a < 200.000`), and `No.` and `Kým.` with their
-/// translation (decision 0053). Recognizers leave out the capital, the mark or
+/// translation (decision 0054). Recognizers leave out the capital, the mark or
 /// both when a person says a word or two or stops in the middle.
 ///
 /// A comma or a dash at the end becomes the full stop, and a quotation mark
