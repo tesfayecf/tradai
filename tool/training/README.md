@@ -31,6 +31,7 @@ of it. **`tool/training/runs.py` writes this file from [`runs/`](runs/); do not 
 
 | Run | Pushed | Hours | Settings | Model | Trained on | What came of it | Decision | Code |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [`asr-enca-1`](runs/asr-enca-1.json) | 2026-12-29 | GPU | `LANGUAGE_CODE=en,ca REHEARSE=en:9000,ca:7000 CV_CLIPS=en:22000,ca:14000 CV_LABELS=original RATE=3e-5 PEOPLE=0.5,2,15 HOURS=1.95 MOST_HOURS=2.3` |  |  | not ended |  | `e5d7653` |
 | [`asr-dees-3`](runs/asr-dees-3.json) | 2026-12-27 | 2.7 GPU | `LANGUAGE_CODE=de,es HOURS=3 REHEARSE=4000` | German and Spanish recognizers (NVIDIA's FastConformers) | FLEURS and Common Voice 17, as asr-itde-2, with noise and three to six people talking behind in four clips of ten; and 3,134 German and 3,244 Spanish clips of VoxPopuli with what the original model writes for them | Spanish, 0.3 of the new weights, loses on no development set: test clips among people 8.06 to 6.38 %, FLEURS 4.76 to 4.28, the rest level; in the app's pipeline next. German loses a little with every mix (all new weights: read books 3.34 to 4.03 %, Common Voice 5.84 to 6.38, VoxPopuli 9.65 to 9.96), against 36.38 to 11.86 among people: not released, a question for the owner | [0044](../../_agents/decisions/0044-recognizers-trained-with-people-talking-behind.md) | `494e0da` |
 | [`mt-de-2`](runs/mt-de-2.json) | 2026-12-27 | 4.1 GPU | `STAGE=train PAIR=en-de STUDENTS=en-de:short3,de-en:short3 HUMAN=2 HOURS=4` | English ↔ German (Helsinki-NLP's base models with 3 of 6 decoder layers) | 3.1 and 3.8 million pairs translated by opus-mt-tc-bible-big-deu_eng_fra_por_spa-gmw and opus-mt-tc-bible-big-gmw-en, and about 204,000 translations by people (Tatoeba), twice each | In `models-6` with the trained weights alone: better on every test, 13 % smaller, 23 and 32 % faster | [0045](../../_agents/decisions/0045-german-and-english-with-three-decoder-layers.md) | `08a570b` |
 | [`asr-sk-1`](runs/asr-sk-1.json) | 2026-12-27 | 6.1 GPU | `PUPILS=pl,hr HOURS=6` | Slovak recognizer from NVIDIA's Polish and Croatian FastConformers | 88 h: 74 h of TrePal (parliament), 9 h of Common Voice 22, 4.5 h of FLEURS; with people talking behind | Not released: about twice the errors of today's recognizer (FLEURS 19.9 against 10.2 %). The loss was still falling; hr.nemo is kept to go on from |  | `3efa0a9` |
@@ -58,9 +59,22 @@ of it. **`tool/training/runs.py` writes this file from [`runs/`](runs/); do not 
 
 | Run | Pushed | Hours | Settings | What it made | Code |
 | --- | --- | --- | --- | --- | --- |
-| [`mt-esca-pairs-1`](runs/mt-esca-pairs-1.json) | 2026-12-27 | CPU | `STAGE=teach HOURS=11 BEAM=1 SHARD=0/3 PAIR=es-ca MIX=voice:0.4,web:0.3` | not ended | `b1b58e3` |
-| [`mt-caen-pairs-1`](runs/mt-caen-pairs-1.json) | 2026-12-27 | CPU | `STAGE=teach HOURS=11 BEAM=1 SHARD=0/3 PAIR=ca-en MIX=web:0.3` | not ended | `b1b58e3` |
-| [`mt-enca-pairs-1`](runs/mt-enca-pairs-1.json) | 2026-12-27 | CPU | `STAGE=teach HOURS=11 BEAM=1 SHARD=0/3 PAIR=en-ca` | not ended | `b1b58e3` |
+| [`mt-caes-pairs-3`](runs/mt-caes-pairs-3.json) | 2026-12-29 | 8.9 CPU | `STAGE=teach HOURS=11 BEAM=1 SHARD=2/3 PAIR=ca-es MIX=web:0.3` | complete | `b1b58e3` |
+| [`mt-esca-pairs-3`](runs/mt-esca-pairs-3.json) | 2026-12-29 | 9.2 CPU | `STAGE=teach HOURS=11 BEAM=1 SHARD=2/3 PAIR=es-ca MIX=voice:0.4,web:0.3` | complete | `b1b58e3` |
+| [`sk-talk-4`](runs/sk-talk-4.json) | 2026-12-29 | 1.2 CPU | `SHARD=4 HOURS=11` | complete | `edbd55a` |
+| [`sk-talk-3`](runs/sk-talk-3.json) | 2026-12-28 | 7.7 CPU | `SHARD=3 HOURS=11` | complete | `edbd55a` |
+| [`mt-caes-pairs-2`](runs/mt-caes-pairs-2.json) | 2026-12-28 | 9.5 CPU | `STAGE=teach HOURS=11 BEAM=1 SHARD=1/3 PAIR=ca-es MIX=web:0.3` | complete | `b1b58e3` |
+| [`mt-esca-pairs-2`](runs/mt-esca-pairs-2.json) | 2026-12-28 | 9.5 CPU | `STAGE=teach HOURS=11 BEAM=1 SHARD=1/3 PAIR=es-ca MIX=voice:0.4,web:0.3` | complete | `b1b58e3` |
+| [`sk-talk-2`](runs/sk-talk-2.json) | 2026-12-28 | 8.3 CPU | `SHARD=2 HOURS=11` | complete | `edbd55a` |
+| [`mt-caen-pairs-3`](runs/mt-caen-pairs-3.json) | 2026-12-28 | 10.2 CPU | `STAGE=teach HOURS=11 BEAM=1 SHARD=2/3 PAIR=ca-en MIX=web:0.3` | complete | `b1b58e3` |
+| [`sk-talk-1`](runs/sk-talk-1.json) | 2026-12-28 | 10.5 CPU | `SHARD=1 HOURS=11` | complete | `edbd55a` |
+| [`mt-caen-pairs-2`](runs/mt-caen-pairs-2.json) | 2026-12-27 | 10.0 CPU | `STAGE=teach HOURS=11 BEAM=1 SHARD=1/3 PAIR=ca-en MIX=web:0.3` | complete | `b1b58e3` |
+| [`sk-talk-0`](runs/sk-talk-0.json) | 2026-12-27 | 8.8 CPU | `SHARD=0 HOURS=11` | complete | `edbd55a` |
+| [`mt-caes-pairs-1`](runs/mt-caes-pairs-1.json) | 2026-12-27 | 9.6 CPU | `STAGE=teach HOURS=11 BEAM=1 SHARD=0/3 PAIR=ca-es MIX=web:0.3` | complete | `b1b58e3` |
+| [`enca-data`](runs/enca-data.json) | 2026-12-27 | 0.3 CPU | `STAGE=data LANGUAGE_CODE=en,ca REHEARSE=en:9000,ca:7000 CV_CLIPS=en:22000,ca:14000` | complete | `e5d7653` |
+| [`mt-esca-pairs-1`](runs/mt-esca-pairs-1.json) | 2026-12-27 | 11.0 CPU | `STAGE=teach HOURS=11 BEAM=1 SHARD=0/3 PAIR=es-ca MIX=voice:0.4,web:0.3` | complete | `b1b58e3` |
+| [`mt-caen-pairs-1`](runs/mt-caen-pairs-1.json) | 2026-12-27 | 8.8 CPU | `STAGE=teach HOURS=11 BEAM=1 SHARD=0/3 PAIR=ca-en MIX=web:0.3` | complete | `b1b58e3` |
+| [`mt-enca-pairs-1`](runs/mt-enca-pairs-1.json) | 2026-12-27 | 11.0 CPU | `STAGE=teach HOURS=11 BEAM=1 SHARD=0/3 PAIR=en-ca` | complete | `b1b58e3` |
 | [`mt-sk-sentences`](runs/mt-sk-sentences.json) | 2026-12-26 | 0.1 CPU | `STAGE=collect PAIR=sk-en COUNT=4000000` | 3,956,754 Slovak sentences | `08a570b` |
 | [`mt-ca-sentences`](runs/mt-ca-sentences.json) | 2026-12-26 | 0.1 CPU | `STAGE=collect PAIR=ca-en COUNT=4000000` | 3,569,126 Catalan sentences | `08a570b` |
 | [`sk-data`](runs/sk-data.json) | 2026-12-26 | 0.7 CPU | `SHARDS=14` | 88 h of Slovak speech, test sets, and people talking at once as noise | `baca3cd` |
@@ -79,11 +93,18 @@ of it. **`tool/training/runs.py` writes this file from [`runs/`](runs/); do not 
 
 | Run | Pushed | Hours | Kind | Settings | Builds on | Result | Code |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [`real-de-3`](runs/real-de-3.json) | 2026-12-27 | 0.2 CPU | measuring | `LANGUAGE_CODE=de COMMIT=661841c76989bc53c5a446545f11f0951f2e639a PACKS=base,tuned CONDITIONS=clean,babble10,babble5,noise10,noise5,quiet,short,voxpopuli,books` | bench-noise, asr-de-3-export | error | `89460ce` |
+| [`real-de-original`](runs/real-de-original.json) | 2026-12-29 | CPU | measuring | `LANGUAGE_CODE=de COMMIT=661841c76989bc53c5a446545f11f0951f2e639a PACKS=tuned CONDITIONS=clean,noise10,noise5,quiet,babble10` | bench-noise, de-original-export | not ended | `c018fd0` |
+| [`real-en-original`](runs/real-en-original.json) | 2026-12-29 | CPU | measuring | `LANGUAGE_CODE=en COMMIT=5304dcfc705df4b195d327d63f8a46ec3238d2e5 PACKS=base,tuned CONDITIONS=clean,babble10,babble5,noise10,noise5,quiet,short,calls,meetings` | bench-noise, try-export-original | not ended | `c018fd0` |
+| [`de-original-export`](runs/de-original-export.json) | 2026-12-29 | 0.0 CPU | export | `LANGUAGE_CODE=de MODEL_FILE=original COMMIT=c018fd0e41607fd01d6014c931ad839e87550353` |  | complete | `4dc9a93` |
+| [`try-export-original`](runs/try-export-original.json) | 2026-12-29 | 0.0 CPU | export | `LANGUAGE_CODE=en,ca MODEL_FILE=original COMMIT=5304dcfc705df4b195d327d63f8a46ec3238d2e5` |  | complete | `4dc9a93` |
+| [`real-es-original`](runs/real-es-original.json) | 2026-12-27 | 1.1 CPU | measuring | `LANGUAGE_CODE=es COMMIT=661841c76989bc53c5a446545f11f0951f2e639a PACKS=tuned CONDITIONS=clean,noise10,noise5,quiet,babble10` | bench-noise, es-original-export | CORRECTED on 2026-12-29: this does not measure our export. It compares two different models that NVIDIA published under one name. The pack asr-es-2 is sherpa-onnx's conversion of version 1.21.0, from NVIDIA's NGC (its tensors are identical to that file's; other tokenizer, uncorrelated weights); es-original-export is version 1.18.0, from Hugging Face, which our Spanish training also starts from. On the same 200 clips a condition 1.18.0 makes more word errors than 1.21.0: clean 7.09 against 6.44 % (+0.65 [+0.09, +1.22]), noise -10 dB +1.11 [+0.55, +1.68], -5 dB +1.04 [+0.35, +1.77], quiet +0.92 [+0.31, +1.56], people talking +1.04 [-0.37, +2.40]. What our export costs by itself: real-de-original | `c018fd0` |
+| [`es-original-export`](runs/es-original-export.json) | 2026-12-27 | 0.0 CPU | export | `LANGUAGE_CODE=es MODEL_FILE=original COMMIT=c018fd0e41607fd01d6014c931ad839e87550353` |  | complete | `4dc9a93` |
+| [`try-export-enca`](runs/try-export-enca.json) | 2026-12-27 | 0.0 CPU | export | `LANGUAGE_CODE=en,ca COMMIT=4dc9a93ae8de8c4084136caf6471b2ea13c7f3f5` | try-asr-enca-2 | complete | `4dc9a93` |
+| [`real-de-3`](runs/real-de-3.json) | 2026-12-27 | 4.0 CPU | measuring | `LANGUAGE_CODE=de COMMIT=661841c76989bc53c5a446545f11f0951f2e639a PACKS=base,tuned CONDITIONS=clean,babble10,babble5,noise10,noise5,quiet,short,voxpopuli,books` | bench-noise, asr-de-3-export | complete | `c018fd0` |
 | [`try-ca-train`](runs/try-ca-train.json) | 2026-12-27 | 0.1 CPU | trial | `STAGE=train PAIR=en-ca STUDENTS=en-ca:tiny+2,ca-en:tiny+2r REVERSED=mt-enca-pairs LIMIT=40 TOKENS=1000` | try-mt-enca-pairs-1, try-mt-enca-pairs-2, try-mt-caen-pairs-1 | complete | `b1b58e3` |
 | [`asr-de-3-export`](runs/asr-de-3-export.json) | 2026-12-27 | 0.0 CPU | export | `LANGUAGE_CODE=de COMMIT=661841c76989bc53c5a446545f11f0951f2e639a` | asr-dees-3 | complete | `bfb110e` |
 | [`try-sk-talk-3`](runs/try-sk-talk-3.json) | 2026-12-27 | 0.4 CPU | trial | `SHARD=3 LIMIT=25 MINUTES=1.5 LIMIT_WER=0.5 SECOND=nvidia/parakeet-tdt-0.6b-v3` |  | complete | `c5a6966` |
-| [`real-es-3`](runs/real-es-3.json) | 2026-12-27 | CPU | measuring | `LANGUAGE_CODE=es COMMIT=661841c76989bc53c5a446545f11f0951f2e639a PACKS=base,tuned CONDITIONS=clean,babble10,babble5,noise10,noise5,quiet,short,voxpopuli,books` | bench-noise, asr-es-3-export | not ended | `89460ce` |
+| [`real-es-3`](runs/real-es-3.json) | 2026-12-27 | 4.2 CPU | measuring | `LANGUAGE_CODE=es COMMIT=661841c76989bc53c5a446545f11f0951f2e639a PACKS=base,tuned CONDITIONS=clean,babble10,babble5,noise10,noise5,quiet,short,voxpopuli,books` | bench-noise, asr-es-3-export | complete | `89460ce` |
 | [`try-asr-enca-2`](runs/try-asr-enca-2.json) | 2026-12-27 | 0.4 CPU | trial | `LANGUAGE_CODE=en,ca LIMIT=8 HOURS=1 REHEARSE=8 CV_LABELS=original RATE=3e-5 PEOPLE=0.5,2,15` |  | complete | `89460ce` |
 | [`asr-es-3-export`](runs/asr-es-3-export.json) | 2026-12-27 | 0.0 CPU | export | `LANGUAGE_CODE=es COMMIT=661841c76989bc53c5a446545f11f0951f2e639a` | asr-dees-3 | complete | `bfb110e` |
 | [`try-asr-enca-1`](runs/try-asr-enca-1.json) | 2026-12-27 | 0.1 CPU | trial | `LANGUAGE_CODE=en,ca LIMIT=8 HOURS=1 REHEARSE=8` |  | error | `bfb110e` |
@@ -193,20 +214,20 @@ The versions in [`sources.json`](sources.json), which every run downloads. The l
 
 | Source | Kind | Version | Licence | Runs |
 | --- | --- | --- | --- | --- |
-| [google/fleurs](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd) | data | `70bb2e8` | CC BY 4.0 | 12 |
-| [fsicoli/common_voice_17_0](https://huggingface.co/datasets/fsicoli/common_voice_17_0/tree/8262c16bf297c87a9cd88c51997c4758ed7a8ba2) | data | `8262c16` | CC0 1.0 | 16 |
+| [google/fleurs](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd) | data | `70bb2e8` | CC BY 4.0 | 13 |
+| [fsicoli/common_voice_17_0](https://huggingface.co/datasets/fsicoli/common_voice_17_0/tree/8262c16bf297c87a9cd88c51997c4758ed7a8ba2) | data | `8262c16` | CC0 1.0 | 17 |
 | [fsicoli/common_voice_22_0](https://huggingface.co/datasets/fsicoli/common_voice_22_0/tree/ae911de250fe9375d08e2daa2105b671d659d446) | data | `ae911de` | CC0 1.0 | 1 |
-| [facebook/voxpopuli](https://huggingface.co/datasets/facebook/voxpopuli/tree/42f01879c780b4a2e90ec0b4f616c2ece526e4f1) | data | `42f0187` | CC0 1.0 (the Parliament's recordings: see its card) | 11 |
+| [facebook/voxpopuli](https://huggingface.co/datasets/facebook/voxpopuli/tree/42f01879c780b4a2e90ec0b4f616c2ece526e4f1) | data | `42f0187` | CC0 1.0 (the Parliament's recordings: see its card) | 12 |
 | [facebook/multilingual_librispeech](https://huggingface.co/datasets/facebook/multilingual_librispeech/tree/2e83e61823b4c47dcbcb1980bb88601274127609) | data | `2e83e61` | CC BY 4.0 | 1 |
-| [openslr/librispeech_asr](https://huggingface.co/datasets/openslr/librispeech_asr/tree/71cacbfb7e2354c4226d01e70d77d5fca3d04ba1) | data | `71cacbf` | CC BY 4.0 |  |
-| [edinburghcstr/ami](https://huggingface.co/datasets/edinburghcstr/ami/tree/46f28f2503e2ec48f8867a84eef356c70476beab) | data | `46f28f2` | CC BY 4.0 |  |
-| [distil-whisper/earnings22](https://huggingface.co/datasets/distil-whisper/earnings22/tree/0a034f9ed86d33a3859d9025d3e621cf243773ab) | data | `0a034f9` | CC BY-SA 4.0 (Rev's own licence of Earnings-22; this copy's card says CC BY 4.0): only listened to, as a test |  |
-| [projecte-aina/parlament_parla_v3](https://huggingface.co/datasets/projecte-aina/parlament_parla_v3/tree/10743b326fd465ce3a5f38b17a0131d3b63a46b0) | data | `10743b3` | CC BY 4.0 |  |
-| [BSC-LT/distilled-catalan-youtube-speech](https://huggingface.co/datasets/BSC-LT/distilled-catalan-youtube-speech/tree/85ac3a24f6167d400d99b271e9de74f3a5c7f3d8) | data | `85ac3a2` | MIT; the recordings are CC BY videos of YouTube: only listened to, as a test |  |
+| [openslr/librispeech_asr](https://huggingface.co/datasets/openslr/librispeech_asr/tree/71cacbfb7e2354c4226d01e70d77d5fca3d04ba1) | data | `71cacbf` | CC BY 4.0 | 1 |
+| [edinburghcstr/ami](https://huggingface.co/datasets/edinburghcstr/ami/tree/46f28f2503e2ec48f8867a84eef356c70476beab) | data | `46f28f2` | CC BY 4.0 | 1 |
+| [distil-whisper/earnings22](https://huggingface.co/datasets/distil-whisper/earnings22/tree/0a034f9ed86d33a3859d9025d3e621cf243773ab) | data | `0a034f9` | CC BY-SA 4.0 (Rev's own licence of Earnings-22; this copy's card says CC BY 4.0): only listened to, as a test | 1 |
+| [projecte-aina/parlament_parla_v3](https://huggingface.co/datasets/projecte-aina/parlament_parla_v3/tree/10743b326fd465ce3a5f38b17a0131d3b63a46b0) | data | `10743b3` | CC BY 4.0 | 1 |
+| [BSC-LT/distilled-catalan-youtube-speech](https://huggingface.co/datasets/BSC-LT/distilled-catalan-youtube-speech/tree/85ac3a24f6167d400d99b271e9de74f3a5c7f3d8) | data | `85ac3a2` | MIT; the recordings are CC BY videos of YouTube: only listened to, as a test | 1 |
 | [bond005/podlodka_speech](https://huggingface.co/datasets/bond005/podlodka_speech/tree/4a9161485a70ea849ccaa54a72faa9bfc0a60627) | data | `4a91614` | none stated: only listened to, as a test | 2 |
 | [KSE-RESEARCH-Group/ukr-dialects-audio-dataset](https://huggingface.co/datasets/KSE-RESEARCH-Group/ukr-dialects-audio-dataset/tree/92152824f5f1fcdde135cd1d1a8e5d0be5e30e35) | data | `9215282` | CC BY 4.0 | 1 |
 | [Yehor/broadcast-speech-uk](https://huggingface.co/datasets/Yehor/broadcast-speech-uk/tree/27e4576fce533f0b37c30f9c04ee4fc49020e1e8) | data | `27e4576` | none stated: only listened to, as a test | 2 |
-| [espnet/yodas3.1](https://huggingface.co/datasets/espnet/yodas3.1/tree/0f84863482334602de47c4bfe2ff8f0b1dd25a46) | data | `0f84863` | CC BY 3.0 (the recordings, given by their authors on YouTube; the collection is CC BY 4.0) |  |
+| [espnet/yodas3.1](https://huggingface.co/datasets/espnet/yodas3.1/tree/0f84863482334602de47c4bfe2ff8f0b1dd25a46) | data | `0f84863` | CC BY 3.0 (the recordings, given by their authors on YouTube; the collection is CC BY 4.0) | 5 |
 | [streams-sro/trepal](https://huggingface.co/datasets/streams-sro/trepal/tree/7618dcd3a88a81e6db53e72e7024a64b66503acb) | data | `7618dcd` | CC BY 4.0 | 1 |
 | [OpenAssistant/oasst2](https://huggingface.co/datasets/OpenAssistant/oasst2/tree/179dd21fc55192153d94adb0e0ce8f69e222bf75) | data | `179dd21` | Apache-2.0 | 6 |
 | [HuggingFaceFW/fineweb](https://huggingface.co/datasets/HuggingFaceFW/fineweb/tree/9bb295ddab0e05d785b879661af7260fed5140fc) | data | `9bb295d` | ODC-By 1.0 | 4 |
@@ -224,7 +245,7 @@ The versions in [`sources.json`](sources.json), which every run downloads. The l
 | [nvidia/parakeet-tdt-0.6b-v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3/tree/541d1f99c6b0c3cd0b11a95167540bb8edefd82b) | model | `541d1f9` | CC BY 4.0 |  |
 | [nvidia/parakeet-tdt_ctc-110m](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m/tree/431a349f3051ab85c22b9b7a2741b5fe77065665) | model | `431a349` | CC BY 4.0 |  |
 | [projecte-aina/stt_ca-es_conformer_transducer_large](https://huggingface.co/projecte-aina/stt_ca-es_conformer_transducer_large/tree/1443963569fb64b5f24b758a6106b9279f9d4aed) | model | `1443963` | CC BY 4.0 |  |
-| [kinit/parakeet-tdt-0.6b-v3-sk](https://huggingface.co/kinit/parakeet-tdt-0.6b-v3-sk/tree/cd1ee3b325b9140abcba7b83048f20ebcfffffad) | model | `cd1ee3b` | CC BY 4.0 |  |
+| [kinit/parakeet-tdt-0.6b-v3-sk](https://huggingface.co/kinit/parakeet-tdt-0.6b-v3-sk/tree/cd1ee3b325b9140abcba7b83048f20ebcfffffad) | model | `cd1ee3b` | CC BY 4.0 | 5 |
 | [neurlang/zipformer2-66m-streaming-sk](https://huggingface.co/neurlang/zipformer2-66m-streaming-sk/tree/724357ffb7c7fa1c7137ac05b5fb3699b175c71a) | model | `724357f` | CC BY 4.0 |  |
 | [Helsinki-NLP/opus-mt-ca-en](https://huggingface.co/Helsinki-NLP/opus-mt-ca-en/tree/b16de52276f0c791f0e4e93ed152481581c2c715) | model | `b16de52` | Apache-2.0 |  |
 | [Helsinki-NLP/opus-mt-ca-es](https://huggingface.co/Helsinki-NLP/opus-mt-ca-es/tree/f7f2c138dbff4d4aa6b93190c8a9d84ae7bf0599) | model | `f7f2c13` | Apache-2.0 |  |
@@ -247,9 +268,9 @@ The versions in [`sources.json`](sources.json), which every run downloads. The l
 | [Helsinki-NLP/opus-mt-tc-bible-big-deu_eng_fra_por_spa-gmw](https://huggingface.co/Helsinki-NLP/opus-mt-tc-bible-big-deu_eng_fra_por_spa-gmw/tree/0a10a154b1d057720d03d8227bc59ea9633c590b) | model | `0a10a15` | Apache-2.0 | 1 |
 | [Helsinki-NLP/opus-mt-tc-bible-big-gmw-en](https://huggingface.co/Helsinki-NLP/opus-mt-tc-bible-big-gmw-en/tree/5af4b912a33023bc682ee6f27456dab65dbeaa73) | model | `5af4b91` | Apache-2.0 | 1 |
 | [Helsinki-NLP/opus-mt-tc-big-ces_slk-en](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-ces_slk-en/tree/2c4f1841a6cf8a4a79cf8b523c7e8169b5711342) | model | `2c4f184` | CC BY 4.0 |  |
-| [Helsinki-NLP/opus-mt-tc-big-en-cat_oci_spa](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-cat_oci_spa/tree/5cac42084e8c40e179cbc83840c5e256319c2664) | model | `5cac420` | CC BY 4.0 | 1 |
+| [Helsinki-NLP/opus-mt-tc-big-en-cat_oci_spa](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-cat_oci_spa/tree/5cac42084e8c40e179cbc83840c5e256319c2664) | model | `5cac420` | CC BY 4.0 | 2 |
 | [Helsinki-NLP/opus-mt-tc-big-en-zle](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-zle/tree/708be1d372fe4c358a352f404e6dc9ca0126ba48) | model | `708be1d` | CC BY 4.0 | 1 |
-| [Helsinki-NLP/opus-mt-tc-big-itc-itc](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-itc-itc/tree/a185ba7b3cac07bbd692dd517577b8c2dc7abb2c) | model | `a185ba7` | CC BY 4.0 |  |
+| [Helsinki-NLP/opus-mt-tc-big-itc-itc](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-itc-itc/tree/a185ba7b3cac07bbd692dd517577b8c2dc7abb2c) | model | `a185ba7` | CC BY 4.0 | 6 |
 | [Helsinki-NLP/opus-mt-uk-de](https://huggingface.co/Helsinki-NLP/opus-mt-uk-de/tree/f72b164a363fafddadc342994c89406cba1c0f6c) | model | `f72b164` | Apache-2.0 | 1 |
 | [Helsinki-NLP/opus-mt-uk-en](https://huggingface.co/Helsinki-NLP/opus-mt-uk-en/tree/1b9a2a0d1aa2a329d8476d2be5c7b0b27d5397b0) | model | `1b9a2a0` | Apache-2.0 | 1 |
 | [Helsinki-NLP/opus-mt-uk-es](https://huggingface.co/Helsinki-NLP/opus-mt-uk-es/tree/b3b59a5c0f677f15905b6745999edfe1c0743d70) | model | `b3b59a5` | Apache-2.0 | 1 |
@@ -264,13 +285,13 @@ The versions in [`sources.json`](sources.json), which every run downloads. The l
 | [Helsinki-NLP/opus-mt_tiny_eng-spa](https://huggingface.co/Helsinki-NLP/opus-mt_tiny_eng-spa/tree/691fd47381a57d0de256a0e0b201bd83d1f48ba0) | model | `691fd47` | Apache-2.0 | 1 |
 | [Helsinki-NLP/opus-mt_tiny_spa-cat](https://huggingface.co/Helsinki-NLP/opus-mt_tiny_spa-cat/tree/791e8d69a8185c7124265d5fd70bf9cd48d79ecc) | model | `791e8d6` | Apache-2.0 |  |
 | [Helsinki-NLP/opus-mt_tiny_spa-eng](https://huggingface.co/Helsinki-NLP/opus-mt_tiny_spa-eng/tree/ca15fbd0a8412a473b95e010ad54429a7a34a7ba) | model | `ca15fbd` | Apache-2.0 | 1 |
-| [FLORES-200, test sentences](https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz) | file | `b8b0b76` | CC BY-SA 4.0 | 20 |
-| [Tatoeba Challenge, test sentences](https://object.pouta.csc.fi/Tatoeba-Challenge-devtest/test-v2021-08-07.tar) | file | `e9366e1` | CC BY 2.0 FR | 20 |
-| [opus-mt-tc-big-cat_oci_spa-en, its authors' release](https://object.pouta.csc.fi/Tatoeba-MT-models/cat%2Boci%2Bspa-eng/opusTCv20210807%2Bbt_transformer-big_2022-03-13.zip) | file | `a2d13b9` | CC BY 4.0 | 1 |
+| [FLORES-200, test sentences](https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz) | file | `b8b0b76` | CC BY-SA 4.0 | 30 |
+| [Tatoeba Challenge, test sentences](https://object.pouta.csc.fi/Tatoeba-Challenge-devtest/test-v2021-08-07.tar) | file | `e9366e1` | CC BY 2.0 FR | 30 |
+| [opus-mt-tc-big-cat_oci_spa-en, its authors' release](https://object.pouta.csc.fi/Tatoeba-MT-models/cat%2Boci%2Bspa-eng/opusTCv20210807%2Bbt_transformer-big_2022-03-13.zip) | file | `a2d13b9` | CC BY 4.0 | 4 |
 | [DEMAND noise, PCAFETER](https://zenodo.org/records/1227121/files/PCAFETER_16k.zip?download=1) | file | `89be719` | CC BY 4.0 |  |
 | [DEMAND noise, PSTATION](https://zenodo.org/records/1227121/files/PSTATION_16k.zip?download=1) | file | `f19565b` | CC BY 4.0 |  |
 | [DEMAND noise, SPSQUARE](https://zenodo.org/records/1227121/files/SPSQUARE_16k.zip?download=1) | file | `82e9075` | CC BY 4.0 |  |
 | [DEMAND noise, STRAFFIC](https://zenodo.org/records/1227121/files/STRAFFIC_16k.zip?download=1) | file | `2df9b44` | CC BY 4.0 |  |
 | [DEMAND noise, TBUS](https://zenodo.org/records/1227121/files/TBUS_16k.zip?download=1) | file | `82e7998` | CC BY 4.0 |  |
 | [DEMAND noise, TMETRO](https://zenodo.org/records/1227121/files/TMETRO_16k.zip?download=1) | file | `62deb6b` | CC BY 4.0 |  |
-| [Tatoeba, sentences and translations](https://downloads.tatoeba.org/exports/) | data | changes every week; each run notes a checksum | CC BY 2.0 FR | 14 |
+| [Tatoeba, sentences and translations](https://downloads.tatoeba.org/exports/) | data | changes every week; each run notes a checksum | CC BY 2.0 FR | 24 |

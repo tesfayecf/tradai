@@ -1,0 +1,18 @@
+{
+ "run": "real-en-original",
+ "kind": "measuring",
+ "script": "tool/bench/conditions_kaggle.py",
+ "commit": "c018fd0",
+ "settings": {
+  "LANGUAGE_CODE": "en",
+  "COMMIT": "5304dcfc705df4b195d327d63f8a46ec3238d2e5",
+  "PACKS": "base,tuned",
+  "CONDITIONS": "clean,babble10,babble5,noise10,noise5,quiet,short,calls,meetings"
+ },
+ "uses": [
+  "bench-noise",
+  "try-export-original"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-29T14:50+01:00"
+}

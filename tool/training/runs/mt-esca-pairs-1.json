@@ -15,5 +15,22 @@
   "mt-es-sentences"
  ],
  "machine": "CPU",
- "pushed": "2026-12-27T12:46+01:00"
+ "pushed": "2026-12-27T12:46+01:00",
+ "ended": "2026-12-27T23:48+01:00",
+ "result": "complete",
+ "hours": 11.01,
+ "amounts": [
+  "TEACHING-DONE 600000"
+ ],
+ "sources": {
+  "Helsinki-NLP/opus-mt-tc-big-itc-itc": "a185ba7b3cac07bbd692dd517577b8c2dc7abb2c",
+  "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz": "sha256:b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6",
+  "https://downloads.tatoeba.org/exports/per_language/cat/cat_sentences_detailed.tsv.bz2": "sha256:2a63362cbea78a9fce2c64dc5334a93c3c580e6aff7d772458cdd3316701cf83",
+  "https://downloads.tatoeba.org/exports/per_language/spa/spa-cat_links.tsv.bz2": "sha256:dd7163a7b8e229fc0ef8c80b0244d84a7f46f0307cdac6365b6fbd41ee52da41",
+  "https://downloads.tatoeba.org/exports/per_language/spa/spa_sentences_detailed.tsv.bz2": "sha256:00d60002d7885a77d2d1ff042c8188384e7e6d7b65b80c07e62e917de0804fbf",
+  "https://object.pouta.csc.fi/Tatoeba-Challenge-devtest/test-v2021-08-07.tar": "sha256:e9366e14c76fa2d09201d258e716d29494f3e6c666b110fe1a10aa1b72b1b177"
+ },
+ "files": {
+  "pairs.tsv.gz": "bb2148eb81ec4dbe79c466590da98c8483b35cb37407ac3724382b4678348fa8"
+ }
 }

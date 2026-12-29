@@ -1,0 +1,42 @@
+{
+ "run": "enca-data",
+ "kind": "data",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "e5d7653",
+ "settings": {
+  "STAGE": "data",
+  "LANGUAGE_CODE": "en,ca",
+  "REHEARSE": "en:9000,ca:7000",
+  "CV_CLIPS": "en:22000,ca:14000"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-27T16:52+01:00",
+ "ended": "2026-12-27T17:30+01:00",
+ "result": "complete",
+ "hours": 0.31,
+ "amounts": [
+  "en rehearsal-train-parliament 3000 of 3000 clips 8.53 h",
+  "en rehearsal-train-books 3000 of 3000 clips 10.25 h",
+  "ca rehearsal-train-parliament 6950 of 7000 clips 18.88 h",
+  "en rehearsal-train-meetings 3000 of 3000 clips 3.7 h",
+  "ca fleurs train 2300 of 2300 clips 7.42 h",
+  "en fleurs train 2602 of 2602 clips 7.49 h",
+  "ca cv train 14000 of 14000 clips 23.76 h",
+  "en cv train 22000 of 22000 clips 38.01 h"
+ ],
+ "sources": {
+  "datasets/BSC-LT/distilled-catalan-youtube-speech": "85ac3a24f6167d400d99b271e9de74f3a5c7f3d8",
+  "datasets/distil-whisper/earnings22": "0a034f9ed86d33a3859d9025d3e621cf243773ab",
+  "datasets/edinburghcstr/ami": "46f28f2503e2ec48f8867a84eef356c70476beab",
+  "datasets/facebook/voxpopuli": "42f01879c780b4a2e90ec0b4f616c2ece526e4f1",
+  "datasets/fsicoli/common_voice_17_0": "8262c16bf297c87a9cd88c51997c4758ed7a8ba2",
+  "datasets/google/fleurs": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+  "datasets/openslr/librispeech_asr": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1",
+  "datasets/projecte-aina/parlament_parla_v3": "10743b326fd465ce3a5f38b17a0131d3b63a46b0"
+ },
+ "files": {
+  "ca/ca-speech.tar": "24c302d4a696a58a8641c08839969827fed8d1064ec7e9bc9badd7ab4e184000",
+  "en/en-speech.tar": "1c48ea1d223564ce2f02fc959d61865d1d5d6d33cd4334b935e3693e185fb2e9"
+ }
+}

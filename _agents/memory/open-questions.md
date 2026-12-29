@@ -251,18 +251,18 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   | | Clean | People, −10 dB | People, −5 dB | Place noise, −10 dB | −5 dB | Quiet voice |
   | --- | --- | --- | --- | --- | --- | --- |
   | Catalan | 5.8 | 17.2 | 39.4 | 6.6 | 7.6 | 6.3 |
-  | Spanish | 6.4 | 18.0 | 45.1 | 7.1 | 8.7 | 6.9 |
+  | Spanish (`asr-es-3`; `asr-es-2`) | 6.6; 6.4 | 14.2; 18.0 | 33.0; 45.1 | 7.8; 7.1 | 9.2; 8.7 | 7.5; 6.9 |
   | English | 9.3 | 18.4 | 42.3 | 10.1 | 12.5 | 9.9 |
   | French | 10.6 | 27.3 | 56.1 | 13.3 | 19.4 | 11.9 |
   | Russian | 12.8 | 31.3 | 57.2 | 16.2 | 20.6 | 15.3 |
   | Slovak | 11.1 | 38.3 | 63.9 | 14.0 | 19.3 | 14.3 |
-  | German | 7.9 | 49.5 | 85.8 | 12.0 | 19.1 | 9.5 |
+  | German (`asr-de-3`; the original) | 8.0; 7.9 | 17.3; 49.5 | 34.0; 85.8 | 10.2; 12.0 | 17.1; 19.1 | 9.7; 9.5 |
   | Dutch (`asr-nl-3`; `asr-nl-2`; the original) | 16.2; 15.8; 22.0 | 29.0; 69.7; 52.3 | 50.9; 94.5; 79.4 | 19.1; 18.6; 22.2 | 22.5; 23.1; 26.8 | 18.7; 18.0; 22.3 |
   | Italian (`asr-it-3`; `asr-it-2`; the original) | 6.0; 6.0; 6.5 | 25.0; 82.1; 76.7 | 66.0; 114.4; 112.6 | 6.7; 7.1; 7.6 | 8.9; 10.0; 10.7 | 5.9; 6.0; 8.9 |
   | Ukrainian (`asr-uk-3`; `asr-uk-2`; the original) | 24.7; 24.3; 27.5 | 51.7; 107.2; 109.8 | 88.8; 124.4; 134.2 | 34.6; 35.0; 40.2 | 48.3; 48.6; 56.6 | 29.9; 28.3; 35.8 |
 
   `asr-nl-2`, released with app 0.6.0, was worse among people than the model it replaced (+17.4 points), and `asr-it-2` slightly (+5.4). Trained
-  with people talking behind the speaker, Dutch, Ukrainian and Italian got far better ([decision 0044](../decisions/0044-recognizers-trained-with-people-talking-behind.md)); the other
+  with people talking behind the speaker, Dutch, Ukrainian, Italian and German got far better, and Spanish better ([decision 0044](../decisions/0044-recognizers-trained-with-people-talking-behind.md)); the other
   recognizers have not had that training yet.
 - **The tiny models lose accented capitals (2026-12-27).** Their word lists have no piece for most of them, nor for "€": English → Spanish lacks
   Á, É, Í, Ó, Ú and Ñ, those to Catalan À, È, Í, Ò, Ú and Ç, and French, Italian, Dutch and Russian some too. The model answers with the unknown

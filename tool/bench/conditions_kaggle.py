@@ -46,7 +46,7 @@ PLACES = ["PCAFETER", "STRAFFIC", "SPSQUARE", "PSTATION", "TBUS", "TMETRO"]
 LANGUAGE = os.environ.get("LANGUAGE_CODE", "")
 COUNT = int(os.environ.get("COUNT", 200))
 FLEURS = dict(en="en_us", es="es_419", ca="ca_es", sk="sk_sk", fr="fr_fr", de="de_de", it="it_it", nl="nl_nl", ru="ru_ru", uk="uk_ua")
-PACK = dict(en="asr-en-2", es="asr-es-2", fr="asr-fr-2", de="asr-de-2", it="asr-it-3", nl="asr-nl-3", uk="asr-uk-3")
+PACK = dict(en="asr-en-2", es="asr-es-3", fr="asr-fr-2", de="asr-de-3", it="asr-it-3", nl="asr-nl-3", uk="asr-uk-3")
 CONDITIONS = os.environ.get("CONDITIONS", "clean,babble10,babble5,noise10,noise5,quiet,short").split(",")
 # Recordings of another kind: repository, file (an archive has a table), the column of the text, and one clip of how many is used.
 OTHERS = {
@@ -76,6 +76,18 @@ def noise():
         sf.write(OUT / f"{place}.wav", audio, RATE, subtype="PCM_16")
         say(place, f"{len(audio) / RATE:.0f} s, RMS {np.sqrt((audio ** 2).mean()):.4f}")
     say("NOISE-DONE")
+
+
+def fetched(url, name):
+    """The whole file, on the disk. A stream that is read slowly, clip by clip, was cut off by the server after some minutes, twice."""
+    path = WORK / name
+    for attempt in (1, 2, 3):
+        try:
+            urllib.request.urlretrieve(url, path)
+            return path
+        except OSError as e:  # ContentTooShortError too
+            say(name, "attempt", attempt, "failed:", e)
+    raise SystemExit(f"{name} could not be downloaded")
 
 
 def frames(audio, size=RATE // 10):
@@ -119,7 +131,7 @@ def common_voice():
     table = urllib.request.urlopen(f"{base}/transcript/{LANGUAGE}/test.tsv").read().decode()
     texts = {r["path"]: r["sentence"] for r in csv.DictReader(io.StringIO(table), delimiter="\t", quoting=csv.QUOTE_NONE)}
     found = []
-    with urllib.request.urlopen(f"{base}/audio/{LANGUAGE}/test/{LANGUAGE}_test_0.tar") as r, tarfile.open(fileobj=r, mode="r|") as tar:
+    with tarfile.open(fetched(f"{base}/audio/{LANGUAGE}/test/{LANGUAGE}_test_0.tar", "short.tar")) as tar:
         for member in tar:
             name = member.name.split("/")[-1]
             if name not in texts or member.size > 40_000:  # an mp3 of 48 kbit/s or so: up to about 6 s
@@ -137,7 +149,7 @@ def common_voice():
 
 def fleurs():
     base = f"{hub('datasets/google/fleurs')}/data/{FLEURS[LANGUAGE]}"
-    with urllib.request.urlopen(f"{base}/audio/test.tar.gz") as r, tarfile.open(fileobj=r, mode="r|gz") as tar:
+    with tarfile.open(fetched(f"{base}/audio/test.tar.gz", "speech.tar.gz")) as tar:
         clips = {m.name.split("/")[-1]: sf.read(io.BytesIO(tar.extractfile(m).read()), dtype="float32")[0]
                  for m in tar if m.name.endswith(".wav")}
     rows = urllib.request.urlopen(f"{base}/test.tsv").read().decode().splitlines()
@@ -252,7 +264,7 @@ def main():
     if "tuned" in which:
         shutil.copytree(packs, WORK / "packs-tuned")
         for f in ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"):
-            mounted = [*Path("/kaggle/input").rglob(f"{LANGUAGE}.{f}"), *Path("/kaggle/input").rglob(f)]
+            mounted = [x for name in (f"{LANGUAGE}.{f}", f"{LANGUAGE}/{f}", f) for x in Path("/kaggle/input").rglob(name)]
             shutil.copy(mounted[0], WORK / "packs-tuned" / pack / f)
     lib = str(next((WORK / "pub").glob("hosted/pub.dev/sherpa_onnx_linux-*/linux/x64")))
     sh(f"dart compile exe tool/bench/final_latency.dart -o {WORK}/bench > /dev/null", env=env, cwd=app)

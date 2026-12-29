@@ -43,7 +43,7 @@ silently removes the protection).
   from a small model, and the listen and speak memory budgets follow the pair
   ([decisions 0017 and 0018](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)).
   Spanish, French, German, Italian, Dutch, Russian and Ukrainian use NVIDIA's offline FastConformers
-  (CC BY 4.0; all but Spanish and German are our own exports), decoded in windows like English, and
+  (CC BY 4.0, all our own exports), decoded in windows like English, and
   the memory plan keeps both recognizers of a pair first
   ([decisions 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md) and 0033), after
   the larger translation direction. The encoders of English, French, Dutch and Catalan keep their
@@ -171,6 +171,8 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0045 German ↔ English with three decoder layers](_agents/decisions/0045-german-and-english-with-three-decoder-layers.md) | Changing the German translation models, or making a base translation model smaller |
 | [0046 every training run is recorded](_agents/decisions/0046-every-training-run-is-recorded.md) | Training or measuring a model on Kaggle, changing `tool/kaggle.sh` or a `*_kaggle.py` script, or adding training data |
 | [0054 every model gets a written sentence](_agents/decisions/0054-every-model-gets-a-written-sentence.md) | Changing what text goes into a translation model, the sentence splitter, or testing a translation model |
+| [0055 German recognizer with rehearsal](_agents/decisions/0055-a-german-recognizer-that-rehearses-what-it-knew.md) | Training a recognizer that NVIDIA trained on data we lack, or changing the German one |
+| [0056 Spanish recognizer under CC BY 4.0](_agents/decisions/0056-a-spanish-recognizer-from-the-version-under-cc-by.md) | Changing the Spanish recognizer, or taking a model from somebody else's conversion |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

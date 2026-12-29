@@ -8,8 +8,9 @@ television, series, politics), its files 0 to 3 (150 h each) and 4 to 5 (19 h, m
 video, spread over it, so that no council meeting outweighs the rest.
 
 A voice detector (Silero, MIT) cuts pieces of 2 to 18 s at pauses, and MODEL writes them down. A piece is kept only if YouTube's
-captions, which another recognizer wrote, roughly agree: at most LIMIT_WER of the words differ. Pieces with digits, Czech letters
-or a sign the model does not know are left out as well.
+captions, which another recognizer wrote, roughly agree: at most LIMIT_WER of the words differ. In the trial of 230 pieces NVIDIA's
+own model differed from the teacher in 12 % of the words where the captions agreed fully, in 24 % at 0.15 to 0.2 and in 35 % and more
+beyond, and beyond 0.2 the texts read wrong. Pieces with digits, Czech letters or a sign the model does not know are left out as well.
 
 Writes talk-train-<SHARD>.tar with the clips as FLAC, talk-train-<SHARD>.json (a NeMo manifest whose paths are inside the tar, with
 "wer", the share of differing words, for a stricter choice) and pieces-<SHARD>.tsv, every piece with both texts. SECOND names a
@@ -50,6 +51,11 @@ def clean(text):
     text = re.sub('[“”„«»"()\\[\\]…]', "", text)
     text = re.sub("[–—]", "-", text)
     return re.sub(r"\s+", " ", text).strip()
+
+
+def sentences(text):
+    """The teacher often starts a sentence with a small letter. How a piece starts stays: it may be the middle of a sentence."""
+    return re.sub(r"(?<=[.?!] )[^\W\d_]", lambda m: m[0].upper(), text)
 
 
 def norm(text):
@@ -95,7 +101,7 @@ def pieces(audio, detector, rng):
     from silero_vad import get_speech_timestamps
     block, found = 300 * RATE, []
     blocks = range(0, len(audio), block)
-    for at in sorted(rng.sample(blocks, min(len(blocks), max(1, int(3 * MINUTES / 5))))):
+    for at in sorted(rng.sample(blocks, min(len(blocks), max(1, int(2 * MINUTES / 5))))):
         part = audio[at: at + block]
         speech = get_speech_timestamps(torch.from_numpy(part.copy()), detector, sampling_rate=RATE, max_speech_duration_s=17,
                                        min_silence_duration_ms=250, speech_pad_ms=120)
@@ -198,7 +204,7 @@ def main():
             if not why:
                 kept += seconds
                 tar.add(path, arcname=path.name)
-                rows.append({"audio_filepath": path.name, "duration": round(seconds, 3), "text": text, "wer": wer})
+                rows.append({"audio_filepath": path.name, "duration": round(seconds, 3), "text": sentences(text), "wer": wer})
             path.unlink()
             captions = " ".join(w for at, w in words if start - 0.3 <= at <= start + seconds)
             notes.write("\t".join([path.name, video, f"{start:.1f}", f"{seconds:.1f}", str(wer), why, text, captions,
