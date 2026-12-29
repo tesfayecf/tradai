@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// Draws the brand proposals and the Google Play images: icons, banners and phone screenshots.
+// Draws the app's launcher icon in every size Android needs, the brand proposals and the Google Play
+// images: icons, banners and phone screenshots.
 //
 //   node tool/store/render.mjs <shots-dir>
 //
 // Also writes store/brand/index.html, the page that compares the proposals.
 // <shots-dir> holds the screens that test/screens_preview_test.dart renders (see store/README.md for
-// the command). Output goes to store/. Needs Google Chrome (CHROME overrides the command) and
+// the command). Output goes to store/ and android/app/src/main/res/. Needs Google Chrome (CHROME overrides the command) and
 // internet for the typefaces (Google Fonts, all under the SIL Open Font License).
 
 import { execFileSync } from "node:child_process";
@@ -39,7 +40,49 @@ const quote = (fill) => path(`${wedge(98)} ${wedge(210)}`, fill);
 const half = (fill) => path("M150 270 H414 A132 132 0 0 1 150 270 Z", fill);
 const hook = (color) => `<path fill="none" stroke="${color}" stroke-width="74" d="M256 256 V322 Q256 386 318 386 H352"/>`;
 
+// A voice: five bars cut by the line between the two people. Heights above the line; below it they run
+// the other way round, so the wave is the same after half a turn and only the colours swap.
+const GROUND = "#00352F", ABOVE = "#FFC24B", BELOW = "#8CE3D4";
+function halves(up, width, pitch, middleX, middleY, cut) {
+  const r = width / 2, x0 = middleX - ((up.length - 1) * pitch + width) / 2;
+  const draw = (bar) => up.map((_, i) => bar(x0 + i * pitch, i)).join(" ");
+  return {
+    above: draw((x, i) => `M${x} ${middleY - cut} V${middleY - up[i] + r} A${r} ${r} 0 0 1 ${x + width} ${middleY - up[i] + r} V${middleY - cut} Z`),
+    below: draw((x, i) => `M${x} ${middleY + cut} H${x + width} V${middleY + up[up.length - 1 - i] - r} A${r} ${r} 0 0 1 ${x} ${middleY + up[up.length - 1 - i] - r} Z`),
+  };
+}
+const wave = halves([70, 160, 104, 182, 56], 50, 75, 256, 256, 11);
+const waveOf = (above, below) => path(wave.above, above) + path(wave.below, below);
+
+// The banner's wave runs over the whole width; it is low where a word stands.
+const bannerWave = (() => {
+  const up = [26, 32, 28, 36, 30, 40, 34, 60, 124, 86, 176, 112, 196, 92, 150, 98, 54, 46, 36, 44, 30, 38, 28, 34, 26];
+  const { above, below } = halves(up, 24, 40, 512, 250, 7);
+  return `<svg style="position:absolute;inset:0" width="1024" height="500">${path(above, ABOVE)}${path(below, BELOW)}</svg>`;
+})();
+
 export const directions = [
+  {
+    id: "5-one-voice",
+    name: "One voice",
+    idea: "One voice crosses the line between two people and comes out in the other colour. The line is the one across the middle of the app’s split screen; the wave is what the app does.",
+    watch: "Sound waves are common among recorders and music apps, so the line and the two colours have to do the recognizing.",
+    app: "Fits the app as it is: the mint and the dark green are already its colours. Only the yellow is new.",
+    ground: GROUND,
+    mark: waveOf(ABOVE, BELOW),
+    font: "Geologica",
+    weight: 700,
+    ink: "#F2FBF8",
+    banner: `
+      ${bannerWave}
+      <div class="w hello">Hello</div>
+      <div class="w hola">Hola</div>
+      <style>
+        .w { position:absolute; font-size:136px; line-height:1; letter-spacing:-.045em }
+        .hello { left:50px; top:310px; color:${BELOW} }
+        .hola { right:50px; bottom:310px; color:${ABOVE}; transform:rotate(180deg) }
+      </style>`,
+  },
   {
     id: "1-face-to-face",
     name: "Face to face",
@@ -128,7 +171,7 @@ export const directions = [
   },
 ];
 
-// The direction the Google Play images use.
+// The direction the app and the Google Play images use.
 const chosen = directions[0];
 
 const screens = [
@@ -157,6 +200,97 @@ function shoot(name, width, height, body, d) {
   console.log(`store/${name}`);
 }
 
+// --- The app's own icons (android/app/src/main/res) ---
+
+const RES = join(ROOT, "android/app/src/main/res");
+const res = (name, content) => {
+  mkdirSync(dirname(join(RES, name)), { recursive: true });
+  writeFileSync(join(RES, name), content);
+  console.log(`android/app/src/main/res/${name}`);
+};
+const GENERATED = "<!-- Drawn by tool/store/render.mjs; do not edit by hand. -->";
+const vector = (size, viewport, body) => `<?xml version="1.0" encoding="utf-8"?>
+${GENERATED}
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="${size}dp"
+    android:height="${size}dp"
+    android:viewportWidth="${viewport}"
+    android:viewportHeight="${viewport}">
+${body}
+</vector>
+`;
+const vectorPath = (d, color, indent = "    ") => `${indent}<path
+${indent}    android:fillColor="${color}"
+${indent}    android:pathData="${d}" />`;
+// An adaptive icon is 108 dp wide and launchers show the 72 dp in its middle: our 512 units.
+const layer = (above, below) => vector(108, 768, `    <group
+        android:translateX="128"
+        android:translateY="128">
+${vectorPath(wave.above, above, "        ")}
+${vectorPath(wave.below, below, "        ")}
+    </group>`);
+
+// Small PNGs with transparent corners, drawn on a canvas: Chrome's windows cannot be this small.
+function rasterize(images) {
+  const page = join(work, "raster.html");
+  writeFileSync(page, `<!doctype html><meta charset="utf-8"><pre id="out"></pre><script>
+    (async () => {
+      const out = [];
+      for (const { size, svg } of ${JSON.stringify(images)}) {
+        const image = new Image();
+        image.src = "data:image/svg+xml;base64," + btoa(svg);
+        await image.decode();
+        const canvas = Object.assign(document.createElement("canvas"), { width: size, height: size });
+        canvas.getContext("2d").drawImage(image, 0, 0, size, size);
+        out.push(canvas.toDataURL("image/png").split(",")[1]);
+      }
+      document.getElementById("out").textContent = out.join(" ");
+    })();
+  </script>`);
+  const dom = execFileSync(CHROME, ["--headless=new", "--disable-gpu", "--virtual-time-budget=8000", "--dump-dom", `file://${page}`],
+    { encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "ignore"] });
+  const found = dom.match(/<pre id="out">([^<]+)<\/pre>/)?.[1].split(" ") ?? [];
+  if (found.length !== images.length) throw new Error(`Chrome drew ${found.length} of ${images.length} icons`);
+  return found.map((data) => Buffer.from(data, "base64"));
+}
+
+function drawAndroid(d) {
+  res("values/ic_launcher_background.xml", `<?xml version="1.0" encoding="utf-8"?>
+${GENERATED}
+<resources>
+    <color name="ic_launcher_background">${d.ground}</color>
+</resources>
+`);
+  res("drawable/ic_launcher_foreground.xml", layer(ABOVE, BELOW));
+  res("drawable/ic_launcher_monochrome.xml", layer("#FFFFFF", "#FFFFFF"));
+  // The status bar shows only the shape, in white: 20 dp of wave in 24 dp.
+  res("drawable/ic_stat_voice.xml", vector(24, 436.8, `    <group
+        android:translateX="-37.6"
+        android:translateY="-37.6">
+${vectorPath(wave.above, "#FFFFFF", "        ")}
+${vectorPath(wave.below, "#FFFFFF", "        ")}
+    </group>`));
+  const adaptive = `<?xml version="1.0" encoding="utf-8"?>
+${GENERATED}
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+</adaptive-icon>
+`;
+  res("mipmap-anydpi-v26/ic_launcher.xml", adaptive);
+  res("mipmap-anydpi-v26/ic_launcher_round.xml", adaptive);
+
+  // Android 7 has no adaptive icons: 48 dp PNGs with the shape drawn in, 44 dp wide.
+  const shaped = (radius) => `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 48 48"><defs><clipPath id="s"><rect x="2" y="2" width="44" height="44" rx="${radius}"/></clipPath></defs>` +
+    `<g clip-path="url(#s)"><g transform="translate(2 2) scale(${44 / 512})"><rect width="512" height="512" fill="${d.ground}"/>${d.mark}</g></g></svg>`;
+  const pngs = Object.entries({ mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 })
+    .flatMap(([density, size]) => [["ic_launcher", 10], ["ic_launcher_round", 22]].map(([name, radius]) => ({ file: `mipmap-${density}/${name}.png`, size, svg: shaped(radius) })));
+  rasterize(pngs).forEach((data, i) => res(pngs[i].file, data));
+}
+
+drawAndroid(chosen);
+
 for (const d of directions) {
   mkdirSync(join(OUT, "brand", d.id), { recursive: true });
   writeFileSync(join(OUT, "brand", d.id, "icon.svg"), svg(d));
@@ -164,7 +298,9 @@ for (const d of directions) {
   shoot(`brand/${d.id}/banner-1024x500.png`, 1024, 500, d.banner, d);
 }
 
-shoot("play/icon-512.png", 512, 512, svg(chosen), chosen);
+// Play asks for a 32-bit PNG here, square: it rounds the corners itself.
+writeFileSync(join(OUT, "play/icon-512.png"), rasterize([{ size: 512, svg: svg(chosen) }])[0]);
+console.log("store/play/icon-512.png");
 shoot("play/feature-graphic-1024x500.png", 1024, 500, chosen.banner, chosen);
 screens.forEach((s, i) => {
   const image = `data:image/png;base64,${readFileSync(join(shots, `${s.shot}.png`)).toString("base64")}`;
@@ -189,12 +325,12 @@ const icon = (d, size, radius, extra = "") =>
 const themed = (d, tile, ink) =>
   `<span class="i" style="width:56px;height:56px;border-radius:50%"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" fill="${tile}"/>${d.mark.replace(/#[0-9A-F]{6}/g, ink)}</svg></span>`;
 const swatches = (d) => [...new Set([d.ground, ...d.mark.match(/#[0-9A-F]{6}/g)])];
-const section = (d, i) => `
+const section = (d) => `
 <section style="--ground:${d.ground};--ink:${d.ink};font-family:'${d.font}',sans-serif;font-size:${/Condensed/.test(d.font) ? 24 : 17}px;line-height:${/Condensed/.test(d.font) ? 1.3 : 1.5}">
   <div class="in">
     <div class="lock">${icon(d, 176, "39px", ";box-shadow:0 0 0 2px color-mix(in srgb, var(--ink) 22%, transparent)")}<div><p class="word" style="font-weight:${d.weight}">Tradai</p><p class="langs">Hello, Bon dia, Привіт, Ďakujem</p></div></div>
     <div class="text">
-      <h2 style="font-weight:${d.weight}">${i + 1}. ${d.name}</h2>
+      <h2 style="font-weight:${d.weight}">${d === chosen ? "Chosen: " : ""}${d.name}</h2>
       <p>${d.idea}</p>
       <p><b>Watch out:</b> ${d.watch}</p>
       <p><b>In the app:</b> ${d.app}</p>
@@ -204,14 +340,14 @@ const section = (d, i) => `
       <div class="shelf dark">${icon(d, 56, "50%")}${icon(d, 56, "16px")}${icon(d, 36, "50%")}${icon(d, 24, "6px")}${themed(d, "#22403B", "#D5E3E0")}</div>
       <ul>${swatches(d).map((c) => `<li><i style="background:${c}"></i>${c}</li>`).join("")}<li>${d.font}</li></ul>
     </div>
-    <img src="${d.id}/banner-1024x500.png" width="1024" height="500" alt="Banner of proposal ${i + 1}, ${d.name}">
+    <img src="${d.id}/banner-1024x500.png" width="1024" height="500" alt="Banner of ${d.name}">
   </div>
 </section>`;
 writeFileSync(join(OUT, "brand", "index.html"), `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tradai brand proposals</title>
+<title>Tradai brand: the choice and the proposals</title>
 ${directions.map((d) => fontLink(d).replace(`@${d.weight}&`, `@400;${d.weight}&`)).join("\n")}
 <style>
   * { margin:0; box-sizing:border-box }
@@ -242,12 +378,12 @@ ${directions.map((d) => fontLink(d).replace(`@${d.weight}&`, `@400;${d.weight}&`
   @media (prefers-reduced-motion:reduce) { .i svg { transition:none } }
 </style>
 <header>
-  <h1>Four ways Tradai could look</h1>
+  <h1>How Tradai looks, and four other ways it could</h1>
   <p>Two people read this app from opposite sides of one phone. So every mark here keeps its shape when you turn it upside down; only the two colours swap places. Every typeface covers all ten languages of the app.</p>
   <button type="button" onclick="document.body.classList.toggle('turned')">Turn the icons around</button>
-  <p>Recommended: <b>1, Face to face</b>. It comes from the app’s own screen and needs no new theme. The Google Play images in <a href="../play/">store/play</a> use it.</p>
+  <p>Chosen: <b>${chosen.name}</b>, the first one below. The app’s icon and the Google Play images in <a href="../play/">store/play</a> use it. The others are the earlier proposals.</p>
 </header>
-${directions.map(section).join("\n")}
+${directions.map((d) => section(d)).join("\n")}
 </html>
 `);
 console.log("store/brand/index.html");
