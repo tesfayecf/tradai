@@ -76,7 +76,7 @@ void main() {
   });
 
   File dest() => File('${work.path}/sub/out.bin');
-  File part() => File('${work.path}/sub/out.bin.part');
+  File part() => File('${work.path}/sub/out.bin.${payload.length}.part');
 
   test('downloads a file and reports progress', () async {
     final progress = <int>[];
@@ -203,14 +203,14 @@ void main() {
         throwsA(isA<DownloadException>()),
       );
       expect(dest().existsSync(), isFalse);
-      expect(part().existsSync(), isFalse);
+      expect(dest().parent.listSync(), isEmpty);
 
       await expectLater(
         downloadFile(url('/file'), dest(), expectedBytes: payload.length - 5),
         throwsA(isA<DownloadException>()),
       );
       expect(dest().existsSync(), isFalse);
-      expect(part().existsSync(), isFalse);
+      expect(dest().parent.listSync(), isEmpty);
     },
   );
 
@@ -233,6 +233,42 @@ void main() {
     handler = serveFile;
     await downloadFile(url('/file'), dest(), expectedBytes: payload.length);
     expect(dest().readAsBytesSync(), payload);
+  });
+
+  test('does not continue the partial file of an older version', () async {
+    final older = Uint8List(200000);
+    handler = (request) async {
+      final socket = await request.response.detachSocket(writeHeaders: false);
+      socket
+        ..write('HTTP/1.1 200 OK\r\ncontent-length: ${older.length}\r\n\r\n')
+        ..add(older.sublist(0, 60000));
+      await socket.flush();
+      socket.destroy();
+    };
+    await expectLater(
+      downloadFile(url('/file'), dest(), expectedBytes: older.length),
+      throwsA(isA<DownloadException>()),
+    );
+
+    // The app is updated: the same file of the pack now has other contents.
+    handler = serveFile;
+    await downloadFile(url('/file'), dest(), expectedBytes: payload.length);
+    expect(ranges, [null, null], reason: 'nothing of the older one is kept');
+    expect(dest().readAsBytesSync(), payload);
+    expect(dest().parent.listSync(), hasLength(1));
+  });
+
+  test('deletes the partial file an earlier version of the app left', () async {
+    final unnamed = File('${work.path}/sub/out.bin.part')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(payload.sublist(0, 1000));
+    final other = File('${work.path}/sub/out.txt.part')
+      ..writeAsStringSync('the partial download of another file');
+    await downloadFile(url('/file'), dest(), expectedBytes: payload.length);
+    expect(ranges, [null]);
+    expect(dest().readAsBytesSync(), payload);
+    expect(unnamed.existsSync(), isFalse);
+    expect(other.existsSync(), isTrue);
   });
 
   test('times out when the server goes quiet', () async {

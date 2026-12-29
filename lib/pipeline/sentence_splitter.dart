@@ -2,10 +2,11 @@
 ///
 /// A sentence ends after `.`, `!`, `?` or `…` (together with any directly
 /// following terminators and closing quotes or brackets) when whitespace or
-/// the end of the text follows, so decimals such as `3.5` stay intact. Pieces
-/// are trimmed, empty pieces are dropped, and a piece shorter than three
-/// characters is merged into the previous piece (or into the next one when it
-/// comes first).
+/// the end of the text follows, so decimals such as `3.5` stay intact. The
+/// full stop of an ordinal, a figure before a lower-case word as in the Slovak
+/// `v 20. storočí`, ends nothing. Pieces are trimmed, empty pieces are dropped,
+/// and a piece shorter than three characters is merged into the previous piece
+/// (or into the next one when it comes first).
 List<String> splitSentences(String text) {
   final runes = text.runes.toList();
   final pieces = <String>[];
@@ -24,7 +25,8 @@ List<String> splitSentences(String text) {
     while (end < runes.length && _isCloser(runes[end])) {
       end++;
     }
-    if (end == runes.length || _isWhitespace(runes[end])) {
+    if (end == runes.length ||
+        _isWhitespace(runes[end]) && !_isOrdinal(runes, i, end)) {
       pieces.add(String.fromCharCodes(runes, start, end));
       start = end;
     }
@@ -52,6 +54,20 @@ List<String> splitSentences(String text) {
   }
   if (carry.isNotEmpty) result.add(carry);
   return result;
+}
+
+/// Whether the mark at [stop] is the full stop of an ordinal: right after a
+/// digit, and the text goes on in lower case after the whitespace at [end].
+bool _isOrdinal(List<int> runes, int stop, int end) {
+  if (runes[stop] != 0x2E || end != stop + 1 || stop == 0) return false;
+  if (runes[stop - 1] < 0x30 || runes[stop - 1] > 0x39) return false;
+  var next = end;
+  while (next < runes.length && _isWhitespace(runes[next])) {
+    next++;
+  }
+  if (next == runes.length) return false;
+  final letter = String.fromCharCode(runes[next]);
+  return letter != letter.toUpperCase();
 }
 
 bool _isTerminator(int rune) =>

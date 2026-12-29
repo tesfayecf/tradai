@@ -143,3 +143,14 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
   versions at the same time and then with the cores swapped. A suspended laptop spoils any wait
   measured across it: check `journalctl -g Suspending` for the run's time
   ([decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)).
+- **A word on its own is not a sentence to a translation model (2026-12-27).** Base Opus-MT models answered bare
+  lower-case words with memorized scraps of tables: Slovak "no" → "4." in Spanish, "neho" → "< 0.001" in English. The Catalan
+  models wrote "Ò" as `<0xC3><0x92>` in one sentence in a hundred. Neither showed in chrF or BLEU, which hide one odd
+  answer in a hundred. Test a model on the thousand most frequent words too, as the recognizer writes them, and look in
+  every output for figures, signs and codes the source lacks ([decision 0054](../decisions/0054-every-model-gets-a-written-sentence.md)).
+- **A dictionary is a poor judge of single words (2026-12-27).** Against a bilingual dictionary the sentence form looked 3.5
+  points worse ("right" → "Bien." instead of "derecho", "entre" → "Come in." instead of "between"); against what people
+  meant when they wrote one word as a whole sentence (Tatoeba) it was 7 chrF points better.
+- **A size does not tell a spliced file from a whole one (2026-12-27).** A partial download of an older version was continued
+  with the bytes of the new one and passed the size check. The name of a partial file now holds the size it belongs to
+  (`downloadFile`).
