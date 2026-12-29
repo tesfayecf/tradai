@@ -1,6 +1,6 @@
 # 0054: Every translation model gets a written sentence, and scraps are not shown
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-27
 
 ## Context
