@@ -409,6 +409,10 @@ const _ownAsr4 = 'https://github.com/tesfayecf/tradai/releases/download/asr-4';
 /// Ukrainian (decision 0044). `asr-5` held the first round (decision 0041).
 const _ownAsr6 = 'https://github.com/tesfayecf/tradai/releases/download/asr-6';
 
+/// The release of the German recognizer trained in the same way (decision
+/// 0055).
+const _ownAsr7 = 'https://github.com/tesfayecf/tradai/releases/download/asr-7';
+
 /// GitHub release holding our language identifier, trained further by this
 /// project (decision 0038), one asset per file named `lang-id.<file>` (see
 /// DEVELOP.md, "Exporting the language identifier").
@@ -486,18 +490,23 @@ const spanishAsrPackId = 'asr-es-2';
 const frenchAsrPackId = 'asr-fr-2';
 
 /// Pack id of the offline German recognizer (decision 0032).
-const germanAsrPackId = 'asr-de-2';
+const germanAsrPackId = 'asr-de-3';
 
 /// The languages whose recognizer is NVIDIA's FastConformer exported by this
 /// project (decision 0033); the pack of each is [fastConformerPackId].
-const fastConformerLanguages = ['it', 'nl', 'ru', 'uk'];
+const fastConformerLanguages = ['de', 'it', 'nl', 'ru', 'uk'];
 
 /// Those of [fastConformerLanguages] whose recognizer this project trained
 /// further, with the number their pack id ends in: 3 for the second round
 /// (decision 0044), which replaced the first (decision 0041). Their files have
 /// the sizes of the ones they replace, and an update keeps a file whose size
 /// did not change, so each round has ids of its own.
-const retrainedAsrLanguages = {'it': 3, 'nl': 3, 'uk': 3};
+const retrainedAsrLanguages = {'de': 3, 'it': 3, 'nl': 3, 'uk': 3};
+
+/// Those trained with clips of VoxPopuli too, which the original model wrote
+/// down, so that it does not forget them (decision 0055); in the release
+/// `asr-7`.
+const _rehearsedAsrLanguages = {'de'};
 
 /// Pack id of the recognizer of one of [fastConformerLanguages].
 String fastConformerPackId(String code) =>
@@ -637,15 +646,6 @@ class Catalog {
       joiner: 'joiner.int8.onnx',
       tokens: 'tokens.txt',
       languages: {'fr'},
-      windowed: true,
-    ),
-    germanAsrPackId: AsrModel.nemoTransducer(
-      packId: germanAsrPackId,
-      encoder: 'encoder.int8.onnx',
-      decoder: 'decoder.int8.onnx',
-      joiner: 'joiner.int8.onnx',
-      tokens: 'tokens.txt',
-      languages: {'de'},
       windowed: true,
     ),
     for (final code in fastConformerLanguages)
@@ -1096,7 +1096,11 @@ ModelPack _ownAsrPack(
     ].indexed)
       FileSource(
         url:
-            '${retrainedAsrLanguages.containsKey(code) ? _ownAsr6 : _ownAsr3}'
+            '${_rehearsedAsrLanguages.contains(code)
+                ? _ownAsr7
+                : retrainedAsrLanguages.containsKey(code)
+                ? _ownAsr6
+                : _ownAsr3}'
             '/asr-$code.$file',
         bytes: sizes[i],
         path: file,
@@ -1106,7 +1110,9 @@ ModelPack _ownAsrPack(
   licence:
       'NVIDIA STT $name FastConformer Hybrid Large PC (CC BY 4.0)'
       '${retrainedAsrLanguages.containsKey(code) ? ', trained further on FLEURS '
-                '(CC BY 4.0) and Common Voice (CC0)' : ''}; its '
+                '(CC BY 4.0) and Common Voice (CC0)' : ''}'
+      '${_rehearsedAsrLanguages.contains(code) ? ', and on VoxPopuli (CC0) as '
+                'the original writes it' : ''}; its '
       'transducer branch exported to ONNX and quantized to int8 by this '
       'project.',
   source:
@@ -1344,17 +1350,6 @@ final List<ModelPack> _packs = [
     source:
         'https://huggingface.co/nvidia/stt_fr_fastconformer_hybrid_large_pc',
   ),
-  _asrPack(
-    germanAsrPackId,
-    'Speech recognition German',
-    'sherpa-onnx-nemo-transducer-stt_de_fastconformer_hybrid_large_pc-int8',
-    108124747,
-    131114014 + 3955863 + 1408183,
-    'NVIDIA STT German FastConformer Hybrid Large PC (CC BY 4.0); its '
-        'transducer branch converted to int8 by the sherpa-onnx project.',
-    source:
-        'https://huggingface.co/nvidia/stt_de_fastconformer_hybrid_large_pc',
-  ),
   ModelPack(
     id: 'asr-sk',
     kind: PackKind.asr,
@@ -1550,7 +1545,8 @@ final List<ModelPack> _packs = [
     },
     'Piper voice lili; dataset CC0, $_hifiBase.',
   ),
-  // Italian, Dutch, Russian and Ukrainian (decision 0033).
+  // German (decision 0055), Italian, Dutch, Russian and Ukrainian (0033).
+  _ownAsrPack('de', 'German', 'de', [131320882, 3955863, 1408183, 10686]),
   _ownAsrPack('it', 'Italian', 'it', [131320206, 3628183, 1078454, 4365]),
   _ownAsrPack('nl', 'Dutch', 'nl', [131320886, 3955863, 1408183, 10807]),
   _ownAsrPack('ru', 'Russian', 'ru', [131113736, 3955863, 1408181, 14791]),

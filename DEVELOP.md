@@ -62,7 +62,7 @@ ONNX Runtime and piper-phonemize from the pub cache. Install the packs once, the
 the helper, which sets the `TRADAI_*` environment variables the tests read:
 
 ```bash
-dart run tool/fetch_packs.dart models/tradai-packs vad-silero-v5 asr-en-2 asr-es-2 asr-fr-2 asr-de-2 voice-en-3 voice-en-male-2 voice-es-3 voice-fr-2 voice-fr-male-2 voice-de-2 voice-de-female-2 voice-ca-male \
+dart run tool/fetch_packs.dart models/tradai-packs vad-silero-v5 asr-en-2 asr-es-2 asr-fr-2 asr-de-3 voice-en-3 voice-en-male-2 voice-es-3 voice-fr-2 voice-fr-male-2 voice-de-2 voice-de-female-2 voice-ca-male \
   mt-en-es-2 mt-es-en-2 mt-en-fr mt-fr-en mt-en-de-2 mt-de-en-2 \
   asr-ca asr-sk punct-romance voice-ca-3 voice-sk-2 mt-en-ca mt-ca-en mt-es-ca mt-ca-es mt-en-sk mt-sk-en mt-sk-es
 dart run tool/fetch_packs.dart models/tradai-packs asr-nemotron-3.5-streaming   # optional, 475 MB
@@ -389,7 +389,8 @@ archive of the language, such as `data/ca_es/audio/test.tar.gz`), and upload the
 their release, each named `asr-<language>.<file>`: Catalan in `asr-1`, French in `asr-2`, Italian,
 Dutch, Russian and Ukrainian in `asr-3`, the encoders quantized again in `asr-4`, Dutch, Ukrainian and Italian trained further
 (`tool/nemo/finetune_kaggle.py`, [decision 0041](_agents/decisions/0041-dutch-ukrainian-and-italian-recognizers-trained-further.md)) in `asr-5`, Dutch, Ukrainian and
-Italian once more, with people talking behind the speaker ([decision 0044](_agents/decisions/0044-recognizers-trained-with-people-talking-behind.md)), in `asr-6`. That is
+Italian once more, with people talking behind the speaker ([decision 0044](_agents/decisions/0044-recognizers-trained-with-people-talking-behind.md)), in `asr-6`, and German
+([decision 0055](_agents/decisions/0055-a-german-recognizer-that-rehearses-what-it-knew.md)) in `asr-7`. That is
 what the catalog downloads; put their sizes in the catalog. A release's assets never change once an
 app version uses them, so a new export goes into a new release.
 Attach the licence files to the release too (see "Licence files of our releases").
@@ -402,7 +403,7 @@ model files, `LICENSE-<name>.txt` (the verbatim licence text) and `NOTICE.md` (t
 author, source, revision and licence, and what we changed). The files are in `tool/licences/`, kept
 with the export scripts because they describe what those scripts do: the two licence texts at the top
 (`LICENSE-Apache-2.0.txt` for `models-2`, `models-3`, `punct-1`, `lang-1` and `lang-2`, `LICENSE-CC-BY-4.0.txt` for `asr-1`
-to `asr-6`, both for `models-4` to `models-6`, whose `opus-mt-en-de` is CC BY 4.0, with `SHA256SUMS`) and a
+to `asr-7`, both for `models-4` to `models-6`, whose `opus-mt-en-de` is CC BY 4.0, with `SHA256SUMS`) and a
 `NOTICE.md` in a folder named after each release. Change a `NOTICE.md` when an
 export script changes what it does, and add one for every new release of our own exports.
 
