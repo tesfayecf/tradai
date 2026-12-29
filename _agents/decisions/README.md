@@ -60,3 +60,4 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0054](0054-every-model-gets-a-written-sentence.md) | Every translation model gets a written sentence | Proposed | 2026-12-27 |
 | [0055](0055-a-german-recognizer-that-rehearses-what-it-knew.md) | A German recognizer that rehearses what it knew | Accepted | 2026-12-29 |
 | [0056](0056-a-spanish-recognizer-from-the-version-under-cc-by.md) | A Spanish recognizer from the version under CC BY 4.0 | Proposed | 2026-12-29 |
+| [0058](0058-the-icon-is-one-voice-across-the-line.md) | The icon is one voice across the line | Accepted | 2026-12-29 |

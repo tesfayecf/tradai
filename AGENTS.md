@@ -173,6 +173,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0054 every model gets a written sentence](_agents/decisions/0054-every-model-gets-a-written-sentence.md) | Changing what text goes into a translation model, the sentence splitter, or testing a translation model |
 | [0055 German recognizer with rehearsal](_agents/decisions/0055-a-german-recognizer-that-rehearses-what-it-knew.md) | Training a recognizer that NVIDIA trained on data we lack, or changing the German one |
 | [0056 Spanish recognizer under CC BY 4.0](_agents/decisions/0056-a-spanish-recognizer-from-the-version-under-cc-by.md) | Changing the Spanish recognizer, or taking a model from somebody else's conversion |
+| [0058 the icon](_agents/decisions/0058-the-icon-is-one-voice-across-the-line.md) | Changing the launcher icon, the notification icon, the brand colours or the Play images |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 
@@ -198,6 +199,7 @@ Index: [`README.md`](_agents/workflows/README.md).
 - [`DEVELOP.md`](DEVELOP.md): toolchain, running, tests (including model tests), definition of done.
 - [`ARCHITECTURE.md`](ARCHITECTURE.md): pipeline, isolates, memory budget, code layout.
 - [`ROADMAP.md`](ROADMAP.md): the steps to monetization and which are done.
+- [`store/play-console.md`](store/play-console.md): what to enter in the Google Play Console, and why.
 
 ## Working rules
 
