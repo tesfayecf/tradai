@@ -101,7 +101,7 @@ bootstrap 95 % interval. The last one counts answers with a figure, a sign or a 
 
 - **Whole sentences do not change**, except where the answer had a sign or a code (14 of 3,147 in the direct pairs). On the routes through English 10 of 492 changed, most of
   them where the English in the middle had no mark.
-- **Everyday text without marks is translated better or as well**, by up to 8.9 chrF, in the 28 direct pairs measured on it (Dutch and Russian from and to English were not) but the two left out. When only the last mark is missing, English → Catalan loses a little (−0.7 [−1.4, −0.0]); it stays in,
+- **Everyday text without marks is translated better or as well**, by up to 8.9 chrF, in the 29 direct pairs measured on it (English → Dutch and Russian from and to English were not) but the two left out. When only the last mark is missing, English → Catalan loses a little (−0.7 [−1.4, −0.0]); it stays in,
   because its single words gain far more (19 of 1,000 were empty, now none) and English speech comes with its marks. Long written sentences in lower case stay the same but for two: Russian →
   Ukrainian and Spanish → Ukrainian lose 2.4 and 1.5 chrF, and gain 3.4 and 4.9 on everyday ones, which is what the app hears.
 - **Single words too.** The 184 one-word sentences among them: 60.1 → 67.2 (+7.2 [+2.6, +11.9]) before and after. "Cool" was "fresco" in Spanish and is "Genial.", as its translator
