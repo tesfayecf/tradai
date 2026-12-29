@@ -1,0 +1,26 @@
+{
+ "run": "real-es-original",
+ "kind": "measuring",
+ "script": "tool/bench/conditions_kaggle.py",
+ "commit": "c018fd0",
+ "settings": {
+  "LANGUAGE_CODE": "es",
+  "COMMIT": "661841c76989bc53c5a446545f11f0951f2e639a",
+  "PACKS": "tuned",
+  "CONDITIONS": "clean,noise10,noise5,quiet,babble10"
+ },
+ "uses": [
+  "bench-noise",
+  "es-original-export"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-27T17:19+01:00",
+ "ended": "2026-12-27T18:27+01:00",
+ "result": "complete",
+ "hours": 1.12,
+ "amounts": [],
+ "sources": {
+  "datasets/google/fleurs": "70bb2e84b976b7e960aa89f1c648e09c59f894dd"
+ },
+ "files": {}
+}

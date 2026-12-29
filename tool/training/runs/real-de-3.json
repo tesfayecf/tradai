@@ -74,5 +74,16 @@
    },
    "files": {}
   }
- ]
+ ],
+ "ended": "2026-12-27T20:02+01:00",
+ "result": "complete",
+ "hours": 4.01,
+ "amounts": [],
+ "sources": {
+  "datasets/facebook/multilingual_librispeech": "2e83e61823b4c47dcbcb1980bb88601274127609",
+  "datasets/facebook/voxpopuli": "42f01879c780b4a2e90ec0b4f616c2ece526e4f1",
+  "datasets/fsicoli/common_voice_17_0": "8262c16bf297c87a9cd88c51997c4758ed7a8ba2",
+  "datasets/google/fleurs": "70bb2e84b976b7e960aa89f1c648e09c59f894dd"
+ },
+ "files": {}
 }
