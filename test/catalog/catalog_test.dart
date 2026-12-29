@@ -331,8 +331,10 @@ void main() {
         'exported by this project (decision 0033)', () {
       expect(fastConformerLanguages, ['it', 'nl', 'ru', 'uk']);
       for (final code in fastConformerLanguages) {
-        final retrained = retrainedAsrLanguages.contains(code);
-        final id = retrained ? 'asr-$code-2' : 'asr-$code';
+        // Italian, Dutch and Ukrainian: twice (decisions 0041 and 0044).
+        final round = {'it': 3, 'nl': 3, 'uk': 3}[code];
+        final retrained = round != null;
+        final id = retrained ? 'asr-$code-$round' : 'asr-$code';
         expect(fastConformerPackId(code), id);
         expect(Catalog.language(code).asrPackId, id);
         final model = Catalog.recognizerFor(code, useNemotron: false);
@@ -351,10 +353,15 @@ void main() {
         // All but Russian were trained further (decision 0041): their old
         // packs are gone, and the licence names what they were trained on.
         expect(pack.licence.contains('trained further on FLEURS'), retrained);
-        if (retrained) expect(Catalog.packs, isNot(contains('asr-$code')));
+        if (retrained) {
+          expect(Catalog.packs, isNot(contains('asr-$code')));
+          // The files of a round have the sizes of the last one's: only a new
+          // id makes a phone download them.
+          expect(Catalog.packs, isNot(contains('asr-$code-${round - 1}')));
+        }
         for (final source in pack.sources) {
           final path = (source as FileSource).path;
-          final release = retrained ? 'asr-5' : 'asr-3';
+          final release = retrained ? 'asr-6' : 'asr-3';
           expect(
             source.url,
             'https://github.com/tesfayecf/tradai/releases/download/$release/'
@@ -521,10 +528,10 @@ void main() {
         expect(route('ca', 'es'), ['mt-ca-es']);
         expect(route('es', 'ca'), ['mt-es-ca']);
         expect(route('sk', 'es'), ['mt-sk-es']);
-        expect(route('es', 'sk'), ['mt-es-en', 'mt-en-sk']);
+        expect(route('es', 'sk'), ['mt-es-en-2', 'mt-en-sk']);
         expect(route('fr', 'sk'), ['mt-fr-sk']);
         expect(route('sk', 'fr'), ['mt-sk-fr']);
-        expect(route('de', 'sk'), ['mt-de-en', 'mt-en-sk']);
+        expect(route('de', 'sk'), ['mt-de-en-2', 'mt-en-sk']);
         // Ukrainian: direct where the direct model loses at most 2.5 chrF
         // points, else through English (decision 0033).
         for (final code in ['es', 'ru', 'de', 'it', 'nl']) {
@@ -538,7 +545,7 @@ void main() {
         }
         // Between two languages with tiny models, two tiny models are
         // faster and smaller than a direct base model.
-        expect(route('it', 'es'), ['mt-it-en', 'mt-en-es']);
+        expect(route('it', 'es'), ['mt-it-en', 'mt-en-es-2']);
         expect(route('ru', 'nl'), ['mt-ru-en', 'mt-en-nl']);
         expect(route('en', 'ca'), ['mt-en-ca']);
         expect(route('sk', 'en'), ['mt-sk-en']);
@@ -556,7 +563,7 @@ void main() {
         'decoder_model_merged_quantized.onnx',
       ];
       const models2 = {
-        'en-es', 'en-ca', 'ca-en', 'es-ca', 'ca-es', //
+        'en-ca', 'ca-en', 'es-ca', 'ca-es', //
       };
       for (final model in Catalog.translations.values) {
         final pair = '${model.from}-${model.to}';
@@ -564,7 +571,10 @@ void main() {
         // The base models have a word list for each language, without the rows
         // neither uses (decision 0040); the tiny ones share one.
         final tiny = pack.source.contains('opus-mt_tiny_');
-        final release = !tiny
+        const models6 = {'en-es', 'es-en', 'en-de', 'de-en'};
+        final release = models6.contains(pair)
+            ? 'models-6' // trained further (decisions 0043 and 0045)
+            : !tiny
             ? 'models-5'
             : models2.contains(pair)
             ? 'models-2'
@@ -612,12 +622,31 @@ void main() {
           'https://huggingface.co/Helsinki-NLP/opus-mt-$from-$to',
           reason: pack.id,
         );
-        expect(pack.memoryBytes, greaterThan(95 * 1000 * 1000));
+        // With three decoder layers, as German has, 85 MB (decision 0045).
+        expect(pack.memoryBytes, greaterThan(85 * 1000 * 1000));
       }
-      expect(Catalog.pack('mt-en-es').source, contains('opus-mt_tiny_eng-spa'));
+      expect(
+        Catalog.pack('mt-en-es-2').source,
+        contains('opus-mt_tiny_eng-spa'),
+      );
       // The model card of opus-mt-en-de says CC BY 4.0.
-      expect(Catalog.pack('mt-en-de').licence, contains('CC BY 4.0'));
-      expect(Catalog.pack('mt-de-en').licence, contains('Apache-2.0'));
+      expect(Catalog.pack('mt-en-de-2').licence, contains('CC BY 4.0'));
+      expect(Catalog.pack('mt-de-en-2').licence, contains('Apache-2.0'));
+      // Trained further at the same size: an update keeps files whose size did
+      // not change, so the new weights need an id no phone has.
+      expect(translationPackId('es', 'en'), 'mt-es-en-2');
+      expect(translationPackId('en', 'es'), 'mt-en-es-2');
+      expect(translationPackId('en', 'de'), 'mt-en-de-2');
+      expect(translationPackId('de', 'en'), 'mt-de-en-2');
+      expect(translationPackId('en', 'uk'), 'mt-en-uk');
+      expect(Catalog.packs, isNot(contains('mt-es-en')));
+      expect(Catalog.packs, isNot(contains('mt-en-es')));
+      expect(Catalog.packs, isNot(contains('mt-en-de')));
+      expect(Catalog.packs, isNot(contains('mt-de-en')));
+      expect(
+        Catalog.pack('mt-es-en-2').licence,
+        contains('opus-mt-tc-big-cat_oci_spa-en'),
+      );
       // Trained further (decision 0042): the licence names the teacher.
       expect(
         Catalog.pack('mt-en-uk').licence,
@@ -661,10 +690,10 @@ void main() {
       () {
         expect(Catalog.translationRoute('es', 'es'), isEmpty);
         expect(Catalog.translationRoute('es', 'en').map((m) => m.packId), [
-          'mt-es-en',
+          'mt-es-en-2',
         ]);
         expect(Catalog.translationRoute('es', 'fr').map((m) => m.packId), [
-          'mt-es-en',
+          'mt-es-en-2',
           'mt-en-fr',
         ]);
       },
@@ -674,12 +703,12 @@ void main() {
       int bytes(String id) => Catalog.pack(id).memoryBytes;
       expect(
         Catalog.directionNeed('en', 'es'),
-        bytes('mt-en-es') + bytes('voice-es-3'),
+        bytes('mt-en-es-2') + bytes('voice-es-3'),
       );
       // Through English, and the male voice when asked.
       expect(
         Catalog.directionNeed('fr', 'de', gender: VoiceGender.male),
-        bytes('mt-fr-en') + bytes('mt-en-de') + bytes('voice-de-2'),
+        bytes('mt-fr-en') + bytes('mt-en-de-2') + bytes('voice-de-2'),
       );
     });
 
@@ -698,10 +727,10 @@ void main() {
           frenchAsrPackId,
           'voice-es-3',
           'voice-fr-2',
-          'mt-es-en',
+          'mt-es-en-2',
           'mt-en-fr',
           'mt-fr-en',
-          'mt-en-es',
+          'mt-en-es-2',
         ]),
       );
     });
@@ -721,7 +750,7 @@ void main() {
           spanishAsrPackId,
           'voice-es-3',
           'mt-fr-en',
-          'mt-en-es',
+          'mt-en-es-2',
         ]),
       );
       // A direct model is used when there is one.
@@ -845,7 +874,7 @@ void main() {
         'https://huggingface.co/Helsinki-NLP/opus-mt-uk-en',
       );
       expect(
-        source('asr-uk-2'),
+        source('asr-uk-3'),
         'https://huggingface.co/nvidia/stt_ua_fastconformer_hybrid_large_pc',
       );
     });

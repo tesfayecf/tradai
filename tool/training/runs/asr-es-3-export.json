@@ -1,0 +1,20 @@
+{
+ "run": "asr-es-3-export",
+ "kind": "export",
+ "script": "tool/nemo/export_kaggle.py",
+ "commit": "bfb110e",
+ "settings": {
+  "LANGUAGE_CODE": "es",
+  "COMMIT": "661841c76989bc53c5a446545f11f0951f2e639a"
+ },
+ "uses": [
+  "asr-dees-3"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-27T12:17+01:00",
+ "ended": "2026-12-27T12:20+01:00",
+ "result": "complete",
+ "hours": 0.02,
+ "amounts": [],
+ "files": {}
+}

@@ -1,0 +1,29 @@
+{
+ "run": "try-pins-teacher",
+ "kind": "trial",
+ "script": "tool/nemo/teacher_kaggle.py",
+ "commit": "190f23f",
+ "settings": {
+  "LANGUAGE_CODE": "sk",
+  "COUNT": "4",
+  "LIMIT": "4",
+  "MODELS": "kinit/parakeet-tdt-0.6b-v3-sk,app"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-27T10:56+01:00",
+ "ended": "2026-12-27T11:00+01:00",
+ "result": "complete",
+ "hours": 0.06,
+ "amounts": [],
+ "sources": {
+  "datasets/facebook/voxpopuli": "42f01879c780b4a2e90ec0b4f616c2ece526e4f1",
+  "datasets/fsicoli/common_voice_22_0": "ae911de250fe9375d08e2daa2105b671d659d446",
+  "datasets/google/fleurs": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+  "datasets/streams-sro/trepal": "7618dcd3a88a81e6db53e72e7024a64b66503acb",
+  "kinit/parakeet-tdt-0.6b-v3-sk": "cd1ee3b325b9140abcba7b83048f20ebcfffffad",
+  "neurlang/zipformer2-66m-streaming-sk": "724357ffb7c7fa1c7137ac05b5fb3699b175c71a"
+ },
+ "files": {},
+ "outcome": "The teachers' measure works on fixed versions"
+}

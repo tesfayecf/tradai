@@ -382,6 +382,11 @@ const _ownModels3 =
 const _ownModels5 =
     'https://github.com/tesfayecf/tradai/releases/download/models-5';
 
+/// The release of the translation models trained further since `models-5`, in
+/// the same layout (decision 0043).
+const _ownModels6 =
+    'https://github.com/tesfayecf/tradai/releases/download/models-6';
+
 /// GitHub release holding our export of the punctuation model, one asset per
 /// file named `punct-romance.<file>` (see DEVELOP.md, "Exporting the
 /// punctuation model").
@@ -400,8 +405,9 @@ const _ownAsr3 = 'https://github.com/tesfayecf/tradai/releases/download/asr-3';
 const _ownAsr4 = 'https://github.com/tesfayecf/tradai/releases/download/asr-4';
 
 /// The release of the recognizers this project trained further, in the same
-/// layout: Italian, Dutch and Ukrainian (decision 0041).
-const _ownAsr5 = 'https://github.com/tesfayecf/tradai/releases/download/asr-5';
+/// layout, with people talking behind the speaker: Italian, Dutch and
+/// Ukrainian (decision 0044). `asr-5` held the first round (decision 0041).
+const _ownAsr6 = 'https://github.com/tesfayecf/tradai/releases/download/asr-6';
 
 /// GitHub release holding our language identifier, trained further by this
 /// project (decision 0038), one asset per file named `lang-id.<file>` (see
@@ -487,16 +493,28 @@ const germanAsrPackId = 'asr-de-2';
 const fastConformerLanguages = ['it', 'nl', 'ru', 'uk'];
 
 /// Those of [fastConformerLanguages] whose recognizer this project trained
-/// further (decision 0041). Their files can have the sizes of the old ones,
-/// so the packs have ids of their own.
-const retrainedAsrLanguages = {'it', 'nl', 'uk'};
+/// further, with the number their pack id ends in: 3 for the second round
+/// (decision 0044), which replaced the first (decision 0041). Their files have
+/// the sizes of the ones they replace, and an update keeps a file whose size
+/// did not change, so each round has ids of its own.
+const retrainedAsrLanguages = {'it': 3, 'nl': 3, 'uk': 3};
 
 /// Pack id of the recognizer of one of [fastConformerLanguages].
 String fastConformerPackId(String code) =>
-    retrainedAsrLanguages.contains(code) ? 'asr-$code-2' : 'asr-$code';
+    switch (retrainedAsrLanguages[code]) {
+      final round? => 'asr-$code-$round',
+      null => 'asr-$code',
+    };
 
 /// Pack id of the translation direction [from] → [to].
-String translationPackId(String from, String to) => 'mt-$from-$to';
+String translationPackId(String from, String to) =>
+    'mt-$from-$to${_retrainedTranslations.contains('$from-$to') ? '-2' : ''}';
+
+/// The directions whose model was trained further after its release and kept
+/// the size of a large file. An update keeps the files whose size did not
+/// change, so under the old id a phone would keep old weights: all of them, or
+/// for German the old encoder beside a new decoder (decisions 0043 and 0045).
+const _retrainedTranslations = {'en-es', 'es-en', 'en-de', 'de-en'};
 
 /// The catalog of languages and packs.
 class Catalog {
@@ -559,14 +577,14 @@ class Catalog {
       code: 'it',
       englishName: 'Italian',
       nativeName: 'Italiano',
-      asrPackId: 'asr-it-2',
+      asrPackId: 'asr-it-3',
       femaleVoicePackId: 'voice-it',
     ),
     Language(
       code: 'nl',
       englishName: 'Dutch',
       nativeName: 'Nederlands',
-      asrPackId: 'asr-nl-2',
+      asrPackId: 'asr-nl-3',
       femaleVoicePackId: 'voice-nl',
       maleVoicePackId: 'voice-nl-male',
     ),
@@ -581,7 +599,7 @@ class Catalog {
       code: 'uk',
       englishName: 'Ukrainian',
       nativeName: 'Українська',
-      asrPackId: 'asr-uk-2',
+      asrPackId: 'asr-uk-3',
       femaleVoicePackId: 'voice-uk',
     ),
   ];
@@ -1007,16 +1025,16 @@ class Catalog {
 const _ownOpusMtLicence =
     'Opus-MT by Helsinki-NLP (Apache-2.0), ONNX export by this project.';
 
-/// The licence of `opus-mt-en-de`, whose model card says CC BY 4.0.
-const _ownOpusMtCcByLicence =
-    'Opus-MT by Helsinki-NLP (CC BY 4.0), ONNX export by this project.';
-
-/// The licence of a base model this project trained further on the
-/// translations of a larger one, [teacher], and of people (decision 0042).
-String _trainedOpusMtLicence(String teacher) =>
-    'Opus-MT by Helsinki-NLP (Apache-2.0), trained further by this project on '
-    'translations by $teacher (CC BY 4.0) and from Tatoeba (CC BY 2.0 FR); '
-    'ONNX export by this project.';
+/// The licence of a model this project trained further on the translations of a
+/// larger one, [teacher], and of people (decisions 0042, 0043 and 0045).
+String _trainedOpusMtLicence(
+  String teacher, {
+  String licence = 'Apache-2.0',
+  String teacherLicence = 'CC BY 4.0',
+}) =>
+    'Opus-MT by Helsinki-NLP ($licence), trained further by this project on '
+    'translations by $teacher ($teacherLicence) and from Tatoeba (CC BY 2.0 '
+    'FR); ONNX export by this project.';
 
 const _piperLicence = 'Piper voice; see the MODEL_CARD in the pack.';
 
@@ -1078,7 +1096,7 @@ ModelPack _ownAsrPack(
     ].indexed)
       FileSource(
         url:
-            '${retrainedAsrLanguages.contains(code) ? _ownAsr5 : _ownAsr3}'
+            '${retrainedAsrLanguages.containsKey(code) ? _ownAsr6 : _ownAsr3}'
             '/asr-$code.$file',
         bytes: sizes[i],
         path: file,
@@ -1087,7 +1105,7 @@ ModelPack _ownAsrPack(
   memoryBytes: sizes[0] + sizes[1] + sizes[2],
   licence:
       'NVIDIA STT $name FastConformer Hybrid Large PC (CC BY 4.0)'
-      '${retrainedAsrLanguages.contains(code) ? ', trained further on FLEURS '
+      '${retrainedAsrLanguages.containsKey(code) ? ', trained further on FLEURS '
                 '(CC BY 4.0) and Common Voice (CC0)' : ''}; its '
       'transducer branch exported to ONNX and quantized to int8 by this '
       'project.',
@@ -1176,7 +1194,9 @@ ModelPack _tinyMtPack(
   String to,
   List<int> sizes, {
   String release = _ownModels,
-}) => _ownMtPack(from, to, sizes, tiny: true, release: release);
+  String licence = _ownOpusMtLicence,
+}) =>
+    _ownMtPack(from, to, sizes, tiny: true, release: release, licence: licence);
 
 /// Three-letter codes of the languages with a tiny Opus-MT model.
 const _iso3 = {
@@ -1606,18 +1626,24 @@ final List<ModelPack> _packs = [
     release: _ownVoices2,
   ),
   // The tiny Opus-MT models (opus-mt_tiny_*): English, Spanish and Catalan.
-  _tinyMtPack('en', 'es', [957, 788996, 819637, 819637, 14894312, 19750311]),
+  // English → Spanish is trained further (decision 0043).
+  _tinyMtPack(
+    'en',
+    'es',
+    [963, 788996, 819637, 819637, 14894312, 19750311],
+    release: _ownModels6,
+    licence: _trainedOpusMtLicence('opus-mt-tc-big-en-cat_oci_spa'),
+  ),
   // Spanish → English: the base model, 3.2 chrF points better than the tiny
   // one on FLORES (decision 0035).
-  _ownMtPack('es', 'en', [
-    1439,
-    808411,
-    825924,
-    801636,
-    40428845,
-    60199562,
-    623270,
-  ], release: _ownModels5),
+  // Trained further, for everyday sentences (decision 0043).
+  _ownMtPack(
+    'es',
+    'en',
+    [1356, 808411, 825924, 801636, 40428845, 60199562, 623270],
+    release: _ownModels6,
+    licence: _trainedOpusMtLicence('opus-mt-tc-big-cat_oci_spa-en'),
+  ),
   _tinyMtPack('en', 'ca', [957, 784700, 816635, 816635, 14894311, 19750310]),
   _tinyMtPack('ca', 'en', [957, 784803, 816709, 816709, 14894311, 19750310]),
   _tinyMtPack('es', 'ca', [957, 811007, 831362, 831362, 14894311, 19750310]),
@@ -1670,22 +1696,28 @@ final List<ModelPack> _packs = [
   ], release: _ownModels3),
   // English ↔ German: the base models, 2.3 and 2.6 chrF points better than
   // the tiny ones (decision 0035).
+  // Trained further, with three of the six decoder layers (decision 0045).
   _ownMtPack(
     'en',
     'de',
-    [1411, 655834, 768489, 796845, 38427949, 59976434, 615663],
-    release: _ownModels5,
-    licence: _ownOpusMtCcByLicence,
+    [1319, 655834, 768489, 796845, 38427949, 46831596, 615663],
+    release: _ownModels6,
+    licence: _trainedOpusMtLicence(
+      'opus-mt-tc-bible-big-deu_eng_fra_por_spa-gmw',
+      licence: 'CC BY 4.0',
+      teacherLicence: 'Apache-2.0',
+    ),
   ),
-  _ownMtPack('de', 'en', [
-    1382,
-    706473,
-    796845,
-    768489,
-    39214382,
-    59966105,
-    587160,
-  ], release: _ownModels5),
+  _ownMtPack(
+    'de',
+    'en',
+    [1284, 706473, 796845, 768489, 39214381, 46821266, 587160],
+    release: _ownModels6,
+    licence: _trainedOpusMtLicence(
+      'opus-mt-tc-bible-big-gmw-en',
+      teacherLicence: 'Apache-2.0',
+    ),
+  ),
   _tinyMtPack('en', 'it', [
     957,
     775165,

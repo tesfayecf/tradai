@@ -1,0 +1,30 @@
+{
+ "run": "mt-try-3",
+ "kind": "trial",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "86e42a2",
+ "settings": {
+  "STAGE": "train",
+  "PAIR": "en-uk",
+  "STUDENTS": "short",
+  "HUMAN": "1",
+  "LIMIT": "20",
+  "STEPS": "4",
+  "TOKENS": "1000"
+ },
+ "uses": [
+  "mt-uk-pairs"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-25T20:32+01:00",
+ "ended": "2026-12-25T20:37+01:00",
+ "result": "complete",
+ "hours": 0.07,
+ "amounts": [
+  "en-uk 172399 human translations, 101004 not like a test sentence"
+ ],
+ "files": {
+  "short/model.safetensors": "5917cca155f7487bce0566804e88bbe0d61eec67b79c8bfaa7d8257e510f606f"
+ },
+ "written": "2026-12-27, from the pushed script and the log"
+}

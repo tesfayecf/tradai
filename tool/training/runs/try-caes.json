@@ -1,0 +1,29 @@
+{
+ "run": "try-caes",
+ "kind": "trial",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "190f23f",
+ "settings": {
+  "STAGE": "teach",
+  "PAIR": "ca-es",
+  "LIMIT": "300",
+  "BEAM": "1"
+ },
+ "uses": [
+  "mt-ca-sentences"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-27T11:51+01:00",
+ "ended": "2026-12-27T12:00+01:00",
+ "result": "complete",
+ "hours": 0.12,
+ "amounts": [],
+ "sources": {
+  "Helsinki-NLP/opus-mt-tc-big-itc-itc": "a185ba7b3cac07bbd692dd517577b8c2dc7abb2c",
+  "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz": "sha256:b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6",
+  "https://object.pouta.csc.fi/Tatoeba-Challenge-devtest/test-v2021-08-07.tar": "sha256:e9366e14c76fa2d09201d258e716d29494f3e6c666b110fe1a10aa1b72b1b177"
+ },
+ "files": {
+  "pairs.tsv.gz": "9f7cb6e2d27bb74b870123fd9a86f2d0a4fb351928f2632f6e3c0f669c2ffbdc"
+ }
+}

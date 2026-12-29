@@ -1,0 +1,50 @@
+{
+ "run": "sk-data",
+ "kind": "data",
+ "script": "tool/nemo/slovak_data_kaggle.py",
+ "commit": "baca3cd",
+ "settings": {
+  "SHARDS": "14"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-26T15:48+01:00",
+ "ended": "2026-12-26T16:40+01:00",
+ "result": "complete",
+ "hours": 0.72,
+ "sources": {
+  "datasets/facebook/voxpopuli": "42f01879c780b4a2e90ec0b4f616c2ece526e4f1",
+  "datasets/fsicoli/common_voice_22_0": "ae911de250fe9375d08e2daa2105b671d659d446",
+  "datasets/google/fleurs": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+  "datasets/streams-sro/trepal": "7618dcd3a88a81e6db53e72e7024a64b66503acb"
+ },
+ "files": {
+  "babble.tar": "9ac514cd051131f49c07b3b820fb2a760ab151c4824a07da58fce81af25935b3",
+  "cv-dev.tar": "b82aae65ae63cf0b0c6d38b0fd272bda7704a2e54fa2f8a173ad61b5763bff5c",
+  "cv-test.tar": "bbde2239c2ed91479264105035ce7807f84986f86d9cb978c8d5ea8ea98259be",
+  "cv-train.tar": "d8de6d46facc9a720d71794c6a6611696ed76a3600bdc15d46e7b82396b72f86",
+  "fleurs-dev.tar": "fa1d3dc87d6baddbf71b29e6dbc175b10430353eeee0c73dc39e33c31c6e4aa3",
+  "fleurs-test.tar": "b0e9e9d878a191127e1b5db6ade291f80ca343b5d21c45fd661486baa57a1349",
+  "fleurs-train.tar": "1fff77d03995d1aa8def0cd27b0eba1d780ce860bf44bb468603db3bc7f4e650",
+  "parliament-dev.tar": "2fbc1264c4d66193dc3958cb50e40f9b4bd0b2c756567eef2c303be72117a92e",
+  "parliament-test.tar": "7b370911304d976a7336edffe832ba8ba5dea1250b13cbdd8e3586a9c0aab667",
+  "parliament-train-01.tar": "4729dc6265dbd7bf6bf8ef910150ba752760a10041c47e9a5264fa48ff93861d",
+  "parliament-train-05.tar": "50730858996ef0bff2b181e8617bfa090d069eecab738d115871da7fc7fb8e49",
+  "parliament-train-09.tar": "915055f6af3d57595cea185a8a8ad1afdbc415b0babfb368a6ec937d24c02f82",
+  "parliament-train-13.tar": "787ceb6a885e64421c3dde07605502819c80b3b1ddfbb831a066a9ae92f27be6",
+  "parliament-train-17.tar": "f926f31808e98b34d35a58561551b1ca97421a8ec2260b2928f1996e44e22ba6",
+  "parliament-train-21.tar": "f3e48a3b738c82fa3edce188e98ad3844fdd1a6ada7de1254650a11a0e96d737",
+  "parliament-train-25.tar": "0fdb7047f552d0ad9479c8ec64a780a8400ba0361df38bf1202a0a8f791cba4f",
+  "parliament-train-29.tar": "26fac4066ac6004fb87762e4643979696a45f7d0dd363214f82b1179e1610dca",
+  "parliament-train-33.tar": "82b016354960279b97bfd55aef72f381a8e44adf483c350d25bf15d4dba79aa0",
+  "parliament-train-37.tar": "4992a2aeb13db4565459204e5f3b276fb8ac1c194f2ee2538557987388be7356",
+  "parliament-train-41.tar": "583636f1953580edc50e4fb0ae8b8eb29886d8a448c66767495ab23638be2d42",
+  "parliament-train-45.tar": "512de9ec23e3901436583d6133221e0d521d3a3904ac4f65bf1ed2d30b8d0bc3",
+  "parliament-train-49.tar": "bf6f802d0b070cd8c20855af0addd2bac9d042415f131bce19678df02e688cc6",
+  "parliament-train-53.tar": "401982778c7f67e14dd0387b39485575766fe9c760ec3028ba41ab9b5b6c5205",
+  "vox-dev.tar": "9266845a9a60088d0180ee80ebd5b0d0a108ca50f0959409c413cbd28d076d88",
+  "vox-test.tar": "f252ff24ffb4283ea82c7cf233260cd2015b34cbb8a789390d5cc87bfdeae185"
+ },
+ "outcome": "88 h of Slovak speech, test sets, and people talking at once as noise",
+ "written": "2026-12-27, from the pushed script and the log"
+}

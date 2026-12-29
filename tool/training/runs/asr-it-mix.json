@@ -1,0 +1,26 @@
+{
+ "run": "asr-it-mix",
+ "kind": "measuring",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "48e3ae2",
+ "settings": {
+  "LANGUAGE_CODE": "it",
+  "EVALUATE": "mixes"
+ },
+ "uses": [
+  "asr-ru-it-2"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-25T22:09+01:00",
+ "ended": "2026-12-26T01:02+01:00",
+ "result": "complete",
+ "hours": 2.85,
+ "amounts": [
+  "it best on dev 1.0"
+ ],
+ "files": {
+  "tuned-1.0.nemo": "dbc282d04a31a6c8ec3f1ccfb7165c4d2908521d04d3bc34c2a7a5ab3de7a97b"
+ },
+ "outcome": "Chose 0.7 of the trained Italian weights: the best mix that loses on no development set",
+ "written": "2026-12-27, from the pushed script and the log"
+}

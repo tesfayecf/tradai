@@ -1,0 +1,21 @@
+{
+ "run": "real-it-2",
+ "kind": "measuring",
+ "script": "tool/bench/conditions_kaggle.py",
+ "commit": "882fffe",
+ "settings": {
+  "LANGUAGE_CODE": "it",
+  "COMMIT": "89a86c08de7e5e0cf4a2baaae9169ce61f1ea68c",
+  "PACKS": "base,tuned"
+ },
+ "uses": [
+  "bench-noise",
+  "asr-it-2-export"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-27T03:47+01:00",
+ "ended": "2026-12-27T06:26+01:00",
+ "result": "complete",
+ "hours": 2.64,
+ "written": "2026-12-27, from the pushed script and the log"
+}

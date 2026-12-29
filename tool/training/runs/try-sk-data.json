@@ -1,0 +1,32 @@
+{
+ "run": "try-sk-data",
+ "kind": "trial",
+ "script": "tool/nemo/slovak_data_kaggle.py",
+ "commit": "baca3cd",
+ "settings": {
+  "SHARDS": "2",
+  "LIMIT": "60"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-26T14:28+01:00",
+ "ended": "2026-12-26T14:31+01:00",
+ "result": "complete",
+ "hours": 0.03,
+ "files": {
+  "babble.tar": "cd0b51e1ca339827d93d7b3f7675cbeee83956eb07b347de120e957afb8c8c78",
+  "cv-dev.tar": "04010848cd3dc7dc07e297ed7832e270ec0a46773d45b0232c2f056d4875d4b7",
+  "cv-test.tar": "935d9639cd0777be25ffdc922ed6f4b774e77dfd54a7142c2e556678a34bd062",
+  "cv-train.tar": "05f7097d1229cba9b6d244cd1ca07626781d859eb2a9ca70422c75303ba4c925",
+  "fleurs-dev.tar": "f476e331d65d28c8ebe5472a075eb8eec4fd849f51e4ee07eb8af93a1cb4f2f2",
+  "fleurs-test.tar": "3ca55c405308d4db3e763ce723b441062ef5287b95e29e464bd66783d67ea334",
+  "fleurs-train.tar": "37b67c0913719bca568c81683c11fce3878f105475cdb812cc50e1941b201f94",
+  "parliament-dev.tar": "608aceb9f8cc0bd6e53cb1dca9f1d2ef9a6cf8ee82cddf6f1c67a79251907166",
+  "parliament-test.tar": "5c663390025f059f4f73117887013be4cc49212db5a2f992f75efb2e79510798",
+  "parliament-train-01.tar": "bf7a54a446a3aa40a5daa830657ceaad4aa5f3026ffb5bc29d00b22b03b4143d",
+  "parliament-train-29.tar": "a04d351c510354bf01dacc560f5e115edd423c098d51a00468f87dbe224b970d",
+  "vox-dev.tar": "f970407cb155cf9d181e48424908862ae370158bf00a83ce1a41c11f5840a9c1",
+  "vox-test.tar": "6d5f2e5a02b7122519e162f520ad2a8af4197cdda52c4798add921cd322f45b1"
+ },
+ "written": "2026-12-27, from the pushed script and the log"
+}

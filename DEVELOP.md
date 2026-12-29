@@ -63,7 +63,7 @@ the helper, which sets the `TRADAI_*` environment variables the tests read:
 
 ```bash
 dart run tool/fetch_packs.dart models/tradai-packs vad-silero-v5 asr-en-2 asr-es-2 asr-fr-2 asr-de-2 voice-en-3 voice-en-male-2 voice-es-3 voice-fr-2 voice-fr-male-2 voice-de-2 voice-de-female-2 voice-ca-male \
-  mt-en-es mt-es-en mt-en-fr mt-fr-en mt-en-de mt-de-en \
+  mt-en-es-2 mt-es-en-2 mt-en-fr mt-fr-en mt-en-de-2 mt-de-en-2 \
   asr-ca asr-sk punct-romance voice-ca-3 voice-sk-2 mt-en-ca mt-ca-en mt-es-ca mt-ca-es mt-en-sk mt-sk-en mt-sk-es
 dart run tool/fetch_packs.dart models/tradai-packs asr-nemotron-3.5-streaming   # optional, 475 MB
 tool/model_tests.sh models/tradai-packs                                         # all tests
@@ -131,7 +131,7 @@ translator and prints the load time and the time per sentence; score its output 
 
 ```bash
 dart run tool/bench/mt_bench.dart models/tradai-packs mt-uk-es flores/ukr_Cyrl.devtest out-direct.txt 200
-dart run tool/bench/mt_bench.dart models/tradai-packs mt-uk-en,mt-en-es flores/ukr_Cyrl.devtest out-pivot.txt 200
+dart run tool/bench/mt_bench.dart models/tradai-packs mt-uk-en,mt-en-es-2 flores/ukr_Cyrl.devtest out-pivot.txt 200
 .sdk/bench-venv/bin/sacrebleu flores/spa_Latn.devtest -i out-direct.txt -m chrf -b   # the first 200 lines of the reference
 ```
 
@@ -178,6 +178,21 @@ the cold load of the pair. It needs the native libraries as `tool/model_tests.sh
 ```bash
 dart run tool/bench/speak_latency.dart models/tradai-packs en es sentences.txt 20   # one sentence per line
 ```
+
+### Training runs
+
+Models are trained further on Kaggle's free GPUs. [`tool/training/README.md`](tool/training/README.md) lists every run: its code, settings, data and
+result, and the pack it became ([decision 0046](_agents/decisions/0046-every-training-run-is-recorded.md)). `tool/kaggle.sh` pushes a script and writes the record; its header
+says what it needs.
+
+```bash
+tool/kaggle.sh asr-nl-4 tool/nemo/finetune_kaggle.py LANGUAGE_CODE=nl HOURS=3   # writes tool/training/runs/asr-nl-4.json
+tool/training/runs.py note asr-nl-4 model="Dutch recognizer" trained_on="..." outcome="..." decision=0044 packs=asr-nl-4@asr-7
+tool/training/runs.py check                                                    # part of the quality gate
+```
+
+Commit the script before you push a run, and `tool/training/` when it has ended. A script downloads only what `tool/training/sources.json` names, through
+`hub()`, `pinned()` and `checked()` of `tool/training/kaggle_prelude.py`: read the licence of a new source, then add it there with its revision.
 
 ### Exporting the punctuation model
 
@@ -253,6 +268,16 @@ done
 py tool/opus_mt/blend.py Helsinki-NLP/opus-mt-en-uk models/kaggle/mt-uk-3/base 0.5 blend/en-uk
 py tool/opus_mt/export.py $PWD/blend/en-uk raw/mt-en-uk
 py tool/opus_mt/trim.py raw/mt-en-uk out5/mt-en-uk tool/opus_mt/used_pieces.json en-uk
+# models-6: Spanish to English, trained further in the same way (decision 0043):
+py tool/opus_mt/blend.py Helsinki-NLP/opus-mt-es-en models/kaggle/mt-es-base/base-human2 0.7 blend/es-en
+py tool/opus_mt/export.py $PWD/blend/es-en raw/mt-es-en
+py tool/opus_mt/trim.py raw/mt-es-en out6/mt-es-en tool/opus_mt/used_pieces.json es-en
+# English to Spanish, the trained weights as they are (a tiny model has no rows to cut):
+py tool/opus_mt/export.py $PWD/models/kaggle/mt-enes-1/tiny-human2 out6/mt-en-es
+# English and German, three decoder layers (decision 0045):
+py tool/opus_mt/export.py $PWD/models/kaggle/mt-de-2/short3 raw/mt-en-de
+py tool/opus_mt/export.py $PWD/models/kaggle/mt-de-2/de-en-short3 raw/mt-de-en
+for p in en-de de-en; do py tool/opus_mt/trim.py raw/mt-$p out6/mt-$p tool/opus_mt/used_pieces.json $p; done
 ```
 
 `export.py` converts the model with opset 14 into an encoder and a merged decoder (the first step
@@ -273,8 +298,8 @@ py tool/opus_mt/reference.py out/mt-en-es "Hello, how are you today?"
 ```
 
 Upload the files as assets of their release, each named `opus-mt-<pair>.<file>`, which is what
-`_ownMtPack` in `lib/catalog/catalog.dart` downloads (`models-5` for the base models, with a
-`target_vocab.json`; of the tiny ones `models-2` for English, Spanish and Catalan, `models-3` for the rest), and
+`_ownMtPack` in `lib/catalog/catalog.dart` downloads (`models-5` for the base models and `models-6` for Spanish to English and both ways of German, with a
+`target_vocab.json`; of the tiny ones `models-6` for English to Spanish, `models-2` for the others of English, Spanish and Catalan, `models-3` for the rest), and
 put the file sizes in the catalog.
 A release's assets never change once an app version uses them: new exports go into a new release.
 (`models-1`, used by version 0.1.2 and earlier, holds the first Catalan and Slovak exports.) The app
@@ -363,7 +388,8 @@ compare them with the benchmark (`asr_bench.py FLEURS_DIR 80 nemo=out/asr-ca ...
 archive of the language, such as `data/ca_es/audio/test.tar.gz`), and upload the files as assets of
 their release, each named `asr-<language>.<file>`: Catalan in `asr-1`, French in `asr-2`, Italian,
 Dutch, Russian and Ukrainian in `asr-3`, the encoders quantized again in `asr-4`, Dutch, Ukrainian and Italian trained further
-(`tool/nemo/finetune_kaggle.py`, [decision 0041](_agents/decisions/0041-dutch-ukrainian-and-italian-recognizers-trained-further.md)) in `asr-5`. That is
+(`tool/nemo/finetune_kaggle.py`, [decision 0041](_agents/decisions/0041-dutch-ukrainian-and-italian-recognizers-trained-further.md)) in `asr-5`, Dutch, Ukrainian and
+Italian once more, with people talking behind the speaker ([decision 0044](_agents/decisions/0044-recognizers-trained-with-people-talking-behind.md)), in `asr-6`. That is
 what the catalog downloads; put their sizes in the catalog. A release's assets never change once an
 app version uses them, so a new export goes into a new release.
 Attach the licence files to the release too (see "Licence files of our releases").
@@ -376,7 +402,7 @@ model files, `LICENSE-<name>.txt` (the verbatim licence text) and `NOTICE.md` (t
 author, source, revision and licence, and what we changed). The files are in `tool/licences/`, kept
 with the export scripts because they describe what those scripts do: the two licence texts at the top
 (`LICENSE-Apache-2.0.txt` for `models-2`, `models-3`, `punct-1`, `lang-1` and `lang-2`, `LICENSE-CC-BY-4.0.txt` for `asr-1`
-to `asr-5`, both for `models-4` and `models-5`, whose `opus-mt-en-de` is CC BY 4.0, with `SHA256SUMS`) and a
+to `asr-6`, both for `models-4` to `models-6`, whose `opus-mt-en-de` is CC BY 4.0, with `SHA256SUMS`) and a
 `NOTICE.md` in a folder named after each release. Change a `NOTICE.md` when an
 export script changes what it does, and add one for every new release of our own exports.
 
@@ -390,7 +416,7 @@ tool/upload_release_licences.sh --upload punct-1   # attach to one release
 ```
 
 Adding a licence file does not change the model files, which never change once an app version uses
-them. A new release (such as a `models-6`) gets its files with the same command; add its `NOTICE.md`
+them. A new release (such as a `models-7`) gets its files with the same command; add its `NOTICE.md`
 and its licences to the script first.
 
 ### Device test

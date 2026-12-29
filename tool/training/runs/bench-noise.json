@@ -1,0 +1,16 @@
+{
+ "run": "bench-noise",
+ "kind": "measuring",
+ "script": "tool/bench/conditions_kaggle.py",
+ "commit": "ab9a02e",
+ "settings": {
+  "STAGE": "noise"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-26T12:20+01:00",
+ "ended": "2026-12-26T12:32+01:00",
+ "result": "complete",
+ "hours": 0.18,
+ "written": "2026-12-27, from the pushed script and the log"
+}

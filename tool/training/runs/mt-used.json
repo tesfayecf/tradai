@@ -1,0 +1,43 @@
+{
+ "run": "mt-used",
+ "kind": "data",
+ "script": "tool/opus_mt/used_pieces_kaggle.py",
+ "commit": "a58159f",
+ "settings": {
+  "PAIRS": "es-en,en-de,de-en,en-sk,sk-en,en-uk,uk-en,sk-es,es-uk,uk-es,sk-fr,fr-sk,uk-ru,ru-uk,uk-de,de-uk,uk-it,uk-nl,nl-uk",
+  "COUNT": "400000",
+  "BRANCH": "feat/model-iteration"
+ },
+ "uses": [],
+ "machine": "GPU",
+ "pushed": "2026-12-25T19:22+01:00",
+ "ended": "2026-12-25T20:34+01:00",
+ "result": "complete",
+ "hours": 1.19,
+ "sources": {
+  "Helsinki-NLP/opus-mt-de-en": "1a922f3b32a8e809e17a47d4b32142d8105924e5",
+  "Helsinki-NLP/opus-mt-de-uk": "a8ddab4329046d95e695b0f8193964f70bb90c65",
+  "Helsinki-NLP/opus-mt-en-de": "6183067f769a302e3861815543b9f312c71b0ca4",
+  "Helsinki-NLP/opus-mt-en-sk": "04d19ccd4566720bceeff93623d5cf93be659816",
+  "Helsinki-NLP/opus-mt-en-uk": "634fdc4b28bf0c8a1d4359cbbcfb29190a09dc0e",
+  "Helsinki-NLP/opus-mt-es-en": "c96e2c5399ebfae4fc43d9669556b9afa74bb69d",
+  "Helsinki-NLP/opus-mt-es-uk": "bbfb340b17d14609665d9bf0b0c9eed303a7caea",
+  "Helsinki-NLP/opus-mt-fr-sk": "0bf043ac7f9b57a2672e1d047ce3a90504558f09",
+  "Helsinki-NLP/opus-mt-nl-uk": "1742f20a59951f72c98b3a61cc85f056fc2f6b0b",
+  "Helsinki-NLP/opus-mt-ru-uk": "e1ed571755f7fd90287b6d02e5bac0adcabea484",
+  "Helsinki-NLP/opus-mt-sk-en": "dd1de0d53e787147ac621680946dd55966049354",
+  "Helsinki-NLP/opus-mt-sk-es": "d56d90790eed02d94b9219ed95a0d139eee7aff2",
+  "Helsinki-NLP/opus-mt-sk-fr": "b2a02275dc81357a7faf1c1d3a185b96c4d43a31",
+  "Helsinki-NLP/opus-mt-uk-de": "f72b164a363fafddadc342994c89406cba1c0f6c",
+  "Helsinki-NLP/opus-mt-uk-en": "1b9a2a0d1aa2a329d8476d2be5c7b0b27d5397b0",
+  "Helsinki-NLP/opus-mt-uk-es": "b3b59a5c0f677f15905b6745999edfe1c0743d70",
+  "Helsinki-NLP/opus-mt-uk-it": "a6a4230c294f9e81413885a1eaa9baaf378c5206",
+  "Helsinki-NLP/opus-mt-uk-nl": "e2924abff4fe9ed2b188044d617bf0922eb00ba2",
+  "Helsinki-NLP/opus-mt-uk-ru": "d3571bdeda1b75badcc1c63def5d27a10e56f6a2",
+  "datasets/HuggingFaceFW/fineweb": "9bb295ddab0e05d785b879661af7260fed5140fc",
+  "datasets/HuggingFaceFW/fineweb-2": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "https://downloads.tatoeba.org/exports/": "downloaded 2026-12-25"
+ },
+ "outcome": "The word pieces each of the 19 base translation models writes, in tool/opus_mt/used_pieces.json (decision 0040)",
+ "written": "2026-12-27, from the pushed script and the log"
+}

@@ -1,0 +1,20 @@
+{
+ "run": "pipe-fr",
+ "kind": "measuring",
+ "script": ".tmp/pipeline_kaggle.py",
+ "commit": "ea09db9",
+ "saved_script": "scripts/pipeline_kaggle-708148459f22.py",
+ "settings": {
+  "LANGUAGE_CODE": "fr",
+  "VARIANTS": "base:0,base:0.2"
+ },
+ "uses": [
+  "asr-tuned-1"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-25T15:41+01:00",
+ "ended": "2026-12-25T16:46+01:00",
+ "result": "complete",
+ "hours": 1.07,
+ "written": "2026-12-27, from the pushed script and the log"
+}

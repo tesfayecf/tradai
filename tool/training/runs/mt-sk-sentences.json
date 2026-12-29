@@ -1,0 +1,32 @@
+{
+ "run": "mt-sk-sentences",
+ "kind": "data",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "08a570b",
+ "settings": {
+  "STAGE": "collect",
+  "PAIR": "sk-en",
+  "COUNT": "4000000"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-26T16:40+01:00",
+ "ended": "2026-12-26T16:46+01:00",
+ "result": "complete",
+ "hours": 0.09,
+ "amounts": [
+  "COLLECTING-DONE 3956754 5 min"
+ ],
+ "sources": {
+  "datasets/HuggingFaceFW/fineweb-2": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "datasets/OpenAssistant/oasst2": "179dd21fc55192153d94adb0e0ce8f69e222bf75",
+  "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz": "sha256:b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6",
+  "https://downloads.tatoeba.org/exports/": "downloaded 2026-12-26",
+  "https://object.pouta.csc.fi/Tatoeba-Challenge-devtest/test-v2021-08-07.tar": "sha256:e9366e14c76fa2d09201d258e716d29494f3e6c666b110fe1a10aa1b72b1b177"
+ },
+ "files": {
+  "sentences.tsv.gz": "ff72bf200a8f8f502c728059401c454cc400a2e824cdd8ce9cef82e1a78eca65"
+ },
+ "outcome": "3,956,754 Slovak sentences",
+ "written": "2026-12-27, from the pushed script and the log"
+}

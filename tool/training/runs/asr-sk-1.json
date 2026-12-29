@@ -1,0 +1,48 @@
+{
+ "run": "asr-sk-1",
+ "kind": "training",
+ "script": "tool/nemo/slovak_train_kaggle.py",
+ "commit": "3efa0a9",
+ "settings": {
+  "PUPILS": "pl,hr",
+  "HOURS": "6"
+ },
+ "uses": [
+  "sk-data"
+ ],
+ "machine": "GPU",
+ "pushed": "2026-12-27T00:43+01:00",
+ "ended": "2026-12-27T07:54+01:00",
+ "result": "complete",
+ "hours": 6.07,
+ "amounts": [
+  "cv-train 7353 clips 8.9 h",
+  "fleurs-train 1551 clips 4.5 h",
+  "parliament-train-01 1982 clips 5.2 h",
+  "parliament-train-05 1956 clips 5.3 h",
+  "parliament-train-09 1906 clips 5.4 h",
+  "parliament-train-13 1900 clips 5.4 h",
+  "parliament-train-17 1904 clips 5.4 h",
+  "parliament-train-21 1962 clips 5.0 h",
+  "parliament-train-25 1918 clips 5.4 h",
+  "parliament-train-29 1889 clips 5.2 h",
+  "parliament-train-33 1910 clips 5.4 h",
+  "parliament-train-37 1848 clips 5.6 h",
+  "parliament-train-41 1919 clips 5.2 h",
+  "parliament-train-45 1893 clips 5.2 h",
+  "parliament-train-49 1883 clips 5.3 h",
+  "parliament-train-53 1872 clips 5.3 h"
+ ],
+ "sources": {
+  "nvidia/stt_hr_fastconformer_hybrid_large_pc": "27c9225af6529e4d7e9e29aa6cbb8fe65321982f",
+  "nvidia/stt_pl_fastconformer_hybrid_large_pc": "90fc78a3d35d7140255f95d4c71cc5593f2d0c4e"
+ },
+ "files": {
+  "hr.nemo": "3c7301037864e93826f692a6af6e3d1bbb5e516d85761bddd47dc481fb3de685",
+  "pl.nemo": "a9bf1349de6c02e9eb4b93e3ad65342ae1938fd8a095c600c7b31efc908ff5d5"
+ },
+ "model": "Slovak recognizer from NVIDIA's Polish and Croatian FastConformers",
+ "trained_on": "88 h: 74 h of TrePal (parliament), 9 h of Common Voice 22, 4.5 h of FLEURS; with people talking behind",
+ "outcome": "Not released: about twice the errors of today's recognizer (FLEURS 19.9 against 10.2 %). The loss was still falling; hr.nemo is kept to go on from",
+ "written": "2026-12-27, from the pushed script and the log"
+}

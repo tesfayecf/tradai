@@ -1,0 +1,49 @@
+{
+ "run": "try-asr-enca-2",
+ "kind": "trial",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "89460ce",
+ "settings": {
+  "LANGUAGE_CODE": "en,ca",
+  "LIMIT": "8",
+  "HOURS": "1",
+  "REHEARSE": "8",
+  "CV_LABELS": "original",
+  "RATE": "3e-5",
+  "PEOPLE": "0.5,2,15"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-27T12:19+01:00",
+ "ended": "2026-12-27T12:47+01:00",
+ "result": "complete",
+ "hours": 0.42,
+ "amounts": [
+  "ca rehearsal-train-parliament 8 of 8 clips 0.03 h",
+  "ca fleurs train 8 of 8 clips 0.03 h",
+  "ca cv train 8 of 8 clips 0.01 h",
+  "en rehearsal-train-parliament 8 of 8 clips 0.03 h",
+  "en rehearsal-train-books 8 of 8 clips 0.02 h",
+  "en rehearsal-train-meetings 8 of 8 clips 0.01 h",
+  "en fleurs train 8 of 8 clips 0.02 h",
+  "en cv train 8 of 8 clips 0.01 h",
+  "ca best on dev 0.2 {0.2: 8.423389461338695, 0.3: 8.423389461338695, 0.4: 8.423389461338695, 0.5: 8.423389461338695, 0.6: 8.423389461338695, 0.7: 8.423389461338695, 1.0: 8.423389461338695}",
+  "en best on dev 0.2 {0.2: 14.36220345141999, 0.3: 14.36220345141999, 0.4: 14.564837696607427, 0.5: 14.564837696607427, 0.6: 14.868789064388581, 0.7: 14.767471941794865, 1.0: 14.868789064388581}"
+ ],
+ "sources": {
+  "datasets/BSC-LT/distilled-catalan-youtube-speech": "85ac3a24f6167d400d99b271e9de74f3a5c7f3d8",
+  "datasets/distil-whisper/earnings22": "0a034f9ed86d33a3859d9025d3e621cf243773ab",
+  "datasets/edinburghcstr/ami": "46f28f2503e2ec48f8867a84eef356c70476beab",
+  "datasets/facebook/voxpopuli": "42f01879c780b4a2e90ec0b4f616c2ece526e4f1",
+  "datasets/fsicoli/common_voice_17_0": "8262c16bf297c87a9cd88c51997c4758ed7a8ba2",
+  "datasets/google/fleurs": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+  "datasets/openslr/librispeech_asr": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1",
+  "datasets/projecte-aina/parlament_parla_v3": "10743b326fd465ce3a5f38b17a0131d3b63a46b0",
+  "nvidia/parakeet-tdt_ctc-110m": "431a349f3051ab85c22b9b7a2741b5fe77065665",
+  "projecte-aina/stt_ca-es_conformer_transducer_large": "1443963569fb64b5f24b758a6106b9279f9d4aed"
+ },
+ "files": {
+  "ca/tuned-0.2.nemo": "72c813a47207d719854d23f8a87a1dbacb448de834edf176b1149e9a8cdb8473",
+  "en/tuned-0.2.nemo": "da845525583e5474d79dfea8b2ebce8078c23bfea31dd46688e51faca60fc5ad"
+ }
+}

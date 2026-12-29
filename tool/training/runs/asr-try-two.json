@@ -1,0 +1,18 @@
+{
+ "run": "asr-try-two",
+ "kind": "trial",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "87a9368",
+ "settings": {
+  "LANGUAGE_CODE": "it,fr",
+  "EVALUATE": "original",
+  "LIMIT": "20"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-25T14:04+01:00",
+ "ended": "2026-12-25T14:10+01:00",
+ "result": "complete",
+ "hours": 0.08,
+ "written": "2026-12-27, from the pushed script and the log"
+}

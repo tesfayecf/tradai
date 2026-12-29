@@ -1,0 +1,26 @@
+{
+ "run": "asr-smoke",
+ "kind": "trial",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "74c39b6",
+ "saved_script": "scripts/finetune_kaggle-4796a33886e5.py",
+ "settings": {
+  "LANGUAGE_CODE": "nl",
+  "LIMIT": "80"
+ },
+ "uses": [],
+ "machine": "GPU",
+ "pushed": "2026-12-25T11:58+01:00",
+ "ended": "2026-12-25T12:03+01:00",
+ "result": "error",
+ "hours": 0.06,
+ "amounts": [
+  "fleurs train 80 clips 0.2 h",
+  "cv train 80 clips 0.1 h",
+  "best on dev 0.5"
+ ],
+ "files": {
+  "tuned-0.5.nemo": "90447bb4daecf7c4452c0bb954e058ba087128e46df240eb5e76f08b5727d56c"
+ },
+ "written": "2026-12-27, from the pushed script and the log"
+}

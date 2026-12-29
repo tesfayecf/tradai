@@ -1,0 +1,19 @@
+{
+ "run": "teach-uk",
+ "kind": "measuring",
+ "script": "tool/nemo/teacher_kaggle.py",
+ "commit": "ab9a02e",
+ "settings": {
+  "LANGUAGE_CODE": "uk",
+  "MODELS": "nvidia/parakeet-tdt-0.6b-v3,app"
+ },
+ "uses": [
+  "asr-tuned-1"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-26T12:22+01:00",
+ "ended": "2026-12-26T13:08+01:00",
+ "result": "complete",
+ "hours": 0.76,
+ "written": "2026-12-27, from the pushed script and the log"
+}

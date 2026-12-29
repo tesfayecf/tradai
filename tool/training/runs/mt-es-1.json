@@ -1,0 +1,40 @@
+{
+ "run": "mt-es-1",
+ "kind": "training",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "ea09db9",
+ "saved_script": "scripts/distill_kaggle-b57189cc4f21.py",
+ "settings": {
+  "STAGE": "train",
+  "PAIR": "es-en",
+  "STUDENTS": "tiny,short",
+  "HOURS": "2.5"
+ },
+ "uses": [
+  "mt-es-pairs"
+ ],
+ "machine": "GPU",
+ "pushed": "2026-12-25T15:06+01:00",
+ "ended": "2026-12-25T17:44+01:00",
+ "result": "complete",
+ "hours": 2.6,
+ "amounts": [
+  "tiny 4434608 pairs ready",
+  "short 4434608 pairs ready"
+ ],
+ "sources": {
+  "Helsinki-NLP/opus-mt-es-en": "c96e2c5399ebfae4fc43d9669556b9afa74bb69d",
+  "Helsinki-NLP/opus-mt_tiny_spa-eng": "ca15fbd0a8412a473b95e010ad54429a7a34a7ba",
+  "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz": "sha256:b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6",
+  "https://object.pouta.csc.fi/Tatoeba-Challenge-devtest/test-v2021-08-07.tar": "sha256:e9366e14c76fa2d09201d258e716d29494f3e6c666b110fe1a10aa1b72b1b177"
+ },
+ "files": {
+  "short/model.safetensors": "ded2be0390e215d6c5f9772c4e7fbb9d5340f66a93f87675e0b00947eb678547",
+  "tiny/model.safetensors": "5e714d197dbb294a48ccb50dcab9abd1627dab0684f3b52b7c7a5840ab3c7abd"
+ },
+ "model": "Spanish → English, a tiny model and the base model with 2 of 6 decoder layers",
+ "trained_on": "4.4 million sentences translated by opus-mt-tc-big-cat_oci_spa-en",
+ "outcome": "Neither released: the tiny one stays 2 points behind the base model, the other loses on written text; both write \"??\" in names",
+ "decision": "0042",
+ "written": "2026-12-27, from the pushed script and the log"
+}

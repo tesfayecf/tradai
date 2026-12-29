@@ -1,0 +1,30 @@
+{
+ "run": "mt-ende-pairs",
+ "kind": "data",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "86e42a2",
+ "settings": {
+  "STAGE": "teach",
+  "PAIR": "en-de",
+  "HOURS": "2.5",
+  "BEAM": "2"
+ },
+ "uses": [
+  "mt-ende-sentences"
+ ],
+ "machine": "GPU",
+ "pushed": "2026-12-25T20:34+01:00",
+ "ended": "2026-12-25T21:47+01:00",
+ "result": "complete",
+ "hours": 1.2,
+ "sources": {
+  "Helsinki-NLP/opus-mt-tc-bible-big-deu_eng_fra_por_spa-gmw": "0a10a154b1d057720d03d8227bc59ea9633c590b",
+  "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz": "sha256:b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6",
+  "https://object.pouta.csc.fi/Tatoeba-Challenge-devtest/test-v2021-08-07.tar": "sha256:e9366e14c76fa2d09201d258e716d29494f3e6c666b110fe1a10aa1b72b1b177"
+ },
+ "files": {
+  "pairs.tsv.gz": "37662cd2ee784d454de50a188b8946c26c5cc3d485f08bba8b8bb443c02fc953"
+ },
+ "outcome": "The sentences of mt-ende-sentences translated into German by opus-mt-tc-bible-big-deu_eng_fra_por_spa-gmw",
+ "written": "2026-12-27, from the pushed script and the log"
+}

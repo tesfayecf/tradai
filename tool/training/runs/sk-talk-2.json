@@ -1,0 +1,26 @@
+{
+ "run": "sk-talk-2",
+ "kind": "data",
+ "script": "tool/nemo/label_kaggle.py",
+ "commit": "edbd55a",
+ "settings": {
+  "SHARD": "2",
+  "HOURS": "11"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-28T09:51+01:00",
+ "ended": "2026-12-28T18:15+01:00",
+ "result": "complete",
+ "hours": 8.32,
+ "amounts": [
+  "talk-train-2 10763 clips 31.1 h of 46.7 h; 404 videos"
+ ],
+ "sources": {
+  "datasets/espnet/yodas3.1": "0f84863482334602de47c4bfe2ff8f0b1dd25a46",
+  "kinit/parakeet-tdt-0.6b-v3-sk": "cd1ee3b325b9140abcba7b83048f20ebcfffffad"
+ },
+ "files": {
+  "talk-train-2.tar": "1b0b53772cca0386ef27d450928a29b4c62ee3696840ca9590f4a15779452e4a"
+ }
+}
