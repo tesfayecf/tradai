@@ -46,6 +46,12 @@ of the difference:
 
 The version under CC BY 4.0 is the weaker one: untrained, it makes 0.65 to 1.11 points more errors than `asr-es-2` in these conditions. The training gains 0.35 to 0.54 of that back, and far more among people.
 
+**Time**, both at the same moment on two cores each, then with the cores swapped (60 clips, a server's processor): compute per second of speech 0.176 and 0.183 before, 0.171 and 0.175 now; mean
+wait for the final text 1 ms in all four runs. **Size:** 136.7 MB instead of 136.5.
+
+The loss in noise is not our conversion's: our export of the German original equals sherpa-onnx's but for the depthwise convolutions, which we keep in float ([decision 0035](0035-quality-over-speed-for-recognizers-and-translation.md)),
+and rounding by one step in at most 0.0011 % of the other weights.
+
 ## Alternatives considered
 
 - **Keep `asr-es-2`:** needs NVIDIA's permission, which the owner can ask for.
