@@ -1,0 +1,21 @@
+{
+ "run": "asr-enca-1",
+ "kind": "training",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "e5d7653",
+ "settings": {
+  "LANGUAGE_CODE": "en,ca",
+  "REHEARSE": "en:9000,ca:7000",
+  "CV_CLIPS": "en:22000,ca:14000",
+  "CV_LABELS": "original",
+  "RATE": "3e-5",
+  "PEOPLE": "0.5,2,15",
+  "HOURS": "1.95",
+  "MOST_HOURS": "2.3"
+ },
+ "uses": [
+  "enca-data"
+ ],
+ "machine": "GPU",
+ "pushed": "2026-12-29T14:44+01:00"
+}
