@@ -57,3 +57,5 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0044](0044-recognizers-trained-with-people-talking-behind.md) | Recognizers trained with people talking behind the speaker | Accepted | 2026-12-27 |
 | [0045](0045-german-and-english-with-three-decoder-layers.md) | German ↔ English with three of the six decoder layers | Accepted | 2026-12-27 |
 | [0046](0046-every-training-run-is-recorded.md) | Every training run is recorded in the repository, on fixed versions of its data | Accepted | 2026-12-27 |
+| [0055](0055-a-german-recognizer-that-rehearses-what-it-knew.md) | A German recognizer that rehearses what it knew | Accepted | 2026-12-29 |
+| [0056](0056-a-spanish-recognizer-from-the-version-under-cc-by.md) | A Spanish recognizer from the version under CC BY 4.0 | Proposed | 2026-12-29 |
