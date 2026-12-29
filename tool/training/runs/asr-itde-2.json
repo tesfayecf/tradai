@@ -1,0 +1,43 @@
+{
+ "run": "asr-itde-2",
+ "kind": "training",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "14856c7",
+ "settings": {
+  "LANGUAGE_CODE": "it,de",
+  "HOURS": "3"
+ },
+ "uses": [],
+ "machine": "GPU",
+ "pushed": "2026-12-27T00:43+01:00",
+ "ended": "2026-12-27T03:43+01:00",
+ "result": "complete",
+ "hours": 1.88,
+ "amounts": [
+  "de fleurs train 2987 of 2987 clips 9.0 h",
+  "it fleurs train 3030 of 3030 clips 9.0 h",
+  "it cv train 16000 of 16000 clips 24.98 h",
+  "de cv train 16000 of 16000 clips 25.52 h",
+  "it best on dev 0.7",
+  "de best on dev 1.0"
+ ],
+ "sources": {
+  "datasets/facebook/voxpopuli": "42f01879c780b4a2e90ec0b4f616c2ece526e4f1",
+  "datasets/fsicoli/common_voice_17_0": "8262c16bf297c87a9cd88c51997c4758ed7a8ba2",
+  "datasets/google/fleurs": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+  "nvidia/stt_de_fastconformer_hybrid_large_pc": "f4df00ef37d9b044cb19d824dde17cc65f68630e",
+  "nvidia/stt_it_fastconformer_hybrid_large_pc": "10f1a5a3614bc70e9c89b183a8a460b29e1a2521"
+ },
+ "files": {
+  "de/tuned-1.0.nemo": "a6db428b95181e4ff3bcda21db563eaa9bd4c77d52d35b8468c3160bcd1974f5",
+  "it/tuned-0.7.nemo": "4b693ea5ecc76dee8867077b89fb7d4a6638c1393327b3d48b03c24554690a37"
+ },
+ "model": "Italian and German recognizers (NVIDIA's FastConformers)",
+ "trained_on": "Italian 9.0 h of FLEURS and 25.0 h of Common Voice 17; German 9.0 h and 25.5 h; with noise, and three to six people talking behind in four clips of ten",
+ "outcome": "Italian is in `asr-6` with 0.7 of the trained weights: errors with people talking nearby 82.1 → 25.0 % against asr-5. German not released: VoxPopuli 9.6 → 12.3 %",
+ "decision": "0044",
+ "packs": {
+  "asr-it-3": "asr-6"
+ },
+ "written": "2026-12-27, from the pushed script and the log"
+}

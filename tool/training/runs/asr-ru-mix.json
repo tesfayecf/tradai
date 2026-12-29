@@ -1,0 +1,26 @@
+{
+ "run": "asr-ru-mix",
+ "kind": "measuring",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "48e3ae2",
+ "settings": {
+  "LANGUAGE_CODE": "ru",
+  "EVALUATE": "mixes"
+ },
+ "uses": [
+  "asr-ru-it-2"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-25T22:09+01:00",
+ "ended": "2026-12-25T23:32+01:00",
+ "result": "complete",
+ "hours": 1.37,
+ "amounts": [
+  "ru best on dev 0.3"
+ ],
+ "files": {
+  "tuned-0.3.nemo": "6b9b760710a8fcb63ff2ea9fa7d044612abbb0536ab2337e399c843d67b8eb35"
+ },
+ "outcome": "Russian: no mix gains",
+ "written": "2026-12-27, from the pushed script and the log"
+}

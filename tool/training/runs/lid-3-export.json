@@ -1,0 +1,19 @@
+{
+ "run": "lid-3-export",
+ "kind": "export",
+ "script": ".tmp/export_lid_kaggle.py",
+ "commit": "ea09db9",
+ "saved_script": "scripts/export_lid_kaggle-43884713d109.py",
+ "settings": {
+  "WEIGHT": "0.5"
+ },
+ "uses": [
+  "lid-3"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-25T15:02+01:00",
+ "ended": "2026-12-25T15:04+01:00",
+ "result": "complete",
+ "hours": 0.01,
+ "written": "2026-12-27, from the pushed script and the log"
+}

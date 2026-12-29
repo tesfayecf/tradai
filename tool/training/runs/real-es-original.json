@@ -1,0 +1,27 @@
+{
+ "run": "real-es-original",
+ "kind": "measuring",
+ "script": "tool/bench/conditions_kaggle.py",
+ "commit": "c018fd0",
+ "settings": {
+  "LANGUAGE_CODE": "es",
+  "COMMIT": "661841c76989bc53c5a446545f11f0951f2e639a",
+  "PACKS": "tuned",
+  "CONDITIONS": "clean,noise10,noise5,quiet,babble10"
+ },
+ "uses": [
+  "bench-noise",
+  "es-original-export"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-27T17:19+01:00",
+ "ended": "2026-12-27T18:27+01:00",
+ "result": "complete",
+ "hours": 1.12,
+ "amounts": [],
+ "sources": {
+  "datasets/google/fleurs": "70bb2e84b976b7e960aa89f1c648e09c59f894dd"
+ },
+ "files": {},
+ "outcome": "CORRECTED on 2026-12-29: this does not measure our export. It compares two different models that NVIDIA published under one name. The pack asr-es-2 is sherpa-onnx's conversion of version 1.21.0, from NVIDIA's NGC (its tensors are identical to that file's; other tokenizer, uncorrelated weights); es-original-export is version 1.18.0, from Hugging Face, which our Spanish training also starts from. On the same 200 clips a condition 1.18.0 makes more word errors than 1.21.0: clean 7.09 against 6.44 % (+0.65 [+0.09, +1.22]), noise -10 dB +1.11 [+0.55, +1.68], -5 dB +1.04 [+0.35, +1.77], quiet +0.92 [+0.31, +1.56], people talking +1.04 [-0.37, +2.40]. What our export costs by itself: real-de-original"
+}

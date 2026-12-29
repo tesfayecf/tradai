@@ -1,0 +1,23 @@
+{
+ "run": "pipe-nl-voxpopuli-2",
+ "kind": "measuring",
+ "script": ".tmp/pipeline_kaggle.py",
+ "commit": "563cd83",
+ "saved_script": "scripts/pipeline_kaggle-565321f82700.py",
+ "settings": {
+  "LANGUAGE_CODE": "nl",
+  "SET": "voxpopuli",
+  "ROOM": "-",
+  "VARIANTS": "base:0.2,tuned:0.2",
+  "COMMIT": "563cd833083751ca0aeefbdac7cacf404d24f7cd"
+ },
+ "uses": [
+  "asr-nl-2-export"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-26T22:50+01:00",
+ "ended": "2026-12-26T23:30+01:00",
+ "result": "complete",
+ "hours": 0.65,
+ "written": "2026-12-27, from the pushed script and the log"
+}

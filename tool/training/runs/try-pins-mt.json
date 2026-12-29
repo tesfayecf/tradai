@@ -1,0 +1,38 @@
+{
+ "run": "try-pins-mt",
+ "kind": "trial",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "190f23f",
+ "settings": {
+  "STAGE": "teach+train",
+  "PAIR": "en-es",
+  "STUDENTS": "tiny+2",
+  "LIMIT": "40",
+  "STEPS": "10"
+ },
+ "uses": [
+  "mt-ende-sentences"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-27T10:54+01:00",
+ "ended": "2026-12-27T11:04+01:00",
+ "result": "complete",
+ "hours": 0.14,
+ "amounts": [
+  "en-es 185332 human translations, 111526 not like a test sentence"
+ ],
+ "sources": {
+  "Helsinki-NLP/opus-mt-tc-big-en-cat_oci_spa": "5cac42084e8c40e179cbc83840c5e256319c2664",
+  "Helsinki-NLP/opus-mt_tiny_eng-spa": "691fd47381a57d0de256a0e0b201bd83d1f48ba0",
+  "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz": "sha256:b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6",
+  "https://downloads.tatoeba.org/exports/per_language/eng/eng-spa_links.tsv.bz2": "sha256:ad38864ce0d72d11ddfc5e8cf11120c16a044a3b857da2dd442a81319ab2db98",
+  "https://downloads.tatoeba.org/exports/per_language/eng/eng_sentences_detailed.tsv.bz2": "sha256:5f86db739866d0b2950a3fe91bf8d1070843f5c1f9eaf8378eeb84c8877782f4",
+  "https://downloads.tatoeba.org/exports/per_language/spa/spa_sentences_detailed.tsv.bz2": "sha256:00d60002d7885a77d2d1ff042c8188384e7e6d7b65b80c07e62e917de0804fbf",
+  "https://object.pouta.csc.fi/Tatoeba-Challenge-devtest/test-v2021-08-07.tar": "sha256:e9366e14c76fa2d09201d258e716d29494f3e6c666b110fe1a10aa1b72b1b177"
+ },
+ "files": {
+  "tiny-human2/model.safetensors": "0fe960d3da2f214216424e073afa6521be5cd7f6117f351e1b853560032e753a",
+  "pairs.tsv.gz": "785268d8881fc556d4a958daa5acfe63d66ae7d40e2ed9e41cf266a49030e6ec"
+ },
+ "outcome": "Teaching and training work on fixed versions"
+}

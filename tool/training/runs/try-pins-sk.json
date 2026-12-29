@@ -1,0 +1,31 @@
+{
+ "run": "try-pins-sk",
+ "kind": "trial",
+ "script": "tool/nemo/slovak_train_kaggle.py",
+ "commit": "190f23f",
+ "settings": {
+  "PUPILS": "pl",
+  "LIMIT": "10"
+ },
+ "uses": [
+  "try-pins-sk-data"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-27T10:57+01:00",
+ "ended": "2026-12-27T11:06+01:00",
+ "result": "complete",
+ "hours": 0.12,
+ "amounts": [
+  "cv-train 60 clips 0.1 h",
+  "fleurs-train 60 clips 0.2 h",
+  "parliament-train-01 47 clips 0.1 h",
+  "parliament-train-29 49 clips 0.1 h"
+ ],
+ "sources": {
+  "nvidia/stt_pl_fastconformer_hybrid_large_pc": "90fc78a3d35d7140255f95d4c71cc5593f2d0c4e"
+ },
+ "files": {
+  "pl.nemo": "8e643bba103a60f0ea54620f68ce01a273820aab0c1737dd134014e38ff4f2e0"
+ },
+ "outcome": "The Slovak training script works on fixed versions"
+}

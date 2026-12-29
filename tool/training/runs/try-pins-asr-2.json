@@ -1,0 +1,30 @@
+{
+ "run": "try-pins-asr-2",
+ "kind": "trial",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "190f23f",
+ "settings": {
+  "LANGUAGE_CODE": "uk,de",
+  "EVALUATE": "original",
+  "LIMIT": "8"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-27T10:54+01:00",
+ "ended": "2026-12-27T10:59+01:00",
+ "result": "complete",
+ "hours": 0.06,
+ "amounts": [],
+ "sources": {
+  "datasets/KSE-RESEARCH-Group/ukr-dialects-audio-dataset": "92152824f5f1fcdde135cd1d1a8e5d0be5e30e35",
+  "datasets/Yehor/broadcast-speech-uk": "27e4576fce533f0b37c30f9c04ee4fc49020e1e8",
+  "datasets/facebook/multilingual_librispeech": "2e83e61823b4c47dcbcb1980bb88601274127609",
+  "datasets/facebook/voxpopuli": "42f01879c780b4a2e90ec0b4f616c2ece526e4f1",
+  "datasets/fsicoli/common_voice_17_0": "8262c16bf297c87a9cd88c51997c4758ed7a8ba2",
+  "datasets/google/fleurs": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+  "nvidia/stt_de_fastconformer_hybrid_large_pc": "f4df00ef37d9b044cb19d824dde17cc65f68630e",
+  "nvidia/stt_ua_fastconformer_hybrid_large_pc": "da51f457db742cd24faa06002a815dfdce92a78b"
+ },
+ "files": {},
+ "outcome": "Ukrainian and German: every test set loads at its fixed version"
+}

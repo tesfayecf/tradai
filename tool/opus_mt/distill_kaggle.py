@@ -2,7 +2,10 @@
 the one the app uses now, or stops a mistake of it.
 
 STAGE=collect (needs no GPU: CPU=1 in tool/kaggle.sh): sentences of openly licensed text, into sentences.tsv.gz.
-STAGE=teach: a large model translates them, and the pairs go to pairs.tsv.gz. STAGE=train:
+STAGE=teach: a large model translates them, and the pairs go to pairs.tsv.gz. With CPU=1, HOURS=11 (Kaggle stops a kernel after 12,
+and HOURS counts from its start), BEAM=1 and SHARD=0/3 it costs no GPU hours: the shards of a direction, runs mt-enca-pairs-1 to -3,
+have the same MIX and number of shards, so that none repeats another, and a training that mounts them reads them all.
+STAGE=teach+train does this and the next in one kernel. STAGE=train:
 fine-tunes a student on them on each GPU and scores it, before and after, with chrF.
 
 Each stage mounts the output of the one before it (SOURCE_RUN in tool/kaggle.sh).
@@ -31,14 +34,16 @@ import zipfile
 from pathlib import Path
 
 PAIR = os.environ.get("PAIR", "es-en")
-STAGE = os.environ.get("STAGE", "teach")
+ONLY = os.environ.get("ONLY_STAGE")  # set by teach+train for its first half: tool/kaggle.sh writes the others into this file
+STAGE = ONLY or os.environ.get("STAGE", "teach")
 LIMIT = int(os.environ.get("LIMIT", 0))
-HOURS = float(os.environ.get("HOURS", 2.5))
+HOURS = 3 if ONLY else float(os.environ.get("HOURS", 2.5))
 STEPS = int(os.environ.get("STEPS", 40))  # of a trial run with LIMIT
 COUNT = int(os.environ.get("COUNT", 5_000_000))
+REVERSED = os.environ.get("REVERSED")  # the run whose pairs are turned round, for students named with an r: tiny+2r
 OUT = Path("/kaggle/working")
-HUB = "https://huggingface.co"
 SRC, TGT = PAIR.split("-")
+STARTED = time.time()
 
 # The base model the app uses, the tiny one, and the teacher. Licences: Apache-2.0, but for the teachers, CC BY 4.0
 # (attribution), and opus-mt-en-de, CC BY 4.0.
@@ -50,9 +55,19 @@ MODELS = {
     "de-en": ("opus-mt-de-en", "opus-mt_tiny_deu-eng", "opus-mt-tc-bible-big-gmw-en", ""),
     "en-de": ("opus-mt-en-de", "opus-mt_tiny_eng-deu", "opus-mt-tc-bible-big-deu_eng_fra_por_spa-gmw", ">>deu<< "),
     "en-uk": ("opus-mt-en-uk", None, "opus-mt-tc-big-en-zle", ">>ukr<< "),
+    "en-es": ("opus-mt-en-es", "opus-mt_tiny_eng-spa", "opus-mt-tc-big-en-cat_oci_spa", ">>spa<< "),
+    "en-ca": ("opus-mt-en-ca", "opus-mt_tiny_eng-cat", "opus-mt-tc-big-en-cat_oci_spa", ">>cat<< "),
+    "ca-en": ("opus-mt-ca-en", "opus-mt_tiny_cat-eng", "https://object.pouta.csc.fi/Tatoeba-MT-models/"
+              "cat%2Boci%2Bspa-eng/opusTCv20210807%2Bbt_transformer-big_2022-03-13.zip", ""),
+    "es-ca": ("opus-mt-es-ca", "opus-mt_tiny_spa-cat", "opus-mt-tc-big-itc-itc", ">>cat<< "),
+    "ca-es": ("opus-mt-ca-es", "opus-mt_tiny_cat-spa", "opus-mt-tc-big-itc-itc", ">>spa<< "),
+    "sk-en": ("opus-mt-sk-en", None, "opus-mt-tc-big-ces_slk-en", ""),
 }
-ISO = dict(en="eng", es="spa", de="deu", uk="ukr")
-FLORES = dict(en="eng_Latn", es="spa_Latn", de="deu_Latn", uk="ukr_Cyrl")
+ISO = dict(en="eng", es="spa", de="deu", uk="ukr", ca="cat", sk="slk")
+# People wrote only about 2,500 translations from or to these on Tatoeba (Spanish - English: 111,000), so students also learn from the
+# teacher's translations of its sentences, but for those of the newer test, which are left out when the teacher translates.
+SCARCE = {"ca"}
+FLORES = dict(en="eng_Latn", es="spa_Latn", de="deu_Latn", uk="ukr_Cyrl", ca="cat_Latn", sk="slk_Latn")
 
 
 def install(*names):
@@ -61,7 +76,7 @@ def install(*names):
 
 def get(url):
     with urllib.request.urlopen(url, timeout=120) as r:
-        return r.read()
+        return checked(url, r.read())
 
 
 def words(text):
@@ -88,8 +103,8 @@ def tatoeba_tests():
                 if len(parts) >= 4:
                     one, two = (parts[2], parts[3]) if parts[0].startswith(a) else (parts[3], parts[2])
                     pairs.append((one, two))
-    if not pairs:
-        raise RuntimeError(f"no Tatoeba test set for {SRC}-{TGT}")
+    if not pairs:  # Slovak has none: translations added to Tatoeba since April 2022, which no published model has seen
+        pairs = human(f"{SRC}-{TGT}", since="2022-04-01")
     seen, kept = set(), []
     for s, t in pairs:
         if s not in seen:
@@ -101,7 +116,7 @@ def tatoeba_tests():
 
 # ---- sentences of the source language ----
 
-SPLIT = re.compile(r'(?<=[.!?…])["»”\')]*\s+(?=[¿¡"«“(\-–—]*[A-ZÁÉÍÓÚÑÜÄÖÅÀÈÇА-ЯІЇЄҐ])')
+SPLIT = re.compile(r'(?<=[.!?…])["»”\')]*\s+(?=[¿¡"«“(\-–—]*[A-ZÁÉÍÓÚÑÜÄÖÅÀÈÇÒÏČĎĽŇŠŤŽÝÔА-ЯІЇЄҐ])')
 
 
 def usable(s):
@@ -117,9 +132,9 @@ def web(limit, short_share=0.45):
     from huggingface_hub import HfFileSystem
     fs = HfFileSystem()
     if SRC == "en":
-        folder = "datasets/HuggingFaceFW/fineweb/data/CC-MAIN-2024-10"
+        folder = f"datasets/HuggingFaceFW/fineweb@{pinned('datasets/HuggingFaceFW/fineweb')}/data/CC-MAIN-2024-10"
     else:
-        folder = f"datasets/HuggingFaceFW/fineweb-2/data/{FLORES[SRC]}/train"
+        folder = f"datasets/HuggingFaceFW/fineweb-2@{pinned('datasets/HuggingFaceFW/fineweb-2')}/data/{FLORES[SRC]}/train"
     short, long, seen = [], [], set()
     want_short = int(limit * short_share)
     for path in sorted(fs.ls(folder, detail=False)):
@@ -152,10 +167,10 @@ def tatoeba():
 
 def common_voice():
     """The prompts of Common Voice 17 (CC0)."""
-    found = set()
+    found, base = set(), hub("datasets/fsicoli/common_voice_17_0")
     for split in ("train", "validated", "other"):
         try:
-            table = get(f"{HUB}/datasets/fsicoli/common_voice_17_0/resolve/main/transcript/{SRC}/{split}.tsv").decode()
+            table = get(f"{base}/transcript/{SRC}/{split}.tsv").decode()
         except Exception as e:
             print("common voice", split, e, flush=True)
             continue
@@ -167,7 +182,7 @@ def common_voice():
 
 def assistant():
     """What people wrote to and as an assistant: OpenAssistant 2 (Apache-2.0)."""
-    raw = gzip.decompress(get(f"{HUB}/datasets/OpenAssistant/oasst2/resolve/main/2023-11-05_oasst2_all.messages.jsonl.gz"))
+    raw = gzip.decompress(get(f"{hub('datasets/OpenAssistant/oasst2')}/2023-11-05_oasst2_all.messages.jsonl.gz"))
     found = []
     for line in raw.decode().splitlines():
         m = json.loads(line)
@@ -195,15 +210,19 @@ def lower_nouns(people):
     return lambda text: any(w[0].islower() and w in nouns for w in word.findall(text)[1:])
 
 
-def human(pair, before="2022-04-01"):
+def human(pair, before="2022-04-01", since=None):
     """Translations people wrote for each other's sentences on Tatoeba (CC BY 2.0 FR), without those of the tests and without
-    any added since [before]: newer ones are a test that neither the published models nor the students have seen."""
+    any added since [before]: newer ones are a test that neither the published models nor the students have seen. With
+    [since], only those whose two sentences were both added after it."""
     global SRC, TGT
     SRC, TGT = pair.split("-")
     a, b = ISO[SRC], ISO[TGT]
     base = "https://downloads.tatoeba.org/exports/per_language"
     read = lambda name: (line.split("\t") for line in bz2.decompress(get(f"{base}/{name}.tsv.bz2")).decode().splitlines())
-    text = [{r[0]: r[2] for r in read(f"{c}/{c}_sentences_detailed") if len(r) > 4 and r[4][:10] < before} for c in (a, b)]
+    right = (lambda day: day >= since) if since else (lambda day: day < before)
+    text = [{r[0]: r[2] for r in read(f"{c}/{c}_sentences_detailed") if len(r) > 4 and right(r[4][:10])} for c in (a, b)]
+    if since:
+        return [(text[0][x], text[1][y]) for x, y in read(f"{a}/{a}-{b}_links") if x in text[0] and y in text[1]]
     tests = [x for split in ("dev", "devtest") for x in flores(split)] + tatoeba_tests()
     banned = [set().union(*(grams(x[side]) for x in tests)) for side in (0, 1)]  # one sentence has many translations
     found = [(text[0][x], text[1][y]) for x, y in read(f"{a}/{a}-{b}_links") if x in text[0] and y in text[1]]
@@ -213,7 +232,35 @@ def human(pair, before="2022-04-01"):
 
 
 def mounted(name):
-    return sorted(Path("/kaggle/input").rglob(name))
+    """Files of the mounted runs, and pairs.tsv.gz of this one, when it taught before it trains."""
+    here = [OUT / name] if name == "pairs.tsv.gz" and (OUT / name).exists() else []
+    return here + sorted(Path("/kaggle/input").rglob(name))
+
+
+def backwards(pair):
+    """Pairs of the opposite direction, REVERSED=mt-es-pairs for English -> Spanish, turned round: the target side is what
+    people wrote and the source side the teacher's translation. Without Tatoeba, where the newest tests come from (but see SCARCE), and
+    without any pair that shares four words in a row with a test sentence, on either side."""
+    global SRC, TGT
+    found = [p for p in mounted("pairs.tsv.gz") if REVERSED and REVERSED in str(p)]
+    if not found:
+        return []
+    SRC, TGT = pair.split("-")
+    tests = [x for split in ("dev", "devtest") for x in flores(split)] + tatoeba_tests()
+    banned = [set().union(*(grams(x[side]) for x in tests)) for side in (0, 1)]
+    kept, read = [], 0
+    for path in found:
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            for line in f:
+                kind, t, s = line.rstrip("\n").split("\t")
+                read += 1
+                if ((kind != "tatoeba" or SCARCE & {SRC, TGT}) and "⁇" not in line
+                        and not grams(s) & banned[0] and not grams(t) & banned[1]):
+                    kept.append((s, t))
+                if LIMIT and len(kept) >= 20 * LIMIT:
+                    break
+    print(pair, read, "pairs turned round,", len(kept), "kept, for example", kept[:2], flush=True)
+    return kept
 
 
 def collect():
@@ -266,31 +313,51 @@ def teach():
     if teacher.endswith(".zip"):
         folder = "/tmp/marian"
         urllib.request.urlretrieve(teacher, "/tmp/teacher.zip")
+        checked(teacher, Path("/tmp/teacher.zip"))
         zipfile.ZipFile("/tmp/teacher.zip").extractall(folder)
         convert = ["ct2-opus-mt-converter", "--model_dir", folder]
     else:
-        folder = snapshot_download(f"Helsinki-NLP/{teacher}", ignore_patterns=["*.h5", "*.zip", "*.npz"])
+        folder = snapshot_download(f"Helsinki-NLP/{teacher}", revision=pinned(f"Helsinki-NLP/{teacher}"), ignore_patterns=["*.h5", "*.zip", "*.npz"])
         convert = ["ct2-transformers-converter", "--model", folder]
     subprocess.run([*convert, "--output_dir", "/tmp/teacher", "--force"], check=True)
     cuda = ctranslate2.get_cuda_device_count()
     print("CTranslate2 sees", cuda, "GPUs", flush=True)
     translator = ctranslate2.Translator(
         "/tmp/teacher", device="cuda" if cuda else "cpu", device_index=list(range(cuda)) if cuda else 0,
-        compute_type="int8_float16" if cuda else "int8")
+        compute_type="int8_float16" if cuda else "int8", **({} if cuda else {"inter_threads": os.cpu_count(), "intra_threads": 1}))
     spm = [sentencepiece.SentencePieceProcessor(f"{folder}/{n}.spm") for n in ("source", "target")]
     head = [tag.strip()] if tag else []
+    chosen, tokens = int(os.environ.get("BEAM", 2)), 6144
 
     def translate(texts, beam):
         found = translator.translate_batch(
-            [head + p + ["</s>"] for p in spm[0].encode(texts, out_type=str)], beam_size=beam, max_batch_size=6144,
+            [head + p + ["</s>"] for p in spm[0].encode(texts, out_type=str)], beam_size=beam, max_batch_size=tokens,
             batch_type="tokens", max_decoding_length=200,
             disable_unk=True)  # or it writes "unknown" where its pieces lack a sign, and the student learns to
-        return [spm[1].decode(r.hypotheses[0]).strip() for r in found]
+        texts = [spm[1].decode(r.hypotheses[0]).strip() for r in found]
+        if TGT == "ca":  # the teacher of English writes "instal.lació"
+            texts = [re.sub(r"(?<=[lL])[.•‧](?=[lL])", "·", t.replace("’", "'")) for t in texts]
+        return texts
+
+    with gzip.open(mounted("sentences.tsv.gz")[0], "rt", encoding="utf-8") as f:
+        items = [tuple(reversed(line.rstrip("\n").split("\t"))) for line in f]
+    # MIX=voice:0.5,web:0.35 keeps that share of a kind of sentences, the same ones in every shard.
+    mix = dict(x.split(":") for x in os.environ.get("MIX", "").split(",") if x)
+    chance = random.Random(2)
+    items = [x for x in items if chance.random() < float(mix.get(x[1], 1))]
+    if not cuda:  # which size is fastest depends on the processor
+        some, seconds = [s for s, _ in items[:1500]], {}
+        for tokens in (6144, 2048, 1024, 512):
+            at = time.time()
+            translate(some, chosen)
+            seconds[tokens] = time.time() - at
+        tokens = min(seconds, key=seconds.get)
+        print("sentences/s by batch size", {k: round(len(some) / v, 1) for k, v in seconds.items()}, flush=True)
 
     import sacrebleu
     texts = {}
     for name, pairs in (("flores", flores("devtest")), ("tatoeba", tatoeba_tests()[:2000])):
-        for beam in (1, 2, 4):
+        for beam in (1, 2, 4) if "BEAM" not in os.environ else (chosen,):
             at = time.time()
             out = texts[f"teacher-{beam}|{name}"] = translate([s for s, _ in pairs[: LIMIT or None]], beam)
             score = sacrebleu.corpus_chrf(out, [[t for _, t in pairs[: LIMIT or None]]]).score
@@ -299,14 +366,22 @@ def teach():
                 raise SystemExit("this teacher does not translate")
     (OUT / "texts-teacher.json").write_text(json.dumps(texts, ensure_ascii=False))
 
-    with gzip.open(mounted("sentences.tsv.gz")[0], "rt", encoding="utf-8") as f:
-        items = [tuple(reversed(line.rstrip("\n").split("\t"))) for line in f]
-    print(len(items), "sentences to translate", flush=True)
-    began, done, dropped = time.time(), 0, 0
+    # SHARD=0/2: every second sentence, so that kernels without a GPU, which have no weekly limit, can share the work.
+    shard, shards = map(int, os.environ.get("SHARD", "0/1").split("/"))
+    items = items[shard::shards][: LIMIT or None]
+    # The sentences may have been collected for another pair, whose tests are others.
+    tests = [x for split in ("dev", "devtest") for x in flores(split)] + tatoeba_tests()[:5000]
+    if SCARCE & {SRC, TGT}:
+        tests += human(PAIR, since="2022-04-01")
+    banned = set().union(*(grams(s) for s, _ in tests))
+    before = len(items)
+    items = [x for x in items if not grams(x[0]) & banned]
+    print(len(items), "sentences to translate,", before - len(items), "like a test sentence left out", flush=True)
+    done, dropped, size = 0, 0, 50_000 if cuda else 5_000
     with gzip.open(OUT / "pairs.tsv.gz", "wt", encoding="utf-8", compresslevel=3) as f:
-        for at in range(0, len(items), 50_000):
-            part = items[at: at + 50_000]
-            for (s, name), t in zip(part, translate([s for s, _ in part], int(os.environ.get("BEAM", 2)))):
+        for at in range(0, len(items), size):
+            part = items[at: at + size]
+            for (s, name), t in zip(part, translate([s for s, _ in part], chosen)):
                 a, b = len(s), len(t)
                 bad = (not t or b > 3 * a + 20 or a > 3 * b + 20 or "\t" in s + t or (s == t and a > 25)
                        or TGT == "uk" and re.search("[ыэёъ]", t.lower()))
@@ -314,8 +389,8 @@ def teach():
                 if not bad:
                     f.write(f"{name}\t{s}\t{t}\n")
             done += len(part)
-            hours = (time.time() - began) / 3600
-            if at % 250_000 == 0:
+            hours = (time.time() - STARTED) / 3600
+            if at % (5 * size) == 0:
                 print(f"{done} translated, {dropped} dropped, {hours * 60:.0f} min", flush=True)
             if hours > HOURS:
                 break
@@ -355,7 +430,8 @@ KEPT_LAYERS = {"short": [0, 5], "short3": [0, 2, 5]}
 def student(name, device, tests, pair):
     """Fine-tunes one student on one GPU, in a process of its own. [name]: `tiny`, `base`, or `short` and `short3` for a base
     model that keeps two or three of its six decoder layers. A mounted folder <pair>-<name> or <name> of an earlier run is
-    where it starts from, instead of the published model."""
+    where it starts from, instead of the published model. `base+2` is `base` with HUMAN=2, whatever HUMAN says, in the folder
+    base-human2, so that a kernel can try both; `base+2r` also gets the pairs of REVERSED, in base-human2-back."""
     from concurrent.futures import ProcessPoolExecutor
 
     import numpy as np
@@ -366,22 +442,27 @@ def student(name, device, tests, pair):
 
     torch.set_num_threads(1)
     base, tiny, _, _ = MODELS[pair]
-    out = OUT / (name if pair == PAIR else f"{pair}-{name}")
+    name, plus, extra = name.partition("+")
+    turned = extra.endswith("r")
+    repeat = int(extra.rstrip("r") or os.environ.get("HUMAN", 0))
+    label = f"{name}-human{repeat}{'-back' if turned else ''}" if plus else name
+    out = OUT / (label if pair == PAIR else f"{pair}-{label}")
     earlier = [p.parent for n in (f"{pair}-{name}", name) for p in mounted(f"{n}/model.safetensors")]
+    published = f"Helsinki-NLP/{tiny if name == 'tiny' else base}"
     folder = str(earlier[0]) if earlier else snapshot_download(
-        f"Helsinki-NLP/{tiny if name == 'tiny' else base}", ignore_patterns=["*.h5", "*.npz", "*.tflite"])
-    print(pair, name, "starts from", folder, flush=True)
+        published, revision=pinned(published), ignore_patterns=["*.h5", "*.npz", "*.tflite"])
+    print(pair, label, "starts from", folder, flush=True)
     tokenizer = MarianTokenizer.from_pretrained(folder)
     model = MarianMTModel.from_pretrained(folder, dtype=torch.float32)
     texts = {}
 
-    def score(label, kinds, count=None):
+    def score(stage, kinds, count=None):
         model.eval()
         for kind in kinds:
             pairs = tests[kind][:count]
             out = translate_with(model, tokenizer, [s for s, _ in pairs], device)
-            texts[f"{label}|{kind}"] = out
-            print(f"{pair} {name} {label} {kind} chrF {sacrebleu.corpus_chrf(out, [[t for _, t in pairs]]).score:.2f}", flush=True)
+            texts[f"{stage}|{kind}"] = out
+            print(f"{pair} {label} {stage} {kind} chrF {sacrebleu.corpus_chrf(out, [[t for _, t in pairs]]).score:.2f}", flush=True)
         model.train()
 
     model.to(device)
@@ -395,8 +476,11 @@ def student(name, device, tests, pair):
                 if getattr(attention, "layer_idx", None) is not None:
                     attention.layer_idx = i
 
-    paths = [p for p in mounted("pairs.tsv.gz") if f"mt-{pair.replace('-', '')}-pairs" in str(p)] or mounted("pairs.tsv.gz")
-    if not paths:
+    paths = [p for p in mounted("pairs.tsv.gz") if f"mt-{pair.replace('-', '')}-pairs" in str(p)]  # every shard
+    paths = paths or [p for p in mounted("pairs.tsv.gz") if REVERSED is None or REVERSED not in str(p)]
+    print(pair, label, "reads", *paths, flush=True)
+    back = backwards(pair) if turned else []
+    if not paths and not back:
         raise SystemExit("no pairs.tsv.gz: mount the teaching kernel")
     sources, targets, kinds = [], [], []
     for path in paths:
@@ -410,16 +494,18 @@ def student(name, device, tests, pair):
                     break
     # HUMAN=4: people's translations of everyday sentences, four times each, instead of the teacher's. A teacher can be
     # worse than the published model on those: English -> Ukrainian lost 2.8 chrF points on them.
-    repeat = int(os.environ.get("HUMAN", 0))
     if repeat:
         extra = human(pair)[: 200 if LIMIT else None] * repeat
-        rest = [(s, t) for s, t, k in zip(sources, targets, kinds) if k != "tatoeba"]
+        scarce, known = bool(SCARCE & set(pair.split("-"))), {s for s, _ in extra}
+        rest = [(s, t) for s, t, k in zip(sources, targets, kinds) if k != "tatoeba" or scarce and s not in known]
         if pair.endswith("-de"):
             wrong = lower_nouns([t for _, t in extra[: len(extra) // repeat]])
             before = len(rest)
             rest = [x for x in rest if not wrong(x[1])]
-            print(pair, name, before - len(rest), "of", before, "pairs dropped for lower-case nouns", flush=True)
+            print(pair, label, before - len(rest), "of", before, "pairs dropped for lower-case nouns", flush=True)
         sources, targets = map(list, zip(*rest, *extra))
+    if back:
+        sources += [s for s, _ in back]; targets += [t for _, t in back]
     with ProcessPoolExecutor(2) as pool:
         ids = []
         for spm, side in (("source.spm", sources), ("target.spm", targets)):
@@ -435,7 +521,7 @@ def student(name, device, tests, pair):
     unknown = json.loads(Path(f"{folder}/vocab.json").read_text())["<unk>"]
     known = [i for i, y in enumerate(ids[1]) if unknown not in y]
     ids = [[side[i] for i in known] for side in ids]
-    print(pair, name, len(sources), "pairs read,", len(known), "used", flush=True)
+    print(pair, label, len(sources), "pairs read,", len(known), "used", flush=True)
     del sources, targets
 
     size = np.array([max(len(a), len(b)) for a, b in zip(*ids)])
@@ -505,15 +591,15 @@ def student(name, device, tests, pair):
                     if v.is_floating_point():
                         average[k].mul_(keep).add_(v, alpha=1 - keep)
         if LIMIT and step % 50 == 0:
-            print(f"{pair} {name} step {step} loss {total / micro:.4f}", flush=True)
+            print(f"{pair} {label} step {step} loss {total / micro:.4f}", flush=True)
             micro, total = 0, 0.0
         if time.time() - told > 900:
             told = time.time()
-            print(f"{pair} {name} step {step} loss {total / micro:.4f} {(time.time() - began) / 60:.0f} min", flush=True)
+            print(f"{pair} {label} step {step} loss {total / micro:.4f} {(time.time() - began) / 60:.0f} min", flush=True)
             micro, total = 0, 0.0
             score("running", ["flores-dev", "tatoeba-dev"], 300)
     model.load_state_dict(average)
-    print(pair, name, "steps", step, flush=True)
+    print(pair, label, "steps", step, flush=True)
     score("tuned", tests)
     model.save_pretrained(out)
     for file in ("source.spm", "target.spm", "vocab.json", "tokenizer_config.json"):
@@ -535,7 +621,9 @@ def train():
     for pair in {p for _, p in jobs}:
         SRC, TGT = pair.split("-")
         everyday = tatoeba_tests()
-        tests[pair] = {"flores": flores("devtest"), "tatoeba": everyday[:2000], "flores-dev": flores("dev"), "tatoeba-dev": everyday[2000:3000]}
+        cut = 2000 if len(everyday) >= 2500 else len(everyday) * 4 // 5  # Catalan has about 1,500
+        tests[pair] = {"flores": flores("devtest"), "tatoeba": everyday[:cut], "flores-dev": flores("dev"),
+                       "tatoeba-dev": everyday[cut: cut + 1000]}
         if LIMIT:
             tests[pair] = {k: v[:LIMIT] for k, v in tests[pair].items()}
         (OUT / f"tests-{pair}.json").write_text(json.dumps(tests[pair], ensure_ascii=False))
@@ -555,4 +643,7 @@ def train():
 
 
 if __name__ == "__main__":
+    if STAGE == "teach+train":  # one kernel, so that it waits for a GPU only once; the teacher's process frees its memory
+        subprocess.run([sys.executable, __file__], env={**os.environ, "ONLY_STAGE": "teach"}, check=True)
+        STAGE = "train"
     {"collect": collect, "teach": teach, "train": train}[STAGE]()

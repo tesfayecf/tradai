@@ -1,0 +1,25 @@
+{
+ "run": "mt-try-used",
+ "kind": "data",
+ "script": "tool/opus_mt/used_pieces_kaggle.py",
+ "commit": "a58159f",
+ "settings": {
+  "PAIRS": "es-en,nl-uk",
+  "COUNT": "400",
+  "BRANCH": "feat/model-iteration"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-25T18:01+01:00",
+ "ended": "2026-12-25T18:31+01:00",
+ "result": "complete",
+ "hours": 0.05,
+ "sources": {
+  "Helsinki-NLP/opus-mt-es-en": "c96e2c5399ebfae4fc43d9669556b9afa74bb69d",
+  "Helsinki-NLP/opus-mt-nl-uk": "1742f20a59951f72c98b3a61cc85f056fc2f6b0b",
+  "datasets/HuggingFaceFW/fineweb": "9bb295ddab0e05d785b879661af7260fed5140fc",
+  "datasets/HuggingFaceFW/fineweb-2": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "https://downloads.tatoeba.org/exports/": "downloaded 2026-12-25"
+ },
+ "written": "2026-12-27, from the pushed script and the log"
+}

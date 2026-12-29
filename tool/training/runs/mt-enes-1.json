@@ -1,0 +1,50 @@
+{
+ "run": "mt-enes-1",
+ "kind": "training",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "08a570b",
+ "settings": {
+  "STAGE": "teach+train",
+  "PAIR": "en-es",
+  "STUDENTS": "tiny+2r,tiny+2",
+  "REVERSED": "mt-es-pairs",
+  "HOURS": "3"
+ },
+ "uses": [
+  "mt-ende-sentences",
+  "mt-es-pairs"
+ ],
+ "machine": "GPU",
+ "pushed": "2026-12-26T17:09+01:00",
+ "ended": "2026-12-27T00:30+01:00",
+ "result": "complete",
+ "hours": 4.24,
+ "amounts": [
+  "en-es 185332 human translations, 111526 not like a test sentence",
+  "en-es 4434608 pairs turned round, 3262433 kept"
+ ],
+ "sources": {
+  "Helsinki-NLP/opus-mt-tc-big-en-cat_oci_spa": "5cac42084e8c40e179cbc83840c5e256319c2664",
+  "Helsinki-NLP/opus-mt_tiny_eng-spa": "691fd47381a57d0de256a0e0b201bd83d1f48ba0",
+  "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz": "sha256:b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6",
+  "https://downloads.tatoeba.org/exports/": "downloaded 2026-12-26",
+  "https://object.pouta.csc.fi/Tatoeba-Challenge-devtest/test-v2021-08-07.tar": "sha256:e9366e14c76fa2d09201d258e716d29494f3e6c666b110fe1a10aa1b72b1b177"
+ },
+ "files": {
+  "pairs.tsv.gz": "faeab7019274d5353105905cd5d10fb848fc79130560f56414cb1a34661f211b",
+  "tiny-human2-back-w0.5/model.safetensors": "7abf6e5f27ce085697825f5d5e72e9bf91b108be53345a7656200456512125c1",
+  "tiny-human2-back-w0.7/model.safetensors": "8cf652a5b22e6583e7d5954373542946e977050eb504400e0dfa1d7f42ca05d2",
+  "tiny-human2-back/model.safetensors": "1a0354df5e34ca89f58a83080647c6bb00aeb3702214cd3d7cc01a91fceb765b",
+  "tiny-human2-w0.5/model.safetensors": "58b8d24410d20f8f1933f66023153ad6d6a68ba735f9596ef903d14c07dca517",
+  "tiny-human2-w0.7/model.safetensors": "80a9c48a42214c6b9a5df3f58edf3e76cd97d1b9f6f779e2b170dcf1426f9846",
+  "tiny-human2/model.safetensors": "231252786a6fb7c2ad3380995ec0daa85c897aff13e8bb5f3bba2c991703f3bc"
+ },
+ "model": "English → Spanish (Helsinki-NLP's tiny model)",
+ "trained_on": "2.7 million sentences translated by opus-mt-tc-big-en-cat_oci_spa, and 111,526 translations by people (Tatoeba), twice each",
+ "outcome": "In `models-6` with the trained weights alone: Tatoeba 70.2 → 72.1 chrF, FLORES 53.9 → 54.5. With the pairs of mt-es-pairs turned round it was weaker",
+ "decision": "0043",
+ "packs": {
+  "mt-en-es-2": "models-6"
+ },
+ "written": "2026-12-27, from the pushed script and the log"
+}

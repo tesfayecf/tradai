@@ -1,0 +1,39 @@
+{
+ "run": "try-pins-sk-data",
+ "kind": "trial",
+ "script": "tool/nemo/slovak_data_kaggle.py",
+ "commit": "190f23f",
+ "settings": {
+  "SHARDS": "2",
+  "LIMIT": "60"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-27T10:54+01:00",
+ "ended": "2026-12-27T10:57+01:00",
+ "result": "complete",
+ "hours": 0.02,
+ "amounts": [],
+ "sources": {
+  "datasets/facebook/voxpopuli": "42f01879c780b4a2e90ec0b4f616c2ece526e4f1",
+  "datasets/fsicoli/common_voice_22_0": "ae911de250fe9375d08e2daa2105b671d659d446",
+  "datasets/google/fleurs": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+  "datasets/streams-sro/trepal": "7618dcd3a88a81e6db53e72e7024a64b66503acb"
+ },
+ "files": {
+  "babble.tar": "18f93819a5f6ed231fc55301e342a66aa1f48ddee1b4a4c5649c8de1160b97b5",
+  "cv-dev.tar": "2c14808e8efbf742cab84fc29c6ef0660567558d88759cfcccc835bd7215a252",
+  "cv-test.tar": "8bb1f02f72fc2c4056ffa6e5a1819a38cfcfd2ae20307ae84dfd48fd429a6446",
+  "cv-train.tar": "fe1283d55c895fea879fd8a48d064e1943d4d0923873b0a6200756cb050752ee",
+  "fleurs-dev.tar": "2bc02ac193f4a49d42b3fdcb17be04d1db3444104305a6f0e9f052e6bb9f209f",
+  "fleurs-test.tar": "988a08e2722b07eed64e0ebb89539eeff03ebc35b137581c994f20f1b9ccb973",
+  "fleurs-train.tar": "0bdeba12328712990b10782365aeb949eb27f9a0b309f8462dc9e37837f80742",
+  "parliament-dev.tar": "54c02e1a3e76a966df44d57b07a8180e14edf96de2825c3f67ef3f83c88a20b3",
+  "parliament-test.tar": "d3486daf894286ad8ce8ce239924daa0ea153bc98bc65bde9ee2474acc12e0bf",
+  "parliament-train-01.tar": "8ef562f29680824e9a520f9d203e5ee14c8c358e624174825531a01dc59ded67",
+  "parliament-train-29.tar": "a2b5d08f2a75ee2454c83e68a3fe3cc70c5ec77d525598edfaca65cc6b42d998",
+  "vox-dev.tar": "9fc171a4706e3398ab6f4c20a25ca045d02f279a455ce6e9292538b219cf5c9a",
+  "vox-test.tar": "9ae65b7a8e7fddfaef8e157456ae062ed4f13db48183fc12873ddc0d0759103b"
+ },
+ "outcome": "The Slovak data script works on fixed versions"
+}

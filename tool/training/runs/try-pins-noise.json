@@ -1,0 +1,27 @@
+{
+ "run": "try-pins-noise",
+ "kind": "trial",
+ "script": "tool/bench/conditions_kaggle.py",
+ "commit": "190f23f",
+ "settings": {
+  "STAGE": "noise",
+  "LIMIT": "1"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-27T10:59+01:00",
+ "ended": "2026-12-27T11:05+01:00",
+ "result": "complete",
+ "hours": 0.09,
+ "amounts": [],
+ "sources": {
+  "https://zenodo.org/records/1227121/files/PCAFETER_16k.zip?download=1": "sha256:89be7194b83cd583c4b12f4bf7c19e9cf0e612b95312e9f4aedc968cd811bcd5",
+  "https://zenodo.org/records/1227121/files/PSTATION_16k.zip?download=1": "sha256:f19565b7b1d089bd89cb0d7178af77b052b59a15502229424fe36ddc9d379f1b",
+  "https://zenodo.org/records/1227121/files/SPSQUARE_16k.zip?download=1": "sha256:82e90754aff6720d3d0dfb5ad076b972750b5e79c797f945e242aaa1de259eec",
+  "https://zenodo.org/records/1227121/files/STRAFFIC_16k.zip?download=1": "sha256:2df9b444afb3b789df92d96cb6f58a50653cdbbbe7e7e74fcd9de2af6385fbea",
+  "https://zenodo.org/records/1227121/files/TBUS_16k.zip?download=1": "sha256:82e79983c91c69acbabf76d56b3fc75ab06e0f1c539eadaaf21d297987a97a5a",
+  "https://zenodo.org/records/1227121/files/TMETRO_16k.zip?download=1": "sha256:62deb6b1fbc412139c6b1f021869988aa9fae81b2861c4b2a4f87baa5addb49a"
+ },
+ "files": {},
+ "outcome": "The noise recordings match their checksums"
+}

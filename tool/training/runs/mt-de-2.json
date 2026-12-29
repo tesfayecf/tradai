@@ -1,0 +1,47 @@
+{
+ "run": "mt-de-2",
+ "kind": "training",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "08a570b",
+ "settings": {
+  "STAGE": "train",
+  "PAIR": "en-de",
+  "STUDENTS": "en-de:short3,de-en:short3",
+  "HUMAN": "2",
+  "HOURS": "4"
+ },
+ "uses": [
+  "mt-ende-pairs",
+  "mt-deen-pairs"
+ ],
+ "machine": "GPU",
+ "pushed": "2026-12-27T03:43+01:00",
+ "ended": "2026-12-27T08:34+01:00",
+ "result": "complete",
+ "hours": 4.1,
+ "amounts": [
+  "en-de 334626 human translations, 203731 not like a test sentence",
+  "de-en 334626 human translations, 203980 not like a test sentence",
+  "en-de short3 14810 of 2721989 pairs dropped for lower-case nouns"
+ ],
+ "sources": {
+  "Helsinki-NLP/opus-mt-de-en": "1a922f3b32a8e809e17a47d4b32142d8105924e5",
+  "Helsinki-NLP/opus-mt-en-de": "6183067f769a302e3861815543b9f312c71b0ca4",
+  "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz": "sha256:b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6",
+  "https://downloads.tatoeba.org/exports/": "downloaded 2026-12-27",
+  "https://object.pouta.csc.fi/Tatoeba-Challenge-devtest/test-v2021-08-07.tar": "sha256:e9366e14c76fa2d09201d258e716d29494f3e6c666b110fe1a10aa1b72b1b177"
+ },
+ "files": {
+  "de-en-short3/model.safetensors": "c7e0a7b3168d852eedfbd3df7d20be6f8257eb534f5cfb0ad7d02391f192a034",
+  "short3/model.safetensors": "9845f22026c3a459a13b0d6d16e3ded522531aef86c52983c3fa3d229430b466"
+ },
+ "model": "English ↔ German (Helsinki-NLP's base models with 3 of 6 decoder layers)",
+ "trained_on": "3.1 and 3.8 million pairs translated by opus-mt-tc-bible-big-deu_eng_fra_por_spa-gmw and opus-mt-tc-bible-big-gmw-en, and about 204,000 translations by people (Tatoeba), twice each",
+ "outcome": "In `models-6` with the trained weights alone: better on every test, 13 % smaller, 23 and 32 % faster",
+ "decision": "0045",
+ "packs": {
+  "mt-en-de-2": "models-6",
+  "mt-de-en-2": "models-6"
+ },
+ "written": "2026-12-27, from the pushed script and the log"
+}

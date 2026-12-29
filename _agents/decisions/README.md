@@ -53,4 +53,10 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0040](0040-base-translation-models-without-the-words-they-never-use.md) | Base translation models without the words they never use | Proposed | 2026-12-25 |
 | [0041](0041-dutch-ukrainian-and-italian-recognizers-trained-further.md) | Dutch, Ukrainian and Italian recognizers trained further | Accepted | 2026-12-26 |
 | [0042](0042-translation-models-trained-further.md) | Translation models trained further with a larger teacher | Accepted | 2026-12-26 |
+| [0043](0043-spanish-and-english-trained-further.md) | Spanish ↔ English trained further at the same size | Accepted | 2026-12-27 |
+| [0044](0044-recognizers-trained-with-people-talking-behind.md) | Recognizers trained with people talking behind the speaker | Accepted | 2026-12-27 |
+| [0045](0045-german-and-english-with-three-decoder-layers.md) | German ↔ English with three of the six decoder layers | Accepted | 2026-12-27 |
+| [0046](0046-every-training-run-is-recorded.md) | Every training run is recorded in the repository, on fixed versions of its data | Accepted | 2026-12-27 |
+| [0055](0055-a-german-recognizer-that-rehearses-what-it-knew.md) | A German recognizer that rehearses what it knew | Accepted | 2026-12-29 |
+| [0056](0056-a-spanish-recognizer-from-the-version-under-cc-by.md) | A Spanish recognizer from the version under CC BY 4.0 | Proposed | 2026-12-29 |
 | [0058](0058-the-icon-is-one-voice-across-the-line.md) | The icon is one voice across the line | Accepted | 2026-12-29 |

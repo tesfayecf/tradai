@@ -1,0 +1,39 @@
+{
+ "run": "mt-uk-2",
+ "kind": "training",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "86e42a2",
+ "settings": {
+  "STAGE": "train",
+  "PAIR": "en-uk",
+  "STUDENTS": "base,short",
+  "HUMAN": "4",
+  "HOURS": "2.5"
+ },
+ "uses": [
+  "mt-uk-pairs"
+ ],
+ "machine": "GPU",
+ "pushed": "2026-12-25T21:47+01:00",
+ "ended": "2026-12-26T00:24+01:00",
+ "result": "complete",
+ "hours": 2.59,
+ "amounts": [
+  "en-uk 172399 human translations, 101004 not like a test sentence"
+ ],
+ "sources": {
+  "Helsinki-NLP/opus-mt-en-uk": "634fdc4b28bf0c8a1d4359cbbcfb29190a09dc0e",
+  "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz": "sha256:b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6",
+  "https://downloads.tatoeba.org/exports/": "downloaded 2026-12-25",
+  "https://object.pouta.csc.fi/Tatoeba-Challenge-devtest/test-v2021-08-07.tar": "sha256:e9366e14c76fa2d09201d258e716d29494f3e6c666b110fe1a10aa1b72b1b177"
+ },
+ "files": {
+  "base/model.safetensors": "a594ffb9963ccf5ab4bf49edf574a0362bd168b3a7077ccaae6f8efec8c68561",
+  "short/model.safetensors": "c7986992e4f5ba2f9b2ed0540e40fb2256e858754ae9dd4c8e41ac9ae2154aa9"
+ },
+ "model": "English → Ukrainian, the base model and one with 2 of 6 decoder layers",
+ "trained_on": "3.9 million sentences translated by opus-mt-tc-big-en-zle, and 101,004 translations by people (Tatoeba), four times each",
+ "outcome": "Not released: \"??\" in 10 of 1,012 written sentences. mt-uk-3 went on from it",
+ "decision": "0042",
+ "written": "2026-12-27, from the pushed script and the log"
+}

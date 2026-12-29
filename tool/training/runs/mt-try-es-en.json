@@ -1,0 +1,19 @@
+{
+ "run": "mt-try-es-en",
+ "kind": "trial",
+ "script": "tool/opus_mt/distill_kaggle.py",
+ "commit": "469888d",
+ "saved_script": "scripts/distill_kaggle-19f9f257bb05.py",
+ "settings": {
+  "STAGE": "teach",
+  "PAIR": "es-en",
+  "LIMIT": "40"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-25T12:19+01:00",
+ "ended": "2026-12-25T12:53+01:00",
+ "result": "complete",
+ "hours": 0.57,
+ "written": "2026-12-27, from the pushed script and the log"
+}

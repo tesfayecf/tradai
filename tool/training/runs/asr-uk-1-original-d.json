@@ -1,0 +1,19 @@
+{
+ "run": "asr-uk-1-original-d",
+ "kind": "measuring",
+ "script": "tool/nemo/finetune_kaggle.py",
+ "commit": "469888d",
+ "saved_script": "scripts/finetune_kaggle-0599e09ca343.py",
+ "settings": {
+  "LANGUAGE_CODE": "uk",
+  "EVALUATE": "original",
+  "SETS": "dialects"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-25T13:48+01:00",
+ "ended": "2026-12-25T14:05+01:00",
+ "result": "complete",
+ "hours": 0.15,
+ "written": "2026-12-27, from the pushed script and the log"
+}

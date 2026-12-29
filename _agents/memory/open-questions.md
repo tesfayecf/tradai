@@ -5,6 +5,10 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 
 ## Deferred work
 
+- **The full-precision weights of the trained models have no backup (2026-12-27).** The releases hold the 8-bit files only. The weights
+  a further training starts from are in the git-ignored `models/kaggle/` of the machine that ran it and in private Kaggle runs; their
+  SHA-256 are in `tool/training/runs/`. Where to keep a copy is the owner's choice
+  ([decision 0046](../decisions/0046-every-training-run-is-recorded.md)).
 - **Languages the app lacks are refused only half of the time (2026-12-25).** In the automatic mode,
   speech in 14 other languages of FLEURS was refused in 51 % of the sets of three languages after 3 s,
   53 % with the identifier of [decision 0038](../decisions/0038-the-language-identifier-trained-further.md);
@@ -241,6 +245,29 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   22.3 % word errors on FLEURS through the pipeline, against 6 to 13 % for the other languages. Most of the gain
   is on speech like the training data; on parliament speech Dutch gained 0.5 points. Everyday conversation is not
   measured, and Ukrainian lost 0.9 points on Common Voice. A larger teacher for pseudo-labels was not tried.
+- **People talking nearby are written down (2026-12-26).** In the app's pipeline (`tool/bench/conditions_kaggle.py`, 200 FLEURS clips a
+  condition, word errors in %), four people talking 10 dB below the speaker cost every recognizer far more than street noise or a quiet voice:
+
+  | | Clean | People, −10 dB | People, −5 dB | Place noise, −10 dB | −5 dB | Quiet voice |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Catalan | 5.8 | 17.2 | 39.4 | 6.6 | 7.6 | 6.3 |
+  | Spanish (`asr-es-3`; `asr-es-2`) | 6.6; 6.4 | 14.2; 18.0 | 33.0; 45.1 | 7.8; 7.1 | 9.2; 8.7 | 7.5; 6.9 |
+  | English | 9.3 | 18.4 | 42.3 | 10.1 | 12.5 | 9.9 |
+  | French | 10.6 | 27.3 | 56.1 | 13.3 | 19.4 | 11.9 |
+  | Russian | 12.8 | 31.3 | 57.2 | 16.2 | 20.6 | 15.3 |
+  | Slovak | 11.1 | 38.3 | 63.9 | 14.0 | 19.3 | 14.3 |
+  | German (`asr-de-3`; the original) | 8.0; 7.9 | 17.3; 49.5 | 34.0; 85.8 | 10.2; 12.0 | 17.1; 19.1 | 9.7; 9.5 |
+  | Dutch (`asr-nl-3`; `asr-nl-2`; the original) | 16.2; 15.8; 22.0 | 29.0; 69.7; 52.3 | 50.9; 94.5; 79.4 | 19.1; 18.6; 22.2 | 22.5; 23.1; 26.8 | 18.7; 18.0; 22.3 |
+  | Italian (`asr-it-3`; `asr-it-2`; the original) | 6.0; 6.0; 6.5 | 25.0; 82.1; 76.7 | 66.0; 114.4; 112.6 | 6.7; 7.1; 7.6 | 8.9; 10.0; 10.7 | 5.9; 6.0; 8.9 |
+  | Ukrainian (`asr-uk-3`; `asr-uk-2`; the original) | 24.7; 24.3; 27.5 | 51.7; 107.2; 109.8 | 88.8; 124.4; 134.2 | 34.6; 35.0; 40.2 | 48.3; 48.6; 56.6 | 29.9; 28.3; 35.8 |
+
+  `asr-nl-2`, released with app 0.6.0, was worse among people than the model it replaced (+17.4 points), and `asr-it-2` slightly (+5.4). Trained
+  with people talking behind the speaker, Dutch, Ukrainian, Italian and German got far better, and Spanish better ([decision 0044](../decisions/0044-recognizers-trained-with-people-talking-behind.md)); the other
+  recognizers have not had that training yet.
+- **Slovak needs another kind of recognizer (2026-12-27).** The streaming one writes down people nearby more than those that hear the whole
+  utterance (38 % word errors at −10 dB). A small FastConformer taught Slovak from NVIDIA's Croatian one, 6 hours on a T4 with 88 hours of
+  speech (`tool/nemo/slovak_train_kaggle.py`), makes 19.9 % on FLEURS and 15.9 % on VoxPopuli, against 10.2 and 9.2 % for today's: not used.
+  Its loss was still falling. A good teacher exists, `kinit/parakeet-tdt-0.6b-v3-sk` (CC BY 4.0): 6.3 and 7.4 %.
 - **English → Ukrainian writes "??" now and then (2026-12-26).** Trained further
   ([decision 0042](../decisions/0042-translation-models-trained-further.md)), it no longer answers in Russian (a detector flagged 48 of 1,292
   everyday sentences before, 2 now, both false alarms), but in 2 of 1,012 written sentences it writes "??" for a dash or a quotation

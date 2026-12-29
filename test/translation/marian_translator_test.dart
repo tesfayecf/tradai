@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tradai/catalog/catalog.dart';
 import 'package:tradai/core/ort/ort_api.dart';
 import 'package:tradai/pipeline/translation/marian_translator.dart';
 import 'package:tradai/pipeline/translation/translator.dart';
@@ -8,7 +9,7 @@ import 'package:tradai/pipeline/translation/translator.dart';
 /// Source text and the greedy translation produced by the Python reference
 /// (`tool/opus_mt/reference.py`: transformers' `MarianTokenizer` with ONNX
 /// Runtime) for each model. The tiny models came from subtitles and sometimes
-/// start a line with a dialogue dash, as in en-es and en-it. The en-uk model
+/// start a line with a dialogue dash, as in en-it. The en-uk model
 /// was trained further so that it no longer answers in Russian, as the published
 /// one did to "I don't understand." (decision 0042).
 const Map<String, List<(String, String)>> _cases = {
@@ -18,12 +19,16 @@ const Map<String, List<(String, String)>> _cases = {
       'The train to Barcelona leaves at 5 pm.',
       'El tren a Barcelona sale a las 5 pm.',
     ),
-    ('I don\'t understand.', '- No lo entiendo.'),
+    ('I don\'t understand.', 'No lo entiendo.'),
   ],
-  // The base models of es-en, en-de and de-en (decision 0035).
+  // The base models of es-en, en-de and de-en (decision 0035), es-en trained
+  // further (decision 0043), en-de and de-en with three decoder layers (0045).
   'es-en': [
     ('¿Dónde está la estación de tren?', 'Where\'s the train station?'),
-    ('Me gustaría un café con leche, por favor.', 'I\'d like a latte, please.'),
+    (
+      'Me gustaría un café con leche, por favor.',
+      'I\'d like a coffee with milk, please.',
+    ),
     ('No entiendo.', 'I don\'t understand.'),
   ],
   'en-ca': [
@@ -106,10 +111,10 @@ const Map<String, List<(String, String)>> _cases = {
     ),
   ],
   'en-de': [
-    ('Hello, how are you today?', 'Hallo, wie geht\'s dir heute?'),
+    ('Hello, how are you today?', 'Hallo, wie geht es dir heute?'),
     (
       'The train to Barcelona leaves at 5 pm.',
-      'Der Zug nach Barcelona fährt um 17 Uhr.',
+      'Der Zug nach Barcelona fährt um 17 Uhr ab.',
     ),
     ('I don\'t understand.', 'Ich verstehe nicht.'),
   ],
@@ -118,7 +123,7 @@ const Map<String, List<(String, String)>> _cases = {
     ('Ich verstehe nicht.', 'I don\'t understand.'),
     (
       'Der Zug nach Berlin fährt um fünf Uhr ab.',
-      'The train to Berlin leaves at 5 o\'clock.',
+      'The train to Berlin leaves at five o\'clock.',
     ),
   ],
   'en-it': [
@@ -271,6 +276,12 @@ const Map<String, List<(String, String)>> _cases = {
   ],
 };
 
+/// The pack of a pair, such as `mt-en-es`, under the id the catalog gives it.
+String _packId(String pair) {
+  final [from, to] = pair.split('-');
+  return translationPackId(from, to);
+}
+
 void main() {
   final libraryPath = Platform.environment['TRADAI_ORT_LIB'];
   final root = Platform.environment['TRADAI_PACKS_ROOT'];
@@ -287,7 +298,7 @@ void main() {
 
     for (final MapEntry(key: pair, value: cases) in _cases.entries) {
       test('translates $pair like the reference', () {
-        final translator = MarianTranslator('$root/mt-$pair', ort);
+        final translator = MarianTranslator('$root/${_packId(pair)}', ort);
         addTearDown(translator.dispose);
         for (final (text, expected) in cases) {
           expect(translator.translate(text), expected, reason: text);
@@ -296,7 +307,7 @@ void main() {
     }
 
     test('reports the model size and works through the interface', () {
-      final dir = '$root/mt-en-es';
+      final dir = '$root/${_packId('en-es')}';
       final translator = MarianTranslator(dir, ort);
       addTearDown(translator.dispose);
       expect(
@@ -319,7 +330,10 @@ void main() {
         xnnpack: true,
       );
       addTearDown(withXnnpack.dispose);
-      final translator = MarianTranslator('$root/mt-en-es', withXnnpack);
+      final translator = MarianTranslator(
+        '$root/${_packId('en-es')}',
+        withXnnpack,
+      );
       addTearDown(translator.dispose);
       expect(
         translator.translate('Hello, how are you today?'),
@@ -328,13 +342,13 @@ void main() {
     });
 
     test('returns an empty string for blank text', () {
-      final translator = MarianTranslator('$root/mt-en-es', ort);
+      final translator = MarianTranslator('$root/${_packId('en-es')}', ort);
       addTearDown(translator.dispose);
       expect(translator.translate('  '), '');
     });
 
     test('accepts input longer than the token limit', () {
-      final translator = MarianTranslator('$root/mt-en-es', ort);
+      final translator = MarianTranslator('$root/${_packId('en-es')}', ort);
       addTearDown(translator.dispose);
       final text = List.filled(400, 'hello').join(' ');
       expect(translator.translate(text), isNotEmpty);

@@ -36,7 +36,7 @@ def main(distill):
         distill.SRC = source
         if source not in texts:
             texts[source] = distill.tatoeba()[: COUNT // 4] + distill.web(COUNT - COUNT // 4)
-        folder = snapshot_download(f"Helsinki-NLP/opus-mt-{pair}", ignore_patterns=["*.h5", "*.npz"])
+        folder = snapshot_download(f"Helsinki-NLP/opus-mt-{pair}", revision=pinned(f"Helsinki-NLP/opus-mt-{pair}"), ignore_patterns=["*.h5", "*.npz"])
         out = f"/tmp/ct2-{pair}"
         subprocess.run(["ct2-transformers-converter", "--model", folder, "--output_dir", out, "--force"], check=True)
         translator = ctranslate2.Translator(out, device="cuda" if gpus else "cpu", device_index=list(range(gpus)) if gpus else 0,
@@ -60,9 +60,10 @@ def main(distill):
 if __name__ == "__main__":
     folder = Path("/tmp/distill_kaggle.py")  # tool/kaggle.sh pushes one file: the shared parts come from the repository
     subprocess.run(["curl", "-fsSL", "-o", str(folder), "https://raw.githubusercontent.com/tesfayecf/tradai/"
-                    + os.environ.get("BRANCH", "master") + "/tool/opus_mt/distill_kaggle.py"], check=True)
+                    + os.environ.get("BRANCH", os.environ.get("COMMIT", "master")) + "/tool/opus_mt/distill_kaggle.py"], check=True)
     spec = importlib.util.spec_from_file_location("distill", folder)
     module = importlib.util.module_from_spec(spec)
+    module.pinned, module.hub, module.checked = pinned, hub, checked  # of tool/training/kaggle_prelude.py
     os.environ.setdefault("PAIR", "es-en")
     spec.loader.exec_module(module)
     main(module)

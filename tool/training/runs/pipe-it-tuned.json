@@ -1,0 +1,20 @@
+{
+ "run": "pipe-it-tuned",
+ "kind": "measuring",
+ "script": ".tmp/pipeline_kaggle.py",
+ "commit": "f15976f",
+ "saved_script": "scripts/pipeline_kaggle-1bb44b1d19fd.py",
+ "settings": {
+  "LANGUAGE_CODE": "it",
+  "VARIANTS": "base:0.2,tuned:0.2"
+ },
+ "uses": [
+  "asr-it-export"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-26T01:07+01:00",
+ "ended": "2026-12-26T03:08+01:00",
+ "result": "complete",
+ "hours": 2.0,
+ "written": "2026-12-27, from the pushed script and the log"
+}

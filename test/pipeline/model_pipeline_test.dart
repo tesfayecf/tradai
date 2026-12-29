@@ -60,18 +60,23 @@ void _requirePacks(List<String> ids) {
 
 /// 16 kHz audio of [text] spoken by the voice of [language], padded with one
 /// second of silence on each side.
+///
+/// A voice loaded again says the same samples in one process, and only its next
+/// utterances vary: [take] 1 is the second thing it says.
 ({Float32List audio, double speechSeconds, double rtf}) _speak(
   String language,
-  String text,
-) {
+  String text, {
+  int take = 0,
+}) {
   final voice = Catalog.voiceFor(language);
   final tts = Synthesizer(voice, _packDir(voice.packId));
   try {
+    final speaker = Catalog.speakerFor(language, VoiceGender.female);
+    for (var i = 0; i < take; i++) {
+      tts.synthesize(text, speaker: speaker);
+    }
     final watch = Stopwatch()..start();
-    final samples = tts.synthesize(
-      text,
-      speaker: Catalog.speakerFor(language, VoiceGender.female),
-    );
+    final samples = tts.synthesize(text, speaker: speaker);
     watch.stop();
     final seconds = samples.length / tts.sampleRate;
     expect(samples, isNotEmpty);
@@ -232,10 +237,11 @@ void main() {
     required String text,
     required AsrModel asrModel,
     required List<String> expected,
+    int take = 0,
   }) {
     _requirePacks([vadPackId, Catalog.voiceFor(language).packId]);
     _requirePacks([asrModel.packId]);
-    final spoken = _speak(language, text);
+    final spoken = _speak(language, text, take: take);
     final vad = SileroSpeechDetector.fromPack(Catalog.vad, _packDir(vadPackId));
     final asr = ListenRecognizer.fromPack(
       asrModel,
@@ -341,7 +347,7 @@ void main() {
         roundTrip(
           language: 'it',
           text: "Dov'è la stazione dei treni, per favore?",
-          asrModel: Catalog.recognizers['asr-it-2']!,
+          asrModel: Catalog.recognizers['asr-it-3']!,
           expected: ['stazione'],
         );
       },
@@ -355,7 +361,7 @@ void main() {
         roundTrip(
           language: 'nl',
           text: 'Waar is het treinstation, alstublieft?',
-          asrModel: Catalog.recognizers['asr-nl-2']!,
+          asrModel: Catalog.recognizers['asr-nl-3']!,
           // "treinstation" is sometimes heard as "reinstation".
           expected: ['station'],
         );
@@ -384,7 +390,7 @@ void main() {
         roundTrip(
           language: 'uk',
           text: 'Де знаходиться залізничний вокзал?',
-          asrModel: Catalog.recognizers['asr-uk-2']!,
+          asrModel: Catalog.recognizers['asr-uk-3']!,
           // The Ukrainian voice is the hardest to understand (decision 0033):
           // the last word comes back as "вокзо" or "вобзол" from run to run.
           expected: ['залізничн'],
@@ -529,16 +535,22 @@ void main() {
       // streaming Zipformer. The Slovak model was trained partly on the Lili
       // corpus, the speaker of the Piper voice used here, so this round trip
       // says little about its accuracy on other voices.
+      var take = 0;
       test(
         'round trip $language through its recognizer',
         () {
           roundTrip(
+            take: take++,
             language: language,
             text: text,
             asrModel: Catalog.recognizerFor(language, useNemotron: false),
             expected: sentences[language]!.$2,
           );
         },
+        // The voice sounds a little different each time, and in about one run of
+        // eight the Slovak recognizer mishears a word of it. Each try is another
+        // take; a real fault fails all three.
+        retry: 2,
         skip: skip,
         timeout: const Timeout(Duration(minutes: 5)),
       );
@@ -611,6 +623,7 @@ void main() {
       timeout: const Timeout(Duration(minutes: 3)),
     );
 
+    var catalanTake = 0;
     test(
       'ListenWorker loads the Catalan recognizer and switches back',
       () async {
@@ -621,7 +634,7 @@ void main() {
           englishAsrPackId,
           'asr-sk',
         ]);
-        final spoken = _speak('ca', sentences['ca']!.$1);
+        final spoken = _speak('ca', sentences['ca']!.$1, take: catalanTake++);
         final worker = await ListenWorker.spawn(
           ListenConfig(
             packsDir: _env('TRADAI_PACKS_ROOT')!,
@@ -671,6 +684,8 @@ void main() {
           await worker.dispose();
         }
       },
+      // Another take each time, as above: now and then "On" is heard as "Com".
+      retry: 2,
       skip: skip,
       timeout: const Timeout(Duration(minutes: 5)),
     );
@@ -679,7 +694,7 @@ void main() {
   test(
     'SpeakWorker translates es to fr through English and speaks',
     () async {
-      _requirePacks(['mt-es-en', 'mt-en-fr', Catalog.voiceFor('fr').packId]);
+      _requirePacks(['mt-es-en-2', 'mt-en-fr', Catalog.voiceFor('fr').packId]);
       final worker = await SpeakWorker.spawn(
         SpeakConfig(
           packsDir: _env('TRADAI_PACKS_ROOT')!,

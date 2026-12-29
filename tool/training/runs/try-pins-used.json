@@ -1,0 +1,26 @@
+{
+ "run": "try-pins-used",
+ "kind": "trial",
+ "script": "tool/opus_mt/used_pieces_kaggle.py",
+ "commit": "190f23f",
+ "settings": {
+  "PAIRS": "nl-uk",
+  "COUNT": "400",
+  "LIMIT": "1",
+  "BRANCH": "feat/model-iteration-2"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-27T11:13+01:00",
+ "ended": "2026-12-27T11:15+01:00",
+ "result": "complete",
+ "hours": 0.03,
+ "amounts": [],
+ "sources": {
+  "Helsinki-NLP/opus-mt-nl-uk": "1742f20a59951f72c98b3a61cc85f056fc2f6b0b",
+  "datasets/HuggingFaceFW/fineweb-2": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "https://downloads.tatoeba.org/exports/per_language/nld/nld_sentences.tsv.bz2": "sha256:60fd0c83ec88927b9c0e6df9569f690365015196c36c23a6713a70376611c72e"
+ },
+ "files": {},
+ "outcome": "The word piece script loads the shared code and works on fixed versions"
+}

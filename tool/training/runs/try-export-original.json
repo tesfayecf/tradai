@@ -1,0 +1,23 @@
+{
+ "run": "try-export-original",
+ "kind": "export",
+ "script": "tool/nemo/export_kaggle.py",
+ "commit": "4dc9a93",
+ "settings": {
+  "LANGUAGE_CODE": "en,ca",
+  "MODEL_FILE": "original",
+  "COMMIT": "5304dcfc705df4b195d327d63f8a46ec3238d2e5"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-29T14:45+01:00",
+ "ended": "2026-12-29T14:50+01:00",
+ "result": "complete",
+ "hours": 0.04,
+ "amounts": [],
+ "sources": {
+  "nvidia/parakeet-tdt_ctc-110m": "431a349f3051ab85c22b9b7a2741b5fe77065665",
+  "projecte-aina/stt_ca-es_conformer_transducer_large": "1443963569fb64b5f24b758a6106b9279f9d4aed"
+ },
+ "files": {}
+}
