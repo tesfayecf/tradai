@@ -73,6 +73,19 @@ void main() {
     expect(otherForm('De veritat?'), 'de veritat');
     expect(otherForm('Ous'), 'Ous');
     expect(otherForm('„vrátim sa“'), '"Vrátim sa".');
-    expect(otherForm('…'), '…');
+    expect(otherForm('…'), isNull);
+    // A whole sentence would lose more than the sign costs.
+    expect(otherForm('To je veta s viac slovami.'), isNull);
+  });
+
+  test('curly marks and long dashes get a plain form at any length', () {
+    expect(
+      otherForm('Сафарі — це, напевно, найбільша принада Африки.'),
+      'Сафарі - це, напевно, найбільша принада Африки.',
+    );
+    expect(
+      otherForm('„Je veľmi zlatá,“ povedal a odišiel domov.'),
+      '"Je veľmi zlatá," povedal a odišiel domov.',
+    );
   });
 }

@@ -22,6 +22,11 @@ class PivotTranslator {
   /// The language that links pairs without a direct model.
   static const String pivotLanguage = 'en';
 
+  /// The directions whose model gets the text as it was heard: they had no
+  /// scraps to cure, and long sentences without a mark lost from [asSentence]
+  /// (decision 0054).
+  static const Set<(String, String)> asHeard = {('uk', 'ru')};
+
   /// Returns the translator for the direction [from] to [to].
   final Translator Function(String from, String to) directionFor;
 
@@ -30,10 +35,11 @@ class PivotTranslator {
 
   /// Translates [text] from language [from] to language [to].
   ///
-  /// Every model gets its text in the form of a written sentence
-  /// ([asSentence]), the second leg through English too. When the answer is a
-  /// scrap ([isScrap]) the text is tried once more in its [otherForm], and that
-  /// answer is taken unless it is one too.
+  /// Every model but those of [asHeard] gets its text in the form of a written
+  /// sentence ([asSentence]), the second leg through English too. When the
+  /// answer is a scrap ([isScrap]) the text is tried once more in its
+  /// [otherForm], if it has one, and that answer is taken unless it is a scrap
+  /// too.
   ///
   /// Returns [text] unchanged when both languages are the same. Throws a
   /// [StateError] when there is no direct model and either language is
@@ -50,9 +56,13 @@ class PivotTranslator {
 
   String _leg(String from, String to, String text) {
     final translator = directionFor(from, to);
-    final answer = translator.translate(asSentence(text));
+    final sentence = asSentence(text);
+    final given = asHeard.contains((from, to)) ? text : sentence;
+    final answer = translator.translate(given);
     if (!isScrap(answer, text)) return answer;
-    final other = translator.translate(otherForm(text));
+    final form = given == sentence ? otherForm(text) : sentence;
+    if (form == null) return answer;
+    final other = translator.translate(form);
     return isScrap(other, text) ? answer : other;
   }
 }

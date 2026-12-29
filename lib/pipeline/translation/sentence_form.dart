@@ -61,18 +61,23 @@ bool isScrap(String answer, String text) =>
 
 final RegExp _signs = RegExp(r'0x|[←-⇿≤≥±<>{}\\|^~•■-◿★☆♠-♯✓-✘]');
 
-/// [text] in the form to try when its answer is a scrap ([isScrap]).
+/// [text] in the form to try when its answer is a scrap ([isScrap]); null when
+/// there is none that promises more.
 ///
-/// Curly and angled quotation marks become plain ones, which some models do not
-/// know (`„Áno.“` came back as `✔ Sí.`). Otherwise a sentence becomes a bare
-/// fragment, without the capital letter and the mark, and a fragment stays one:
-/// what a model answers oddly in one form it nearly always knows in the other.
-String otherForm(String text) {
-  final plain = text.replaceAll(_quotes, '"');
+/// Curly quotation marks and long dashes become plain ones, which some models
+/// do not know (`„Áno.“` came back as `✔ Sí.`). A word or a few get the other
+/// one of their two forms, as a sentence or as they are in a dictionary: what a
+/// model answers oddly in one it nearly always knows in the other. A longer
+/// text keeps its form, without which it is translated worse.
+String? otherForm(String text) {
+  final plain = text.replaceAll(_quotes, '"').replaceAll(_dashes, '-');
   if (plain != text) return asSentence(plain);
+  if (text.trim().split(RegExp(r'\s+')).length > _fewWords) return null;
   if (asSentence(text) != text) return text;
   final bare = text.replaceFirst(RegExp(r'[.!?…]+\s*$'), '');
-  return bare.isEmpty ? text : bare[0].toLowerCase() + bare.substring(1);
+  return bare.isEmpty ? null : bare[0].toLowerCase() + bare.substring(1);
 }
 
+const int _fewWords = 4;
 final RegExp _quotes = RegExp('[„“”«»]');
+final RegExp _dashes = RegExp('[–—]');

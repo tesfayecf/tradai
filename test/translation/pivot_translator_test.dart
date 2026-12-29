@@ -105,6 +105,16 @@ void main() {
     expect(translate('trenta', {'Trenta.': '30', 'trenta': 'thirty'}), '30');
   });
 
+  test('Ukrainian to Russian gets the text as it was heard', () {
+    String translate(Map<String, String> answers) => PivotTranslator(
+      (from, to) => _Known(answers),
+      (from, to) => true,
+    ).translate('так', 'uk', 'ru');
+
+    expect(translate({'так': 'да'}), 'да');
+    expect(translate({'так': '→', 'Так.': 'Да.'}), 'Да.');
+  });
+
   test('fails when a pair with English has no direct model', () {
     expect(() => pivot.translate('hello', 'en', 'fr'), throwsStateError);
     expect(() => pivot.translate('bonjour', 'fr', 'en'), throwsStateError);
