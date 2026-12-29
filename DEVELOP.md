@@ -62,7 +62,7 @@ ONNX Runtime and piper-phonemize from the pub cache. Install the packs once, the
 the helper, which sets the `TRADAI_*` environment variables the tests read:
 
 ```bash
-dart run tool/fetch_packs.dart models/tradai-packs vad-silero-v5 asr-en-2 asr-es-2 asr-fr-2 asr-de-3 voice-en-3 voice-en-male-2 voice-es-3 voice-fr-2 voice-fr-male-2 voice-de-2 voice-de-female-2 voice-ca-male \
+dart run tool/fetch_packs.dart models/tradai-packs vad-silero-v5 asr-en-2 asr-es-3 asr-fr-2 asr-de-3 voice-en-3 voice-en-male-2 voice-es-3 voice-fr-2 voice-fr-male-2 voice-de-2 voice-de-female-2 voice-ca-male \
   mt-en-es-2 mt-es-en-2 mt-en-fr mt-fr-en mt-en-de-2 mt-de-en-2 \
   asr-ca asr-sk punct-romance voice-ca-3 voice-sk-2 mt-en-ca mt-ca-en mt-es-ca mt-ca-es mt-en-sk mt-sk-en mt-sk-es
 dart run tool/fetch_packs.dart models/tradai-packs asr-nemotron-3.5-streaming   # optional, 475 MB
@@ -389,8 +389,8 @@ archive of the language, such as `data/ca_es/audio/test.tar.gz`), and upload the
 their release, each named `asr-<language>.<file>`: Catalan in `asr-1`, French in `asr-2`, Italian,
 Dutch, Russian and Ukrainian in `asr-3`, the encoders quantized again in `asr-4`, Dutch, Ukrainian and Italian trained further
 (`tool/nemo/finetune_kaggle.py`, [decision 0041](_agents/decisions/0041-dutch-ukrainian-and-italian-recognizers-trained-further.md)) in `asr-5`, Dutch, Ukrainian and
-Italian once more, with people talking behind the speaker ([decision 0044](_agents/decisions/0044-recognizers-trained-with-people-talking-behind.md)), in `asr-6`, and German
-([decision 0055](_agents/decisions/0055-a-german-recognizer-that-rehearses-what-it-knew.md)) in `asr-7`. That is
+Italian once more, with people talking behind the speaker ([decision 0044](_agents/decisions/0044-recognizers-trained-with-people-talking-behind.md)), in `asr-6`, and German and Spanish
+([decision 0055](_agents/decisions/0055-a-german-recognizer-that-rehearses-what-it-knew.md), [0056](_agents/decisions/0056-a-spanish-recognizer-from-the-version-under-cc-by.md)) in `asr-7`. That is
 what the catalog downloads; put their sizes in the catalog. A release's assets never change once an
 app version uses them, so a new export goes into a new release.
 Attach the licence files to the release too (see "Licence files of our releases").

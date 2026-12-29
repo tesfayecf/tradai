@@ -484,7 +484,7 @@ const punctuationPackId = 'punct-romance';
 const englishAsrPackId = 'asr-en-2';
 
 /// Pack id of the offline Spanish recognizer (decision 0032).
-const spanishAsrPackId = 'asr-es-2';
+const spanishAsrPackId = 'asr-es-3';
 
 /// Pack id of the offline French recognizer, our own export (decision 0032).
 const frenchAsrPackId = 'asr-fr-2';
@@ -494,19 +494,19 @@ const germanAsrPackId = 'asr-de-3';
 
 /// The languages whose recognizer is NVIDIA's FastConformer exported by this
 /// project (decision 0033); the pack of each is [fastConformerPackId].
-const fastConformerLanguages = ['de', 'it', 'nl', 'ru', 'uk'];
+const fastConformerLanguages = ['de', 'es', 'it', 'nl', 'ru', 'uk'];
 
 /// Those of [fastConformerLanguages] whose recognizer this project trained
 /// further, with the number their pack id ends in: 3 for the second round
 /// (decision 0044), which replaced the first (decision 0041). Their files have
 /// the sizes of the ones they replace, and an update keeps a file whose size
 /// did not change, so each round has ids of its own.
-const retrainedAsrLanguages = {'de': 3, 'it': 3, 'nl': 3, 'uk': 3};
+const retrainedAsrLanguages = {'de': 3, 'es': 3, 'it': 3, 'nl': 3, 'uk': 3};
 
 /// Those trained with clips of VoxPopuli too, which the original model wrote
 /// down, so that it does not forget them (decision 0055); in the release
 /// `asr-7`.
-const _rehearsedAsrLanguages = {'de'};
+const _rehearsedAsrLanguages = {'de', 'es'};
 
 /// Pack id of the recognizer of one of [fastConformerLanguages].
 String fastConformerPackId(String code) =>
@@ -628,15 +628,6 @@ class Catalog {
       joiner: 'joiner.int8.onnx',
       tokens: 'tokens.txt',
       languages: {'en'},
-      windowed: true,
-    ),
-    spanishAsrPackId: AsrModel.nemoTransducer(
-      packId: spanishAsrPackId,
-      encoder: 'encoder.int8.onnx',
-      decoder: 'decoder.int8.onnx',
-      joiner: 'joiner.int8.onnx',
-      tokens: 'tokens.txt',
-      languages: {'es'},
       windowed: true,
     ),
     frenchAsrPackId: AsrModel.nemoTransducer(
@@ -1313,17 +1304,6 @@ final List<ModelPack> _packs = [
         'sherpa-onnx project; its encoder quantized to int8 by this project.',
     source: 'https://huggingface.co/nvidia/parakeet-tdt_ctc-110m',
   ),
-  _asrPack(
-    spanishAsrPackId,
-    'Speech recognition Spanish',
-    'sherpa-onnx-nemo-fast-conformer-transducer-es-1424-int8',
-    107246685,
-    131113475 + 3955863 + 1408182,
-    'NVIDIA STT Spanish FastConformer Hybrid Large PC (CC BY 4.0); its '
-        'transducer branch converted to int8 by the sherpa-onnx project.',
-    source:
-        'https://huggingface.co/nvidia/stt_es_fastconformer_hybrid_large_pc',
-  ),
   ModelPack(
     id: frenchAsrPackId,
     kind: PackKind.asr,
@@ -1547,6 +1527,8 @@ final List<ModelPack> _packs = [
   ),
   // German (decision 0055), Italian, Dutch, Russian and Ukrainian (0033).
   _ownAsrPack('de', 'German', 'de', [131320882, 3955863, 1408183, 10686]),
+  // Spanish: from the version of NVIDIA's model under CC BY 4.0 (decision 0056).
+  _ownAsrPack('es', 'Spanish', 'es', [131320901, 3955863, 1408181, 10776]),
   _ownAsrPack('it', 'Italian', 'it', [131320206, 3628183, 1078454, 4365]),
   _ownAsrPack('nl', 'Dutch', 'nl', [131320886, 3955863, 1408183, 10807]),
   _ownAsrPack('ru', 'Russian', 'ru', [131113736, 3955863, 1408181, 14791]),

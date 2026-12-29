@@ -251,7 +251,7 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   | | Clean | People, −10 dB | People, −5 dB | Place noise, −10 dB | −5 dB | Quiet voice |
   | --- | --- | --- | --- | --- | --- | --- |
   | Catalan | 5.8 | 17.2 | 39.4 | 6.6 | 7.6 | 6.3 |
-  | Spanish | 6.4 | 18.0 | 45.1 | 7.1 | 8.7 | 6.9 |
+  | Spanish (`asr-es-3`; `asr-es-2`) | 6.6; 6.4 | 14.2; 18.0 | 33.0; 45.1 | 7.8; 7.1 | 9.2; 8.7 | 7.5; 6.9 |
   | English | 9.3 | 18.4 | 42.3 | 10.1 | 12.5 | 9.9 |
   | French | 10.6 | 27.3 | 56.1 | 13.3 | 19.4 | 11.9 |
   | Russian | 12.8 | 31.3 | 57.2 | 16.2 | 20.6 | 15.3 |
@@ -262,7 +262,7 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   | Ukrainian (`asr-uk-3`; `asr-uk-2`; the original) | 24.7; 24.3; 27.5 | 51.7; 107.2; 109.8 | 88.8; 124.4; 134.2 | 34.6; 35.0; 40.2 | 48.3; 48.6; 56.6 | 29.9; 28.3; 35.8 |
 
   `asr-nl-2`, released with app 0.6.0, was worse among people than the model it replaced (+17.4 points), and `asr-it-2` slightly (+5.4). Trained
-  with people talking behind the speaker, Dutch, Ukrainian, Italian and German got far better ([decision 0044](../decisions/0044-recognizers-trained-with-people-talking-behind.md)); the other
+  with people talking behind the speaker, Dutch, Ukrainian, Italian and German got far better, and Spanish better ([decision 0044](../decisions/0044-recognizers-trained-with-people-talking-behind.md)); the other
   recognizers have not had that training yet.
 - **Slovak needs another kind of recognizer (2026-12-27).** The streaming one writes down people nearby more than those that hear the whole
   utterance (38 % word errors at −10 dB). A small FastConformer taught Slovak from NVIDIA's Croatian one, 6 hours on a T4 with 88 hours of
