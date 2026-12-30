@@ -137,13 +137,17 @@ class _AutomaticScreenState extends State<AutomaticScreen> {
               notice = null;
             }
             final empty = controller.turns.isEmpty && !controller.hearing;
+            // Large text on a small phone needs more of the screen for the
+            // conversation.
+            final height = MediaQuery.sizeOf(context).height;
+            final tight = hasLargeText(context) && height < 700;
             return Column(
               children: [
                 // Three languages in large text would leave no room for the
-                // conversation: they scroll within 40 % of the screen.
+                // conversation: they scroll within a part of the screen.
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+                    maxHeight: height * (tight ? 0.3 : 0.4),
                   ),
                   child: SingleChildScrollView(
                     child: _Mappings(settings: services.settings),
@@ -471,13 +475,17 @@ class _Mic extends StatelessWidget {
           Expanded(
             child: Semantics(
               liveRegion: true,
-              child: Text(
-                hint,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: warn ? scheme.error : null,
+              // Larger than this, the hint pushes the conversation away.
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.5,
+                child: Text(
+                  hint,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: warn ? scheme.error : null,
+                  ),
+                  maxLines: 5,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 4,
-                overflow: TextOverflow.ellipsis,
               ),
             ),
           ),

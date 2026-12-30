@@ -665,11 +665,16 @@ class _LinkedConversation extends StatelessWidget {
                 maxHeight: MediaQuery.sizeOf(context).height / 3,
               ),
               child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    _StatusRow(link: link, controller: controller),
-                    if (!ended) _RouteRow(controller: controller),
-                  ],
+                // Both only inform: they stop growing before the conversation
+                // does, so that they are whole above it.
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.3,
+                  child: Column(
+                    children: [
+                      _StatusRow(link: link, controller: controller),
+                      if (!ended) _RouteRow(controller: controller),
+                    ],
+                  ),
                 ),
               ),
             ),
