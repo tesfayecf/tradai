@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The background of the light theme (tradaiTheme in lib/app/theme.dart), shown until Flutter
+         draws. test/app/theme_test.dart compares them. -->
+    <color name="background">#F4FBF8</color>
+</resources>
