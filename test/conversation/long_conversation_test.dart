@@ -3,7 +3,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tradai/app/services.dart';
-import 'package:tradai/catalog/catalog.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
 import 'package:tradai/conversation/problem.dart';
 import 'package:tradai/link/link_service.dart';
