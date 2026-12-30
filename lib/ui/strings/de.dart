@@ -72,6 +72,66 @@ class GermanStrings extends AppStrings {
   @override
   String get couldNotStart => 'Tradai konnte nicht starten';
 
+  // What goes wrong in a conversation or a link.
+  @override
+  String get interruptedHint => 'Pausiert. Es geht von selbst weiter.';
+  @override
+  String get soundTaken =>
+      'Eine andere App hat den Ton übernommen. Versuchen Sie es erneut, um weiterzumachen.';
+  @override
+  String get micBlocked =>
+      'Tradai braucht das Mikrofon, und das Handy fragt nicht mehr danach. Erlauben Sie es in den Einstellungen des Handys.';
+  @override
+  String get openSettings => 'Einstellungen öffnen';
+  @override
+  String get micFailed =>
+      'Das Mikrofon funktioniert nicht. Vielleicht verwendet es eine andere App.';
+  @override
+  String get listeningFailed =>
+      'Beim Zuhören ist etwas schiefgegangen. Bitte noch einmal sagen.';
+  @override
+  String get playbackFailed =>
+      'Die Übersetzung konnte nicht abgespielt werden.';
+  @override
+  String get partnerLanguageUnknown =>
+      'Diese Version von Tradai kennt die Sprache des anderen Handys nicht. Aktualisieren Sie die App.';
+  @override
+  String get partnerCouldNotTranslate =>
+      'Das andere Handy konnte das nicht übersetzen.';
+  @override
+  String get partnerLeftBefore =>
+      'Das andere Handy hat das Gespräch verlassen, bevor es das übersetzt hat.';
+  @override
+  String get somethingWentWrong =>
+      'Etwas ist schiefgegangen. Bitte versuchen Sie es erneut.';
+  @override
+  String get linkBusy =>
+      'Dieses Handy ist mit einem anderen verbunden oder verbindet sich gerade.';
+  @override
+  String get linkVersions =>
+      'Die beiden Handys haben verschiedene Versionen von Tradai. Aktualisieren Sie beide.';
+  @override
+  String get linkDeclined => 'Das andere Handy hat abgelehnt.';
+  @override
+  String get linkNoAnswer => 'Das andere Handy antwortet nicht mehr.';
+  @override
+  String get linkBroke =>
+      'Die Verbindung wurde getrennt. Bitte versuchen Sie es erneut.';
+  @override
+  String get linkUnreachable =>
+      'Dieses Handy ist nicht erreichbar. Beide müssen im selben WLAN oder Hotspot sein.';
+  @override
+  String get linkNotTradai => 'Das ist kein Handy mit Tradai.';
+  @override
+  String get linkCannotSearch =>
+      'Die Suche nach Handys ist fehlgeschlagen. Prüfen Sie, ob das WLAN eingeschaltet ist.';
+  @override
+  String get linkLost =>
+      'Die Verbindung zum anderen Handy ist verloren gegangen.';
+  @override
+  String get linkRestarted =>
+      'Das andere Handy hat neu begonnen. Verbinden Sie sich noch einmal.';
+
   @override
   String get swapLanguages => 'Sprachen tauschen';
   @override

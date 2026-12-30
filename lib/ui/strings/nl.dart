@@ -73,6 +73,61 @@ class DutchStrings extends AppStrings {
   @override
   String get couldNotStart => 'Tradai kon niet starten';
 
+  // What goes wrong in a conversation or a link.
+  @override
+  String get interruptedHint => 'Gepauzeerd. Het gaat vanzelf verder.';
+  @override
+  String get soundTaken =>
+      'Een andere app heeft het geluid overgenomen. Probeer opnieuw om verder te gaan.';
+  @override
+  String get micBlocked =>
+      'Tradai heeft de microfoon nodig en de telefoon vraagt er niet meer om. Sta hem toe in de instellingen van de telefoon.';
+  @override
+  String get openSettings => 'Instellingen openen';
+  @override
+  String get micFailed =>
+      'De microfoon werkt niet. Misschien gebruikt een andere app hem.';
+  @override
+  String get listeningFailed =>
+      'Er ging iets mis bij het luisteren. Zeg het nog eens, alsjeblieft.';
+  @override
+  String get playbackFailed => 'De vertaling kon niet worden afgespeeld.';
+  @override
+  String get partnerLanguageUnknown =>
+      'Deze versie van Tradai kent de taal van de andere telefoon niet. Werk de app bij.';
+  @override
+  String get partnerCouldNotTranslate =>
+      'De andere telefoon kon dit niet vertalen.';
+  @override
+  String get partnerLeftBefore =>
+      'De andere telefoon vertrok voordat dit vertaald was.';
+  @override
+  String get somethingWentWrong => 'Er ging iets mis. Probeer het opnieuw.';
+  @override
+  String get linkBusy => 'Die telefoon is met een andere verbonden, of bijna.';
+  @override
+  String get linkVersions =>
+      'De twee telefoons hebben verschillende versies van Tradai. Werk ze allebei bij.';
+  @override
+  String get linkDeclined => 'De andere telefoon heeft geweigerd.';
+  @override
+  String get linkNoAnswer => 'De andere telefoon antwoordt niet meer.';
+  @override
+  String get linkBroke => 'De verbinding is verbroken. Probeer het opnieuw.';
+  @override
+  String get linkUnreachable =>
+      'Die telefoon is niet bereikbaar. Beide moeten op hetzelfde wifi-netwerk of dezelfde hotspot zitten.';
+  @override
+  String get linkNotTradai => 'Dat is geen telefoon met Tradai.';
+  @override
+  String get linkCannotSearch =>
+      'Zoeken naar telefoons lukte niet. Controleer of wifi aan staat.';
+  @override
+  String get linkLost => 'De verbinding met de andere telefoon is verloren.';
+  @override
+  String get linkRestarted =>
+      'De andere telefoon is opnieuw begonnen. Maak opnieuw verbinding.';
+
   @override
   String get swapLanguages => 'Talen omwisselen';
   @override

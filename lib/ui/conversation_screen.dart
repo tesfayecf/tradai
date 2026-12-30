@@ -9,6 +9,7 @@ import 'automatic_screen.dart';
 import 'large_text.dart';
 import 'link_screen.dart';
 import 'packs_screen.dart';
+import 'problem_text.dart';
 import 'settings_screen.dart';
 import 'speaker_panel.dart';
 import 'strings/app_strings.dart';
@@ -46,12 +47,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   void _showError() {
     final controller = _controller;
-    final message = controller?.lastError;
-    if (controller == null || message == null || !mounted) return;
+    final problem = controller?.lastProblem;
+    if (controller == null || problem == null || !mounted) return;
+    final text = problemText(AppStrings.of(context), problem.kind);
     controller.clearError();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
   @override

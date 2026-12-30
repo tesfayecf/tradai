@@ -119,11 +119,15 @@ class NativeBridge implements AudioPort, LinkDiscovery {
     EventChannel? import,
     EventChannel? link,
     EventChannel? route,
+    EventChannel? focus,
+    EventChannel? memory,
   }) : _method = method ?? const MethodChannel('tradai/native'),
        _mic = mic ?? const EventChannel('tradai/mic'),
        _import = import ?? const EventChannel('tradai/import'),
        _link = link ?? const EventChannel('tradai/link'),
-       _route = route ?? const EventChannel('tradai/route');
+       _route = route ?? const EventChannel('tradai/route'),
+       _focus = focus ?? const EventChannel('tradai/focus'),
+       _memory = memory ?? const EventChannel('tradai/memory');
 
   /// The bridge used by the app.
   static final NativeBridge instance = NativeBridge();
@@ -133,12 +137,26 @@ class NativeBridge implements AudioPort, LinkDiscovery {
   final EventChannel _import;
   final EventChannel _link;
   final EventChannel _route;
+  final EventChannel _focus;
+  final EventChannel _memory;
 
   /// Asks for the microphone (and notification) permission and returns whether the microphone is
   /// allowed.
   @override
   Future<bool> ensureMicPermission() async =>
       await _method.invokeMethod<bool>('ensureMicPermission') ?? false;
+
+  @override
+  Future<bool> microphoneRefusedForGood() async =>
+      await _method.invokeMethod<bool>('microphoneRefusedForGood') ?? false;
+
+  @override
+  Future<void> openAppSettings() =>
+      _method.invokeMethod<void>('openAppSettings');
+
+  /// Low memory, as Android reports it or `MemoryWatch.kt` finds out.
+  @override
+  Stream<void> get lowMemory => _memory.receiveBroadcastStream();
 
   /// Whether the network the app's traffic uses (the one the process is bound
   /// to while the link screen is open, else the default one) is metered.
@@ -240,6 +258,30 @@ class NativeBridge implements AudioPort, LinkDiscovery {
   /// Stops microphone capture and the foreground service.
   @override
   Future<void> stopCapture() => _method.invokeMethod<void>('stopCapture');
+
+  /// Stops microphone capture and keeps the foreground service, so capture can go on from the
+  /// background.
+  @override
+  Future<void> pauseCapture() => _method.invokeMethod<void>('pauseCapture');
+
+  /// Asks for audio focus (see `AudioFocus.kt`).
+  @override
+  Future<AudioFocus> requestFocus() async =>
+      _audioFocus(await _method.invokeMethod<String>('requestAudioFocus'));
+
+  @override
+  Future<void> abandonFocus() =>
+      _method.invokeMethod<void>('abandonAudioFocus');
+
+  @override
+  Stream<AudioFocus> get focusChanges =>
+      _focus.receiveBroadcastStream().map(_audioFocus);
+
+  static AudioFocus _audioFocus(Object? name) => switch (name) {
+    'paused' => AudioFocus.paused,
+    'lost' => AudioFocus.lost,
+    _ => AudioFocus.held,
+  };
 
   /// Plays [samples] at [sampleRate] and completes when playback ends.
   ///

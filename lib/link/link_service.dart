@@ -8,6 +8,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../conversation/partner.dart';
+import '../conversation/problem.dart' show logProblem;
 import 'discovery.dart';
 import 'handshake.dart';
 import 'link_connection.dart';
@@ -32,6 +33,41 @@ enum LinkPhase {
 
   /// The other phone left, or could not be reached again.
   ended,
+}
+
+/// What went wrong with the link, so the screen can say it in the person's
+/// language.
+enum LinkProblem {
+  /// The phone that was called is in a conversation already.
+  busy,
+
+  /// The two phones have versions of the app that do not understand each
+  /// other.
+  versions,
+
+  /// The other person declined the code.
+  declined,
+
+  /// The other phone went silent while the code was compared.
+  noAnswer,
+
+  /// The connection ended while the code was compared.
+  broke,
+
+  /// The phone that was called cannot be reached.
+  unreachable,
+
+  /// Whoever answered is not a Tradai phone.
+  notTradai,
+
+  /// This phone cannot listen for calls or look for others.
+  cannotSearch,
+
+  /// The connection broke and did not come back.
+  lost,
+
+  /// The other phone does not know the conversation any more.
+  restarted,
 }
 
 /// A phone in the list of nearby phones.
@@ -158,7 +194,7 @@ class LinkService extends ChangeNotifier implements PartnerLink {
   /// How much of either is kept.
   static const int _maxWaiting = 50;
 
-  String? _problem;
+  LinkProblem? _problem;
   int _generation = 0;
   Future<void>? _closing;
   bool _disposed = false;
@@ -192,8 +228,12 @@ class LinkService extends ChangeNotifier implements PartnerLink {
   /// The other phone, while connected or reconnecting (and after it left).
   LinkIdentity? get partner => _partner;
 
-  /// What went wrong last, in English, until [clearProblem].
-  String? get problem => _problem;
+  /// How many messages wait for the connection or for an answer.
+  @visibleForTesting
+  int get waitingMessages => _outbox.length + _unanswered.length;
+
+  /// What went wrong last, until [clearProblem]; the log has the details.
+  LinkProblem? get problem => _problem;
 
   /// Forgets [problem].
   void clearProblem() {
@@ -309,7 +349,8 @@ class LinkService extends ChangeNotifier implements PartnerLink {
       await _advertise();
     } on Object catch (e) {
       if (generation != _generation) return;
-      _problem = 'Could not start the connection: $e';
+      logProblem('The link could not start: $e');
+      _problem = LinkProblem.cannotSearch;
       _notify();
     }
     if (generation != _generation) return;
@@ -506,7 +547,8 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     _browseSub ??= _discovery.browse().listen(
       _onDiscovery,
       onError: (Object e) {
-        _problem = 'Could not look for phones: $e';
+        logProblem('The search for phones failed: $e');
+        _problem = LinkProblem.cannotSearch;
         _notify();
       },
     );
@@ -680,7 +722,7 @@ class LinkService extends ChangeNotifier implements PartnerLink {
         _outgoingPeer = null;
         if (_phase == LinkPhase.pairing) _phase = LinkPhase.searching;
         if (end != LinkEnd.local) {
-          _problem = LinkEndedException(end).toString();
+          _problem = _describeEnd(end);
         }
         _notify();
       }),
@@ -776,7 +818,7 @@ class LinkService extends ChangeNotifier implements PartnerLink {
 
   /// The link is over: the other phone left ([problem] is null) or could not
   /// be reached again.
-  void _end(String? problem) {
+  void _end(LinkProblem? problem) {
     _phase = LinkPhase.ended;
     _problem = problem;
     unawaited(_closeNetwork());
@@ -799,7 +841,7 @@ class LinkService extends ChangeNotifier implements PartnerLink {
       if (generation != _generation || _phase != LinkPhase.reconnecting) {
         return;
       }
-      _end('Lost the connection to the other phone.');
+      _end(LinkProblem.lost);
     });
     if (_initiator) {
       _browse();
@@ -841,7 +883,7 @@ class LinkService extends ChangeNotifier implements PartnerLink {
             // The other phone no longer knows the session (it restarted):
             // the people have to connect again.
             unawaited(connection.close(bye: false));
-            return _end('The other phone restarted the connection.');
+            return _end(LinkProblem.restarted);
           }
           await _resume(connection);
           if (_phase == LinkPhase.connected) return;
@@ -920,16 +962,25 @@ class LinkService extends ChangeNotifier implements PartnerLink {
     return _closeNetwork(connection);
   }
 
-  static String _describe(Object error) => switch (error) {
-    LinkBusyException() =>
-      'That phone is connected to another phone, or pairing with one.',
-    LinkVersionException() => '$error Update both phones.',
-    LinkEndedException() => '$error',
-    SocketException() || TimeoutException() =>
-      'Could not reach that phone. Both phones must be on the same Wi-Fi '
-          'network or hotspot.',
-    LinkProtocolException() => 'That is not a Tradai phone.',
-    _ => 'Could not connect: $error',
+  static LinkProblem _describe(Object error) {
+    logProblem('The call failed: $error');
+    return switch (error) {
+      LinkBusyException() => LinkProblem.busy,
+      LinkVersionException() => LinkProblem.versions,
+      LinkEndedException(:final end) => _describeEnd(end),
+      SocketException() || TimeoutException() => LinkProblem.unreachable,
+      LinkProtocolException() => LinkProblem.notTradai,
+      _ => LinkProblem.broke,
+    };
+  }
+
+  static LinkProblem _describeEnd(LinkEnd end) => switch (end) {
+    LinkEnd.rejected => LinkProblem.declined,
+    LinkEnd.timeout => LinkProblem.noAnswer,
+    LinkEnd.bye ||
+    LinkEnd.local ||
+    LinkEnd.closed ||
+    LinkEnd.failed => LinkProblem.broke,
   };
 
   void _notify() {

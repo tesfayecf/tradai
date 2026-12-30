@@ -60,5 +60,7 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0047](0047-a-conversation-screen-read-from-across-the-table.md) | A conversation screen read from across the table | Accepted | 2026-12-27 |
 | [0048](0048-downloads-that-check-themselves-and-go-on.md) | Downloads that check themselves and go on by themselves | Accepted | 2026-12-27 |
 | [0049](0049-downloads-go-on-in-the-background.md) | Downloads go on in the background, in a foreground service of our own | Accepted | 2026-12-27 |
+| [0050](0050-audio-focus-and-interruptions.md) | The conversation holds the phone's sound, and waits for calls and alarms | Accepted | 2026-12-27 |
+| [0051](0051-a-failed-isolate-starts-again-and-low-memory.md) | A failed isolate starts again by itself, and unused models go when memory is low | Accepted | 2026-12-27 |
 | [0052](0052-the-phonemizers-data-copied-by-our-own-code.md) | The phonemizer's data is copied by our own code, behind the first screen | Accepted | 2026-12-27 |
 | [0053](0053-flutters-own-widgets-in-the-languages-of-the-app.md) | Flutter's own widgets speak the languages of the app | Accepted | 2026-12-27 |

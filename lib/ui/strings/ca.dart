@@ -72,6 +72,62 @@ class CatalanStrings extends AppStrings {
   @override
   String get couldNotStart => "Tradai no s'ha pogut iniciar";
 
+  // What goes wrong in a conversation or a link.
+  @override
+  String get interruptedHint => 'En pausa. Continuarà sola.';
+  @override
+  String get soundTaken =>
+      'Una altra aplicació ha agafat el so. Torna-ho a provar per continuar.';
+  @override
+  String get micBlocked =>
+      'Tradai necessita el micròfon i el mòbil ja no ho pregunta. Permet-lo a la configuració del mòbil.';
+  @override
+  String get openSettings => 'Obre la configuració';
+  @override
+  String get micFailed =>
+      'El micròfon no funciona. Potser el fa servir una altra aplicació.';
+  @override
+  String get listeningFailed =>
+      'Alguna cosa ha fallat en escoltar. Torna-ho a dir, si us plau.';
+  @override
+  String get playbackFailed => "No s'ha pogut reproduir la traducció.";
+  @override
+  String get partnerLanguageUnknown =>
+      "Aquesta versió de Tradai no coneix l'idioma de l'altre mòbil. Actualitza l'aplicació.";
+  @override
+  String get partnerCouldNotTranslate =>
+      "L'altre mòbil no ha pogut traduir això.";
+  @override
+  String get partnerLeftBefore =>
+      "L'altre mòbil ha marxat abans de traduir això.";
+  @override
+  String get somethingWentWrong => 'Alguna cosa ha fallat. Torna-ho a provar.';
+  @override
+  String get linkBusy =>
+      "Aquell mòbil està connectat a un altre, o a punt d'estar-ho.";
+  @override
+  String get linkVersions =>
+      'Els dos mòbils tenen versions diferents de Tradai. Actualitza-les totes dues.';
+  @override
+  String get linkDeclined => "L'altre mòbil ho ha rebutjat.";
+  @override
+  String get linkNoAnswer => "L'altre mòbil ha deixat de respondre.";
+  @override
+  String get linkBroke => "La connexió s'ha tallat. Torna-ho a provar.";
+  @override
+  String get linkUnreachable =>
+      "No s'arriba a aquell mòbil. Tots dos han de ser a la mateixa xarxa Wi-Fi o punt d'accés.";
+  @override
+  String get linkNotTradai => 'Això no és un mòbil amb Tradai.';
+  @override
+  String get linkCannotSearch =>
+      "No s'han pogut cercar mòbils. Comprova que el Wi-Fi està activat.";
+  @override
+  String get linkLost => "S'ha perdut la connexió amb l'altre mòbil.";
+  @override
+  String get linkRestarted =>
+      "L'altre mòbil ha tornat a començar. Connecteu-los un altre cop.";
+
   @override
   String get swapLanguages => 'Intercanvia els idiomes';
   @override

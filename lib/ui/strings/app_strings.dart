@@ -151,6 +151,73 @@ abstract class AppStrings {
   /// The app could not start; the error follows.
   String get couldNotStart;
 
+  // What goes wrong in a conversation or a link (problem_text.dart).
+
+  /// Below the microphone while a call, an alarm or another app has the
+  /// sound.
+  String get interruptedHint;
+
+  /// Another app took the sound for good, and the conversation stopped.
+  String get soundTaken;
+
+  /// The microphone was refused for good: only the phone's settings can allow
+  /// it.
+  String get micBlocked;
+
+  /// Opens the phone's settings of the app.
+  String get openSettings;
+
+  /// The microphone does not start, or stopped working.
+  String get micFailed;
+
+  /// The recognizer failed.
+  String get listeningFailed;
+
+  /// A translation could not be played.
+  String get playbackFailed;
+
+  /// Linked: this version does not know the other phone's language.
+  String get partnerLanguageUnknown;
+
+  /// Linked: under a sentence the other phone failed to translate.
+  String get partnerCouldNotTranslate;
+
+  /// Linked: under a sentence the other phone did not get to translate.
+  String get partnerLeftBefore;
+
+  /// Anything else that failed.
+  String get somethingWentWrong;
+
+  /// The phone that was called is already in a conversation.
+  String get linkBusy;
+
+  /// The two phones speak different versions of the protocol.
+  String get linkVersions;
+
+  /// The other person did not confirm the number.
+  String get linkDeclined;
+
+  /// The other phone went silent while pairing.
+  String get linkNoAnswer;
+
+  /// The connection ended while pairing.
+  String get linkBroke;
+
+  /// The phone that was called cannot be reached.
+  String get linkUnreachable;
+
+  /// What answered at an address is not this app.
+  String get linkNotTradai;
+
+  /// This phone could not start looking for others.
+  String get linkCannotSearch;
+
+  /// The link broke and did not come back.
+  String get linkLost;
+
+  /// The other phone no longer knows the conversation.
+  String get linkRestarted;
+
   // The conversation screen.
 
   /// Tooltip of the button that swaps the two languages.

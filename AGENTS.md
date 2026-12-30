@@ -25,7 +25,8 @@ silently removes the protection).
   else is our own code ([decision 0003](_agents/decisions/0003-minimal-dependencies-own-platform-code.md)).
 - Platform code is ours: Kotlin in `android/app/src/main/kotlin/com/tradai/tradai/` behind the method
   channel `tradai/native` and the event channels `tradai/mic`, `tradai/import`, `tradai/link` (phones
-  found on the network) and `tradai/route` (headphones) (`lib/core/platform/native_bridge.dart`).
+  found on the network), `tradai/route` (headphones), `tradai/focus` (who has the phone's sound) and
+  `tradai/memory` (memory runs low) (`lib/core/platform/native_bridge.dart`).
 - Models run in two isolates: listen (VAD + ASR) and speak (translation + TTS)
   (`lib/pipeline/listen_worker.dart`, `lib/pipeline/speak_worker.dart`), behind an LRU byte budget.
 - Translation uses Opus-MT ONNX models through ONNX Runtime, loaded from the copy sherpa-onnx ships,
@@ -173,6 +174,8 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0047 read from across the table](_agents/decisions/0047-a-conversation-screen-read-from-across-the-table.md) | Changing the conversation screen, how its text is sized or scrolled, the menu between the halves, or the colours |
 | [0048 downloads that check themselves](_agents/decisions/0048-downloads-that-check-themselves-and-go-on.md) | Changing a URL or a release of the catalog, how downloads retry, resume or are checked, the free space check, or the packs screen |
 | [0049 downloads in the background](_agents/decisions/0049-downloads-go-on-in-the-background.md) | Changing `DownloadService.kt`, a foreground service, its notification or its permission, or `targetSdk` |
+| [0050 audio focus](_agents/decisions/0050-audio-focus-and-interruptions.md) | Changing what happens during a call, an alarm or music, the capture service, or when the app holds the phone's sound |
+| [0051 a failed isolate starts again](_agents/decisions/0051-a-failed-isolate-starts-again-and-low-memory.md) | Changing how the workers report failures or end, how the controller starts them, or what is freed when memory is low |
 | [0052 the phonemizer's data](_agents/decisions/0052-the-phonemizers-data-copied-by-our-own-code.md) | Upgrading `piper_phonemize`, or changing what the app does before its first screen |
 | [0053 Flutter's own widgets](_agents/decisions/0053-flutters-own-widgets-in-the-languages-of-the-app.md) | Using a widget of Flutter's that shows or speaks a text of its own, or adding a language |
 

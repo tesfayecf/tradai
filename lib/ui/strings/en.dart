@@ -72,6 +72,62 @@ class EnglishStrings extends AppStrings {
   @override
   String get couldNotStart => 'Tradai could not start';
 
+  // What goes wrong in a conversation or a link.
+  @override
+  String get interruptedHint => 'Paused. It goes on by itself.';
+  @override
+  String get soundTaken =>
+      'Another app took over the sound. Try again to go on.';
+  @override
+  String get micBlocked =>
+      "Tradai needs the microphone, and the phone no longer asks for it. Allow it in the phone's settings.";
+  @override
+  String get openSettings => 'Open settings';
+  @override
+  String get micFailed =>
+      'The microphone does not work. Another app may be using it.';
+  @override
+  String get listeningFailed =>
+      'Something went wrong while listening. Please say it again.';
+  @override
+  String get playbackFailed => 'The translation could not be played.';
+  @override
+  String get partnerLanguageUnknown =>
+      "This version of Tradai does not know the other phone's language. Update the app.";
+  @override
+  String get partnerCouldNotTranslate =>
+      'The other phone could not translate this.';
+  @override
+  String get partnerLeftBefore =>
+      'The other phone left before translating this.';
+  @override
+  String get somethingWentWrong => 'Something went wrong. Please try again.';
+  @override
+  String get linkBusy =>
+      'That phone is connected to another phone, or about to be.';
+  @override
+  String get linkVersions =>
+      'The two phones have different versions of Tradai. Update both.';
+  @override
+  String get linkDeclined => 'The other phone declined.';
+  @override
+  String get linkNoAnswer => 'The other phone stopped answering.';
+  @override
+  String get linkBroke => 'The connection ended. Please try again.';
+  @override
+  String get linkUnreachable =>
+      'Could not reach that phone. Both phones must be on the same Wi-Fi network or hotspot.';
+  @override
+  String get linkNotTradai => 'That is not a phone with Tradai.';
+  @override
+  String get linkCannotSearch =>
+      'Could not look for phones. Check that Wi-Fi is on.';
+  @override
+  String get linkLost => 'The connection to the other phone was lost.';
+  @override
+  String get linkRestarted =>
+      'The other phone started again. Connect once more.';
+
   @override
   String get swapLanguages => 'Swap languages';
   @override

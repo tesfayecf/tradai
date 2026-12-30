@@ -18,6 +18,7 @@ import 'language_selection.dart';
 import 'large_text.dart';
 import 'mic_button.dart';
 import 'packs_screen.dart' show PacksScreen, megabytes;
+import 'problem_text.dart';
 import 'strings/app_strings.dart';
 
 /// The name of the language [code] in that language; the code itself for a
@@ -74,6 +75,8 @@ class _LinkScreenState extends State<LinkScreen> {
     final services = _services!;
     await services.controller.endLinked();
     await services.controller.stop();
+    // Left again before the conversation had stopped.
+    if (!mounted) return;
     await services.link.start(
       name: services.deviceName,
       language: services.settings.value.bottomLanguage,
@@ -324,7 +327,10 @@ class _SearchViewState extends State<_SearchView> {
           ),
           const SizedBox(height: 8),
           if (problem != null)
-            _ProblemCard(message: problem, onClose: link.clearProblem),
+            _ProblemCard(
+              message: linkProblemText(strings, problem),
+              onClose: link.clearProblem,
+            ),
           if (nearby.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
@@ -635,15 +641,11 @@ class _LinkedConversation extends StatelessWidget {
           );
         } else if (problem != null && !ended) {
           notice = _LinkNotice(
-            icon: problem.kind == ProblemKind.microphone
-                ? Icons.mic_off_outlined
-                : Icons.error_outline,
-            title: switch (problem.kind) {
-              ProblemKind.packs => strings.packsProblem,
-              ProblemKind.microphone => strings.micProblem,
-              _ => problem.message,
-            },
+            icon: problemIcon(problem.kind),
+            title: problemText(strings, problem.kind),
             actions: [
+              if (problem.kind == ProblemKind.microphoneBlocked)
+                OpenSettingsButton(controller: controller, strings: strings),
               FilledButton.tonalIcon(
                 icon: const Icon(Icons.refresh),
                 label: Text(strings.retry),
@@ -860,6 +862,8 @@ class _LinkedMic extends StatelessWidget {
     var warn = false;
     if (controller.phase == ConversationPhase.preparing) {
       (state, hint) = (MicState.preparing, strings.preparing);
+    } else if (controller.interrupted) {
+      (state, hint) = (MicState.idle, strings.interruptedHint);
     } else if (blocking) {
       (state, hint) = (MicState.speaking, strings.speaking);
     } else if (listening && controller.hearing) {
@@ -923,10 +927,13 @@ class _EndedBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final strings = AppStrings.of(context);
+    final problem = link.problem;
     final message = Semantics(
       liveRegion: true,
       child: Text(
-        link.problem ?? strings.partnerLeft(link.partnerName),
+        problem == null
+            ? strings.partnerLeft(link.partnerName)
+            : linkProblemText(strings, problem),
         style: theme.textTheme.bodyLarge,
       ),
     );

@@ -122,11 +122,8 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   French, German, Catalan and Slovak were written by Claude, not by native speakers, and were not
   seen on a phone; the longest may not fit a small phone in every language
   ([decision 0030](../decisions/0030-the-interface-in-the-languages-of-the-app.md)).
-- **Some texts stay English whatever the interface language (2026-12-12).** The messages that the
-  conversation, link and pack code write (errors that carry an exception's text, "The other phone
-  could not translate this.", "Lost the connection to the other phone."), and the text of the capture
-  service's notification (`CaptureService.kt`). Translating the first group needs typed problems in
-  `lib/conversation/` and `lib/link/`.
+- **Some texts stay English whatever the interface language (2026-12-12, updated 2026-12-27).** The text of the
+  capture service's notification (`CaptureService.kt`), and the error under "Tradai could not start".
 - **Phone locale list (2026-12-12).** The interface follows the phone's primary locale only; with
   Japanese first and Spanish second in the phone's list it is English. Whether to use the first
   language of the list that the app has is not decided.
@@ -240,6 +237,16 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **Quiet speaker stream in the emulator (2026-12-06).** Speech recorded through the emulator's
   gRPC `streamAudio` peaks around -27 dBFS (about -40 dBFS RMS) at any media volume. Not checked on
   a phone whether the app's playback level is low.
+
+- **Interruptions, restarts and low memory are not tried on a phone (2026-12-27).** [Decisions 0050](../decisions/0050-audio-focus-and-interruptions.md)
+  and [0051](../decisions/0051-a-failed-isolate-starts-again-and-low-memory.md) were tested with a simulated phone only, and their Kotlin was not even
+  compiled where it was written. To try: a call that comes while listening and while speaking, taken in the phone app and ended there; an alarm;
+  a navigation voice; music started from the notification shade; a call while two phones are linked; two quick taps on the microphone (the capture
+  service must not end the app); the microphone refused once, twice, and allowed again in the settings; `adb shell am send-trim-memory
+  com.tradai.tradai RUNNING_CRITICAL`. Not known: whether 15 s between two looks at the memory is enough on a 4 GB phone.
+- **What sturdiness does not cover (2026-12-27).** An app that takes the microphone without asking for the sound gives silence, not an interruption
+  (`isClientSilenced` would tell). An isolate that hangs, or a native crash, is not noticed or ends the app. A linked phone with an app from before
+  these changes translates a text that is sent again after a break a second time.
 
 - **The emulator's microphone stops after the first playback (2026-12-12).** In the end-to-end
   test of 0.2.0 the audio HAL logged `pcm_readi failed ... I/O error` from the moment the first

@@ -85,6 +85,9 @@ class Talk {
   /// The engine that speaks.
   final FakeSpeak speak = FakeSpeak();
 
+  /// The microphone and the loudspeaker.
+  final FakeAudio audio = FakeAudio();
+
   /// What drives it.
   late final ConversationController controller;
 
@@ -198,7 +201,7 @@ Future<Set<String>> _show(WidgetTester tester, FitCase c, _Check check) async {
       controller: talk.controller = ConversationController(
         settings: settings,
         packs: packs,
-        audio: FakeAudio(),
+        audio: talk.audio,
         listenFactory: (_) async => talk.listen,
         speakFactory: () async => talk.speak,
       ),

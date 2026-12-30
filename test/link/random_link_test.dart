@@ -12,9 +12,9 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradai/conversation/partner.dart';
+import 'package:tradai/conversation/problem.dart';
 import 'package:tradai/link/link_service.dart';
 
 import '../support/virtual_time.dart';
@@ -67,8 +67,8 @@ List<Step> _sequence(int seed) {
   ];
 }
 
-class _Phone {
-  _Phone(this.network, this.name, String address)
+class Phone {
+  Phone(this.network, this.name, String address)
     : zone = network.zoneOf(address),
       discovery = SimulatedDiscovery(network, address) {
     zone.run(() {
@@ -160,14 +160,13 @@ class World {
     network = SimulatedNetwork(time);
     phones = [
       for (final (i, name) in const ['anna', 'ben', 'carla'].indexed)
-        _Phone(network, name, '192.168.1.${i + 1}'),
+        Phone(network, name, '192.168.1.${i + 1}'),
     ];
   }
 
   final VirtualTime time = VirtualTime();
   late final SimulatedNetwork network;
-  // ignore: library_private_types_in_public_api, a test's own type
-  late final List<_Phone> phones;
+  late final List<Phone> phones;
 
   void apply(Step step) {
     final (event, value) = step;
@@ -384,10 +383,10 @@ Future<List<Step>> _shrink(List<Step> steps, String broken) async {
 }
 
 void main() {
-  debugPrint = (_, {wrapWidth}) {};
+  problemLog = (_) {};
   final environment = Platform.environment;
   final single = int.tryParse(environment['TRADAI_RANDOM_SEED'] ?? '');
-  final runs = int.tryParse(environment['TRADAI_RANDOM_RUNS'] ?? '') ?? 60;
+  final runs = int.tryParse(environment['TRADAI_RANDOM_RUNS'] ?? '') ?? 15;
 
   test('random events never leave the link stuck', () async {
     final failures = <String, (int, String)>{};

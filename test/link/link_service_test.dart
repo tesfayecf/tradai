@@ -230,7 +230,7 @@ void main() {
       unawaited(alice.confirmCode());
       bob.declineCode();
       await until(() => alice.phase == LinkPhase.searching);
-      expect(alice.problem, 'The other phone declined.');
+      expect(alice.problem, LinkProblem.declined);
       expect(bob.phase, LinkPhase.searching);
       expect(bob.problem, isNull);
     });
@@ -241,7 +241,7 @@ void main() {
       addTearDown(carol.dispose);
       await carol.start(name: 'Moto G', language: 'fr');
       await carol.connectTo('127.0.0.1', bob.port!);
-      expect(carol.problem, contains('connected to another phone'));
+      expect(carol.problem, LinkProblem.busy);
       expect(carol.phase, LinkPhase.searching);
       expect(bob.phase, LinkPhase.connected);
     });
@@ -481,6 +481,25 @@ void main() {
       expect(heard, hasLength(2));
     });
 
+    test('what waits for an answer does not pile up', () async {
+      await connectThroughProxy();
+      proxy.silent = true;
+      for (var i = 0; i < 500; i++) {
+        alice
+          ..sendFinal(
+            i,
+            'turn $i',
+            language: 'en',
+            level: -20,
+            duration: Duration.zero,
+          )
+          ..sendHeard(i, translation: 'turno $i', done: true);
+      }
+      expect(alice.waitingMessages, lessThanOrEqualTo(100));
+      await alice.stop();
+      expect(alice.waitingMessages, 0);
+    });
+
     test('the link ends when the other phone does not come back', () async {
       await connectThroughProxy(
         reconnectFor: const Duration(milliseconds: 300),
@@ -490,7 +509,7 @@ void main() {
       await until(
         () => alice.phase == LinkPhase.ended && bob.phase == LinkPhase.ended,
       );
-      expect(alice.problem, 'Lost the connection to the other phone.');
+      expect(alice.problem, LinkProblem.lost);
     });
   });
 }

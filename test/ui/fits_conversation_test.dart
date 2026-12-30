@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
+import 'package:tradai/conversation/ports.dart' show AudioFocus;
 import 'package:tradai/pipeline/listen_worker.dart';
 import 'package:tradai/ui/conversation_screen.dart';
 
@@ -43,6 +44,28 @@ void main() => checkFits([
     drive: (tester, talk) async {
       talk.listen.languageError = StateError('Load model failed');
       await tester.runAsync(() => talk.controller.toggle(Side.bottom));
+      await settleScreen(tester);
+    },
+  ),
+  FitCase(
+    'conversation, the microphone refused for good',
+    _conversation,
+    twoPeople: true,
+    drive: (tester, talk) async {
+      talk.audio
+        ..permission = false
+        ..refusedForGood = true;
+      await tester.runAsync(() => talk.controller.toggle(Side.bottom));
+      await settleScreen(tester);
+    },
+  ),
+  FitCase(
+    'conversation, a call',
+    _conversation,
+    twoPeople: true,
+    drive: (tester, talk) async {
+      await talk.say(tester, Side.top);
+      talk.audio.focus.add(AudioFocus.paused);
       await settleScreen(tester);
     },
   ),

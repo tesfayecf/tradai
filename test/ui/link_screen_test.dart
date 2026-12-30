@@ -184,7 +184,7 @@ void main() {
   linkTest('a problem shows and can be dismissed', (tester) async {
     await setUpServices(tester);
     await pumpScreen(tester, const LinkScreen(addresses: _addresses));
-    link.set(problem: 'The other phone declined.');
+    link.set(problem: LinkProblem.declined);
     await tester.pump();
     expect(find.text('The other phone declined.'), findsOneWidget);
     await tester.tap(find.byTooltip('Dismiss'));

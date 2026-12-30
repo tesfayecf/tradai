@@ -19,6 +19,7 @@ import 'microphone.dart';
 import 'partner.dart';
 import 'ports.dart';
 import 'problem.dart';
+import 'sound_focus.dart';
 import 'turn.dart';
 
 export 'partner.dart' show PartnerLink;
@@ -107,12 +108,15 @@ typedef SpeakEngineFactory = Future<SpeakEngine> Function();
 /// the bottom one.
 ///
 /// Nothing is thrown at the caller; failures end up in [problem] when they
-/// keep the phone from listening, and in [lastError] otherwise.
+/// keep the phone from listening, and in [lastProblem] otherwise.
 ///
 /// However the calls and the events overlap, the last wish wins: the
 /// microphone follows [phase] ([Microphone]), a start that was overtaken
 /// changes nothing ([_listenTo]), and the modes change one after the other
 /// ([_changeMode]).
+///
+/// While a call or an alarm needs the phone's sound, the conversation waits
+/// ([interrupted]) and goes on by itself.
 class ConversationController extends ChangeNotifier {
   /// Creates a controller. The engines are created lazily by the factories
   /// on the first [toggle]. `clock` gives the time (tests replace it).
@@ -139,6 +143,11 @@ class ConversationController extends ChangeNotifier {
       _audio,
       onFrame: _onFrame,
       onBroken: _onMicrophoneBroken,
+    );
+    _sound = SoundFocus(_audio, onChange: _onSoundChange);
+    _memorySub = _audio.lowMemory.listen(
+      (_) => _freeUnused(),
+      onError: (Object e) => logProblem('The memory watch failed: $e'),
     );
     _listenSlot = EngineSlot(
       start: () => listenFactory(_listenOptions(_settings.value)),
@@ -189,6 +198,8 @@ class ConversationController extends ChangeNotifier {
   late ListenOptions _appliedListen;
 
   late final Microphone _microphone;
+  late final SoundFocus _sound;
+  late final StreamSubscription<void> _memorySub;
   late final EngineSlot<ListenEngine> _listenSlot;
   late final EngineSlot<SpeakEngine> _speakSlot;
 
@@ -199,6 +210,14 @@ class ConversationController extends ChangeNotifier {
   final Map<int, _Asked> _asked = {};
   final Queue<_Clip> _clips = Queue();
   _Clip? _playing;
+
+  /// The clip an interruption cut off: it is played again afterwards.
+  _Clip? _cutOff;
+  bool _interrupted = false;
+
+  /// Another app took the sound for good: translations are only shown, until
+  /// somebody asks for more.
+  bool _silent = false;
   final Map<int, List<_Clip>> _played = {};
 
   /// The mode as last asked for; [_changeMode] gets there.
@@ -239,11 +258,18 @@ class ConversationController extends ChangeNotifier {
   /// What the recognizer says belongs to a conversation that is over, until
   /// it is told to listen again.
   bool _stale = false;
+
+  /// An utterance that was ended, with the words that were shown, until its
+  /// final text comes.
+  ({ListenEngine engine, String text, String language})? _promised;
   Future<bool>? _permission;
 
   /// Whether the recognizer was already started again after it died, and has
   /// understood nothing since.
   bool _listenRestarted = false;
+
+  /// When the recorder was last started again because it had stopped.
+  DateTime? _recorderRestarted;
   String _partial = '';
   final Set<Side> _muted = {};
   bool _speaking = false;
@@ -334,6 +360,7 @@ class ConversationController extends ChangeNotifier {
       _clips.removeWhere(dropped.contains);
       final playing = _playing;
       if (playing != null && _speakerOfClip(playing)?.other == side) {
+        _cutOff = null;
         unawaited(_stopClip());
       }
       for (final id in {for (final clip in dropped) clip.turnId}) {
@@ -346,6 +373,11 @@ class ConversationController extends ChangeNotifier {
 
   /// Whether translated audio is playing (or about to continue).
   bool get speaking => _speaking;
+
+  /// Whether a call, an alarm or another app needs the phone's sound: the
+  /// conversation waits, neither listening nor speaking, and goes on by
+  /// itself.
+  bool get interrupted => _interrupted;
 
   /// The sentence being spoken; between two sentences, the last one. Null
   /// when nothing is spoken.
@@ -379,7 +411,29 @@ class ConversationController extends ChangeNotifier {
   /// The latest turns, latest last; at most [maxTurns].
   List<Turn> get turns => UnmodifiableListView(_turns);
 
-  /// The most recent failure, until [clearError], in English.
+  /// How much the controller remembers, by what: none of it may grow with the
+  /// length of the conversation.
+  @visibleForTesting
+  Map<String, int> get remembered => {
+    'turns': _turns.length,
+    'turns by id': _turnsById.length,
+    'requests': _asked.length,
+    'clips': _clips.length,
+    'clips to replay': _played.values.fold(0, (n, clips) => n + clips.length),
+    'my utterances': _turnOfMine.length,
+    'partner utterances': _turnOfPartner.length + _partnerUtterance.length,
+    'refused': _refused.length,
+    'speech windows':
+        _crossTalk.local.length +
+        _crossTalk.remote.length +
+        _crossTalk.aloud.length,
+    'levels': _recentLevels.length + _utteranceLevel.length,
+  };
+
+  /// The most recent failure that did not end listening, until [clearError].
+  ConversationProblem? get lastProblem => _lastProblem;
+
+  /// The message of [lastProblem], in English, for the log.
   String? get lastError => _lastProblem?.message;
 
   /// The sides whose latest speech is still being translated.
@@ -437,7 +491,7 @@ class ConversationController extends ChangeNotifier {
   /// Whether every required pack is installed.
   bool get ready => _packs.missing(requiredPacks()).isEmpty;
 
-  /// Forgets [lastError] (after it was shown).
+  /// Forgets [lastProblem] (after it was shown).
   void clearError() {
     if (_lastProblem == null) return;
     _lastProblem = null;
@@ -450,8 +504,22 @@ class ConversationController extends ChangeNotifier {
   ///   how people interrupt);
   /// - while [side] is talking: ends what it says now instead of waiting for
   ///   the pause (once: a second tap stops, whatever became of the first);
+  /// - while the conversation waits for a call or an alarm: takes the sound
+  ///   back, or stops when that is not possible;
   /// - otherwise [toggle]: starts listening, or stops when [side] listens.
   Future<void> tap(Side side) async {
+    await _modeSettled();
+    if (_interrupted) {
+      final session = _session;
+      final sound = await _sound.request(insist: true);
+      // The mode may change while the phone answers: the tap is meant for the
+      // new one. Anything else that was asked for meanwhile comes first.
+      if (_modeChange != null) return toggle(side);
+      if (session != _session) return;
+      if (sound != AudioFocus.held) return toggle(side);
+      _goOn();
+      return _active && _activeSide == side ? null : _start(side);
+    }
     // In full duplex the app speaks into headphones while listening; the
     // button only turns listening on and off.
     if (_speaking && !_fullDuplex) {
@@ -473,13 +541,30 @@ class ConversationController extends ChangeNotifier {
   void finishUtterance() {
     if (!_hearing) return;
     _finishing = true;
-    _listen?.flush();
+    _flush();
   }
+
+  /// Asks the recognizer for the final text of the utterance in progress.
+  void _flush() {
+    final listen = _listen;
+    if (listen == null) return;
+    final spoken = _spokenLanguage;
+    if (_hearing && _partial.isNotEmpty && spoken != null) {
+      _promised = (engine: listen, text: _partial, language: spoken);
+    }
+    listen.flush();
+  }
+
+  /// The language the utterance in progress is recognized in, once known.
+  String? get _spokenLanguage => _automatic
+      ? _heardLanguage
+      : language(_activeSide ?? _lastSide ?? Side.bottom);
 
   /// Plays [turn]'s translation again, after whatever is playing.
   void replay(Turn turn) {
     final clips = _played[turn.id];
     if (clips == null || clips.isEmpty) return;
+    _silent = false;
     for (final clip in clips) {
       _clips.add(
         _Clip(
@@ -498,6 +583,7 @@ class ConversationController extends ChangeNotifier {
   /// only this phone's person (the bottom side) listens; the automatic mode
   /// has only that side too.
   Future<void> toggle(Side side) async {
+    await _modeSettled();
     if ((_partner != null || _automatic) && side == Side.top) return;
     if (_activeSide == side && _active) return stop();
     return _start(side);
@@ -513,6 +599,7 @@ class ConversationController extends ChangeNotifier {
   Future<void> _start(Side side) async {
     if (_disposed) return;
     final session = ++_session;
+    _silent = false;
     if (_partner != null && !partnerLanguageKnown) {
       return _fail(
         ConversationProblem(
@@ -534,8 +621,10 @@ class ConversationController extends ChangeNotifier {
     try {
       refused = await _askPermission()
           ? null
-          : const ConversationProblem(
-              ProblemKind.microphone,
+          : ConversationProblem(
+              await _audio.microphoneRefusedForGood()
+                  ? ProblemKind.microphoneBlocked
+                  : ProblemKind.microphone,
               'Microphone permission was denied.',
             );
     } on Object catch (e) {
@@ -545,7 +634,18 @@ class ConversationController extends ChangeNotifier {
     if (session != _session) return;
     if (refused != null) return _fail(refused);
     _listenRestarted = false;
+    _recorderRestarted = null;
     return _listenTo(side);
+  }
+
+  /// Opens the phone's settings of this app, where a microphone that was
+  /// refused for good ([ProblemKind.microphoneBlocked]) can be allowed.
+  Future<void> openPhoneSettings() async {
+    try {
+      await _audio.openAppSettings();
+    } on Object catch (e) {
+      logProblem('The settings did not open: $e');
+    }
   }
 
   /// Asks for the microphone; a tap while the phone is still asking waits for
@@ -569,7 +669,7 @@ class ConversationController extends ChangeNotifier {
     if (_phase == ConversationPhase.listening) {
       // Keep what the previous speaker already said: it is finalized (and
       // translated) in their language before the new language is loaded.
-      _listen?.flush();
+      _flush();
     }
     _phase = ConversationPhase.preparing;
     _activeSide = side;
@@ -579,6 +679,10 @@ class ConversationController extends ChangeNotifier {
     _setHearing(false);
     if (_handedOver != side) _clearHandedOver();
     _notify();
+    final sound = await _sound.request();
+    if (session != _session) return;
+    if (sound == AudioFocus.lost) return _fail(_soundTaken);
+    _interrupted = sound == AudioFocus.paused;
     try {
       await _followPhase();
     } on Object catch (e) {
@@ -602,14 +706,112 @@ class ConversationController extends ChangeNotifier {
     }
   }
 
-  /// Turns the microphone on or off, as the phase says.
-  Future<void> _followPhase() => _microphone.want(_active && !_disposed);
+  /// Turns the microphone on or off, as the phase says, and gives the sound
+  /// back when nothing needs it any more.
+  Future<void> _followPhase() {
+    if (_disposed || !_needsSound) {
+      _sound.release();
+      _interrupted = false;
+    }
+    return _microphone.want(
+      !_active || _disposed
+          ? MicrophoneUse.off
+          : _interrupted
+          ? MicrophoneUse.paused
+          : MicrophoneUse.on,
+    );
+  }
+
+  /// Whether something is said, or will be once it is translated.
+  bool get _needsSound =>
+      _active ||
+      _speaking ||
+      _clips.isNotEmpty ||
+      (!_silent && _asked.values.any((a) => a.spoken && !a.cancelled));
+
+  static const _soundTaken = ConversationProblem(
+    ProblemKind.interrupted,
+    'Another app took the sound.',
+  );
+
+  void _onSoundChange(AudioFocus state) {
+    if (_disposed) return;
+    switch (state) {
+      case AudioFocus.held:
+        if (_interrupted) _goOn();
+      case AudioFocus.paused:
+        if (!_interrupted) _wait();
+      case AudioFocus.lost:
+        _giveUp();
+    }
+  }
+
+  /// A call, an alarm or a voice of another app: the conversation waits. What
+  /// was said until now is translated meanwhile, and the clip that is cut off
+  /// is played again afterwards, so nothing is missed.
+  void _wait() {
+    _interrupted = true;
+    if (_phase == ConversationPhase.listening) _flush();
+    _level.value = 0;
+    _tellAloud(false);
+    if (_playing != null) {
+      _cutOff = _playing;
+      unawaited(_stopClip());
+    }
+    unawaited(_followPhase());
+    _notify();
+  }
+
+  /// The interruption is over.
+  void _goOn() {
+    _interrupted = false;
+    _notify();
+    unawaited(
+      _followPhase().catchError((Object e) {
+        if (_disposed || !_active) return;
+        unawaited(
+          _fail(ConversationProblem(ProblemKind.microphoneFailed, '$e')),
+        );
+      }),
+    );
+    if (_clips.isNotEmpty) {
+      unawaited(_pump());
+    } else {
+      _settle();
+    }
+  }
+
+  /// Another app took the sound for good, for example because somebody
+  /// started a video: the conversation stops and says so. What is still being
+  /// translated is shown, not spoken.
+  void _giveUp() {
+    _interrupted = false;
+    _silent = true;
+    _cutOff = null;
+    final speaking = _speaking;
+    final unheard = {for (final clip in _clips) clip.turnId};
+    _clips.clear();
+    if (_playing != null) unawaited(_stopClip());
+    _speaking = false;
+    _playingSpeaker = null;
+    _spoken = null;
+    _tellAloud(false);
+    for (final id in unheard) {
+      _endTurn(_turnsById[id]);
+    }
+    if (_active) {
+      unawaited(_fail(_soundTaken));
+    } else {
+      if (speaking) _report(_soundTaken.kind, _soundTaken.message);
+      unawaited(_followPhase());
+    }
+  }
 
   /// Ends listening: finalizes the last words, stops capture and the
   /// screen lock. Translation and speech in progress continue.
   Future<void> stop() async {
     _session++;
-    if (_phase == ConversationPhase.listening) _listen?.flush();
+    if (_phase == ConversationPhase.listening) _flush();
     _partial = '';
     _phase = ConversationPhase.idle;
     _activeSide = null;
@@ -639,6 +841,7 @@ class ConversationController extends ChangeNotifier {
       _reportHeard(turn, done: true);
     }
     _clips.clear();
+    _cutOff = null;
     _speaking = false;
     _playingSpeaker = null;
     _spoken = null;
@@ -653,6 +856,7 @@ class ConversationController extends ChangeNotifier {
     }
     _notify();
     await _stopClip();
+    if (!_active) await _followPhase();
   }
 
   /// Stops the clip being played; the loop in [_pump] goes on.
@@ -725,6 +929,12 @@ class ConversationController extends ChangeNotifier {
     return change.future;
   }
 
+  /// What somebody asks for while the mode changes is meant for the new one.
+  Future<void> _modeSettled() async {
+    final change = _modeChange;
+    if (change != null) await change.future;
+  }
+
   bool get _inWantedMode =>
       _partner == _wantedLink?.partner && _automatic == _wantsAutomatic;
 
@@ -741,6 +951,9 @@ class ConversationController extends ChangeNotifier {
     await _setFullDuplex(false);
     // What was being said belonged to the old conversation.
     _stale = true;
+    _partial = '';
+    _setHearing(false);
+    _promised = null;
     _listen?.reset();
     await stop();
     await stopSpeaking();
@@ -809,7 +1022,7 @@ class ConversationController extends ChangeNotifier {
     }
     if (engineChanged) {
       // The words so far still come out of the old engine.
-      _listen?.flush();
+      _flush();
       unawaited(_listenSlot.drop());
     }
     if (side == null) {
@@ -844,6 +1057,8 @@ class ConversationController extends ChangeNotifier {
     _level.dispose();
     unawaited(_audio.stopPlayback().catchError((Object _) {}));
     unawaited(_followPhase());
+    unawaited(_memorySub.cancel());
+    _sound.close();
     unawaited(_listenSlot.close());
     unawaited(_speakSlot.close());
     super.dispose();
@@ -894,29 +1109,44 @@ class ConversationController extends ChangeNotifier {
     try {
       final budgets = _budgets;
       if (budgets != null) _speak?.setBudget(budgets.speak);
-      if (_automatic) {
-        // What was heard, or before that the first mapping.
-        final mapping =
-            _mappingOf(_heardLanguage) ?? _settings.value.mappings.first;
-        await _speak?.preload(
-          mapping.from,
-          mapping.to,
-          gender: _settings.value.voice,
-        );
-        return;
-      }
-      // Linked, this phone only speaks what the partner says.
-      final from = _partner != null ? Side.top : side;
-      if (_partner != null && !partnerLanguageKnown) return;
+      final direction = _directionOf(side);
+      if (direction == null) return;
       await _speak?.preload(
-        language(from),
-        language(from.other),
-        voice: !isMuted(from.other),
-        gender: _settings.value.voice,
+        direction.from,
+        direction.to,
+        voice:
+            _automatic || !isMuted((_partner != null ? Side.top : side).other),
+        gender: direction.gender,
       );
     } on Object catch (e) {
       _report(ProblemKind.translating, e);
     }
+  }
+
+  /// What is spoken next when [side] listens; null when this version cannot.
+  SpeakDirection? _directionOf(Side side) {
+    final gender = _settings.value.voice;
+    if (_automatic) {
+      // What was heard, or before that the first mapping.
+      final mapping =
+          _mappingOf(_heardLanguage) ?? _settings.value.mappings.first;
+      return (from: mapping.from, to: mapping.to, gender: gender);
+    }
+    if (_partner != null && !partnerLanguageKnown) return null;
+    // Linked, this phone only speaks what the partner says.
+    final from = _partner != null ? Side.top : side;
+    return (from: language(from), to: language(from.other), gender: gender);
+  }
+
+  /// The phone runs out of memory: the models that nobody uses now go, before
+  /// Android ends the app. A change of speaker loads them again, within the
+  /// same budgets.
+  void _freeUnused() {
+    if (_disposed) return;
+    logProblem('Memory is low: the unused models are freed');
+    final side = _activeSide;
+    _listen?.freeUnused(listening: _active);
+    _speak?.freeUnused(keep: side == null ? null : _directionOf(side));
   }
 
   /// Automatic mode: how speech in [language] is translated; null when no
@@ -933,6 +1163,8 @@ class ConversationController extends ChangeNotifier {
     _session++;
     logProblem(problem);
     if (_active) {
+      // What was said so far is still translated.
+      if (_phase == ConversationPhase.listening) _flush();
       _phase = ConversationPhase.error;
       _activeSide = null;
       _partial = '';
@@ -946,10 +1178,21 @@ class ConversationController extends ChangeNotifier {
     await _followPhase();
   }
 
+  /// A recorder that stops twice within this time does not work.
+  static const Duration _recorderLasts = Duration(seconds: 10);
+
   /// The recorder stopped by itself, for example because another app took the
   /// microphone: starts it again.
   void _onMicrophoneBroken(Object error) {
     logProblem('The microphone stopped: $error');
+    final last = _recorderRestarted;
+    final now = _recorderRestarted = _clock();
+    if (last != null && now.difference(last) < _recorderLasts) {
+      unawaited(
+        _fail(ConversationProblem(ProblemKind.microphoneFailed, '$error')),
+      );
+      return;
+    }
     unawaited(
       _microphone.restart().catchError((Object e) {
         if (_disposed || !_active) return;
@@ -1028,6 +1271,7 @@ class ConversationController extends ChangeNotifier {
   void _onListenEvent(ListenEngine engine, ListenEvent event) {
     if (_disposed) return;
     if (event is ListenDied) {
+      if (!_stale) _keepCaption(engine);
       if (identical(engine, _listen)) _onListenDied(event.message);
       return;
     }
@@ -1035,6 +1279,7 @@ class ConversationController extends ChangeNotifier {
     final partner = _partner;
     switch (event) {
       case ListenSpeechStarted():
+        _promised = null;
         if (_phase != ConversationPhase.listening) return;
         _setHearing(true);
         _clearHandedOver();
@@ -1065,11 +1310,13 @@ class ConversationController extends ChangeNotifier {
         _notify();
       case ListenFinal(:final text, :final language) when partner != null:
         final since = _hearingSince;
+        _promised = null;
         _partial = '';
         _setHearing(false);
         _finishLocalUtterance(partner, text.trim(), language, since);
       case ListenFinal(:final text, :final language):
         final since = _hearingSince;
+        _promised = null;
         _partial = '';
         _setHearing(false);
         final trimmed = text.trim();
@@ -1092,6 +1339,7 @@ class ConversationController extends ChangeNotifier {
         _notify();
         unawaited(_preloadSpeech(Side.bottom));
       case ListenOtherLanguage(:final language):
+        _promised = null;
         _partial = '';
         _setHearing(false);
         _otherLanguage = language;
@@ -1103,7 +1351,7 @@ class ConversationController extends ChangeNotifier {
       case ListenError(:final message):
         // While a language loads, the answer to that says it.
         if (_phase == ConversationPhase.preparing) return;
-        _keepCaption();
+        _keepCaption(engine);
         _report(ProblemKind.listening, message);
     }
   }
@@ -1111,7 +1359,6 @@ class ConversationController extends ChangeNotifier {
   /// The listen isolate died: starts another and listens on, once. When that
   /// one dies too before it understood anything, the person is told.
   void _onListenDied(String message) {
-    if (!_stale) _keepCaption();
     unawaited(_listenSlot.drop());
     final side = _activeSide;
     if (side == null) {
@@ -1131,15 +1378,16 @@ class ConversationController extends ChangeNotifier {
 
   /// The recognizer failed in the middle of an utterance: what it had
   /// understood so far counts as what was said.
-  void _keepCaption() {
-    final said = _partial;
-    if (said.isEmpty || !_hearing) return;
-    final spoken = _automatic
-        ? _heardLanguage
-        : language(_activeSide ?? _lastSide ?? Side.bottom);
-    final engine = _listen;
-    if (spoken == null || engine == null) return;
-    _onListenEvent(engine, ListenFinal(said, spoken));
+  /// The same goes for an utterance that was ended and whose final text
+  /// [engine] still owed.
+  void _keepCaption(ListenEngine engine) {
+    final spoken = _spokenLanguage;
+    final promised = _promised;
+    if (_hearing && _partial.isNotEmpty && spoken != null) {
+      _onListenEvent(engine, ListenFinal(_partial, spoken));
+    } else if (promised != null && identical(promised.engine, engine)) {
+      _onListenEvent(engine, ListenFinal(promised.text, promised.language));
+    }
   }
 
   /// Recognized [text] is worth something: the recognizer works.
@@ -1350,7 +1598,10 @@ class ConversationController extends ChangeNotifier {
           _forget(turn);
         } else if (failed) {
           turn.status = TurnStatus.failed;
-          turn.error = 'The other phone could not translate this.';
+          turn.problem = const ConversationProblem(
+            ProblemKind.partnerFailed,
+            'The other phone could not translate this.',
+          );
         } else {
           turn.translations
             ..clear()
@@ -1367,7 +1618,10 @@ class ConversationController extends ChangeNotifier {
         for (final turn in _turns) {
           if (turn.status != TurnStatus.translating || !_isMine(turn)) continue;
           turn.status = TurnStatus.failed;
-          turn.error = 'The other phone left before it translated this.';
+          turn.problem = const ConversationProblem(
+            ProblemKind.partnerLeft,
+            'The other phone left before it translated this.',
+          );
         }
     }
     _notify();
@@ -1537,7 +1791,7 @@ class ConversationController extends ChangeNotifier {
 
   void _failTurn(Turn turn, String message) {
     turn.status = TurnStatus.failed;
-    turn.error = message;
+    turn.problem = ConversationProblem(ProblemKind.translating, message);
     _reportHeard(turn, failed: true);
     _report(ProblemKind.translating, message);
   }
@@ -1599,10 +1853,15 @@ class ConversationController extends ChangeNotifier {
         asked.nextSentence = index + 1;
         // Muted since the request was made: only the text is wanted.
         if (isMuted(turn.speaker.other)) return;
-        turn.status = TurnStatus.speaking;
         final clip = _Clip(id, index, samples, sampleRate);
-        _clips.add(clip);
         _keepForReplay(clip);
+        if (_silent) {
+          _notify();
+          return;
+        }
+        turn.status = TurnStatus.speaking;
+        _clips.add(clip);
+        _boundClips();
         _notify();
         unawaited(_pump());
       case SpeakDone():
@@ -1655,13 +1914,36 @@ class ConversationController extends ChangeNotifier {
     _settle();
   }
 
+  /// Drops the oldest clips when those of more than [replayTurns] turns wait,
+  /// which happens when a linked partner talks on during a call. They can be
+  /// read, and most of them played again.
+  void _boundClips() {
+    final waiting = {for (final clip in _clips) clip.turnId};
+    final over = math.max(0, waiting.length - replayTurns);
+    for (final id in waiting.take(over)) {
+      _clips.removeWhere((clip) => clip.turnId == id);
+      _endTurn(_turnsById[id]);
+    }
+  }
+
   Side? _speakerOfClip(_Clip clip) => _turnsById[clip.turnId]?.speaker;
 
   /// Plays the queued clips one after the other.
   Future<void> _pump() async {
-    if (_pumping || _disposed) return;
+    if (_pumping || _interrupted || _disposed) return;
     _pumping = true;
-    while (_clips.isNotEmpty) {
+    while (_clips.isNotEmpty && !_interrupted && !_disposed) {
+      if (!_sound.held) {
+        final sound = await _sound.request();
+        if (sound == AudioFocus.lost) {
+          _giveUp();
+        } else if (sound == AudioFocus.paused) {
+          _interrupted = true;
+          _notify();
+        }
+        // Whatever came meanwhile counts: look again.
+        continue;
+      }
       final clip = _playing = _clips.removeFirst();
       final turn = _turnsById[clip.turnId];
       _spoken = turn == null
@@ -1671,7 +1953,7 @@ class ConversationController extends ChangeNotifier {
         // Half-duplex: whatever the speaker said until now is finalized
         // before the microphone goes quiet, instead of being cut by the
         // playback.
-        if (!_fullDuplex) _listen?.flush();
+        if (!_fullDuplex) _flush();
         _speaking = true;
       }
       if (!clip.replay) _playingSpeaker = _speakerOfClip(clip);
@@ -1684,6 +1966,10 @@ class ConversationController extends ChangeNotifier {
         _report(ProblemKind.playback, e);
       }
       _playing = null;
+      if (identical(_cutOff, clip)) {
+        _cutOff = null;
+        _clips.addFirst(clip);
+      }
       if (!clip.replay) _endTurn(_turnsById[clip.turnId]);
     }
     _pumping = false;
@@ -1700,18 +1986,22 @@ class ConversationController extends ChangeNotifier {
   /// When playback has drained and no turn is waiting for more audio, ends
   /// speaking so the microphone frames reach the listener again.
   void _settle() {
-    if (_pumping || _clips.isNotEmpty) return;
+    if (_pumping || _interrupted || _clips.isNotEmpty) return;
     final waiting = _turns.any(
       (t) => t.status == TurnStatus.speaking && _asked.containsKey(t.id),
     );
     if (waiting) return;
-    if (!_speaking) return;
+    if (!_speaking) {
+      if (!_active) unawaited(_followPhase());
+      return;
+    }
     _speaking = false;
     final spoke = _playingSpeaker;
     _playingSpeaker = null;
     _spoken = null;
     _tellAloud(false);
     _notify();
+    if (!_active) unawaited(_followPhase());
     _handOver(spoke);
   }
 
@@ -1788,7 +2078,7 @@ class ConversationController extends ChangeNotifier {
     return ConversationProblem(ProblemKind.other, message);
   }
 
-  /// A failure that does not end listening: [lastError] has it.
+  /// A failure that does not end listening: [lastProblem] has it.
   void _report(ProblemKind kind, Object error) {
     final problem = ConversationProblem(kind, '$error');
     logProblem(problem);
