@@ -111,6 +111,28 @@ class SlovakStrings extends AppStrings {
   String get copyText => 'Kopírovať';
   @override
   String get copied => 'Skopírované';
+  @override
+  String get displaySection => 'Zobrazenie';
+  @override
+  String get textSizeTitle => 'Veľkosť textu rozhovoru';
+  @override
+  String get textSizeNormal => 'Normálna';
+  @override
+  String get textSizeLarge => 'Veľká';
+  @override
+  String get textSizeLargest => 'Veľmi veľká';
+  @override
+  String get textSizeExample => 'Preklad je takto veľký.';
+  @override
+  String get themeTitle => 'Svetlý alebo tmavý vzhľad';
+  @override
+  String get themeHint => 'Svetlé farby sa na slnku čítajú lepšie.';
+  @override
+  String get themePhone => 'Podľa telefónu';
+  @override
+  String get themeLight => 'Svetlý';
+  @override
+  String get themeDark => 'Tmavý';
 
   @override
   String get interfaceLanguage => 'Jazyk rozhrania';

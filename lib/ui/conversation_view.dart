@@ -9,15 +9,20 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/services.dart';
+import '../app/theme.dart';
 import '../conversation/conversation_controller.dart';
+import '../core/storage/settings_store.dart' show TextSize;
 import 'conversation_list.dart';
 import 'fitted_text.dart';
 import 'strings/app_strings.dart';
 
-/// The size of the newest translation, before the phone's text size.
+/// The size of the newest translation, before the phone's text size and
+/// the setting.
 const double newestTextSize = 26;
 
-/// The size of what this person says, before the phone's text size.
+/// The size of what this person says, before the phone's text size and
+/// the setting.
 const double ownTextSize = 18;
 
 /// The size of the earlier turns and of the other language.
@@ -29,6 +34,10 @@ const double _lineHeight = 1.2;
 /// The smallest size of the newest translation on a phone with the normal
 /// text size.
 const double _smallestNewest = 22;
+
+/// The size that every text may be reduced to, however large the size asked
+/// for: whole is better than larger.
+const double _largeEnough = 34;
 
 /// The space around the main text of a turn: the padding, and a line of the
 /// other language.
@@ -117,6 +126,7 @@ class _ConversationViewState extends State<ConversationView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final scaler = MediaQuery.textScalerOf(context);
+        final factor = AppScope.of(context).settings.value.textSize.factor;
         // In half a screen the room is for the question while it is
         // answered: the last words are enough to see that the phone hears.
         final captionLines = widget.bothLanguages ? 4 : 2;
@@ -137,7 +147,7 @@ class _ConversationViewState extends State<ConversationView> {
                 own: own,
                 // On a small phone most of the height is the question's.
                 size: math.min(
-                  scaler.scale(ownTextSize),
+                  scaler.scale(ownTextSize * factor),
                   math.max(ownTextSize, constraints.maxHeight / 6),
                 ),
                 maxLines: captionLines,
@@ -152,6 +162,7 @@ class _ConversationViewState extends State<ConversationView> {
               // What the other person said stays large while this person
               // answers it.
               newest: turn == newest,
+              textFactor: factor,
               height: constraints.maxHeight,
               textKey: turn == newest && !own ? _translation : null,
               bothLanguages:
@@ -220,7 +231,7 @@ class _Bubble extends StatelessWidget {
           color: !newest
               ? Colors.transparent
               : own
-              ? scheme.surfaceContainerHighest
+              ? raisedColor(scheme)
               : scheme.primaryContainer,
           borderRadius: shape,
           clipBehavior: Clip.antiAlias,
@@ -299,6 +310,7 @@ class TurnTile extends StatefulWidget {
     required this.turn,
     required this.side,
     this.newest = true,
+    this.textFactor = 1,
     this.height = double.infinity,
     this.textKey,
     this.bothLanguages = true,
@@ -315,6 +327,9 @@ class TurnTile extends StatefulWidget {
 
   /// Whether nobody said anything after it.
   final bool newest;
+
+  /// How many times larger than normal its main text is ([TextSize]).
+  final double textFactor;
 
   /// The height of the list: the main text of the newest turn becomes
   /// smaller, within limits, to be whole in it.
@@ -381,6 +396,7 @@ class _TurnTileState extends State<TurnTile> {
       :turn,
       :side,
       :newest,
+      :textFactor,
       :height,
       :textKey,
       :bothLanguages,
@@ -407,11 +423,13 @@ class _TurnTileState extends State<TurnTile> {
         : scheme.onSurfaceVariant;
     // With the phone's text size, but never as large as what matters most.
     final scaler = MediaQuery.textScalerOf(context);
-    final size = scaler.scale(own ? ownTextSize : newestTextSize);
+    final size = scaler.scale(
+      (own ? ownTextSize : newestTextSize) * textFactor,
+    );
     // A short sentence needs two or three lines.
     final threeLines = (height - _aroundText) / (3 * _lineHeight);
     final smallest = math.min(
-      math.max(own ? ownTextSize : _smallestNewest, size * 0.65),
+      (size * 0.65).clamp(own ? ownTextSize : _smallestNewest, _largeEnough),
       math.max(ownTextSize, threeLines),
     );
     final quietSize = math.min(

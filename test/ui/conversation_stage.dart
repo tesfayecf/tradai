@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tradai/app/app.dart';
 import 'package:tradai/app/services.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
+import 'package:tradai/core/storage/settings_store.dart';
 import 'package:tradai/link/link_service.dart';
 import 'package:tradai/pipeline/listen_worker.dart';
 import 'package:tradai/ui/conversation_list.dart';
@@ -47,11 +48,13 @@ class ConversationStage {
   late FakeSpeak speak;
   late FakeAudio audio;
 
-  /// Shows the screen on a phone of [size], with text at [textScale].
+  /// Shows the screen on a phone of [size] with text at [textScale], the app
+  /// set to [textSize].
   Future<void> open(
     WidgetTester tester, {
     Size size = const Size(360, 740),
     double textScale = 1,
+    TextSize textSize = TextSize.normal,
   }) async {
     // Letters as wide as a phone's; the test font's are twice as wide.
     final fonts =
@@ -75,6 +78,7 @@ class ConversationStage {
       final dir = Directory.systemTemp.createTempSync('tradai_text_test');
       addTearDown(() => dir.deleteSync(recursive: true));
       final settings = await settingsStoreIn(dir.path);
+      await settings.update(settings.value.copyWith(textSize: textSize));
       final packs = await installedPackStore('${dir.path}/packs');
       listen = FakeListen();
       speak = FakeSpeak();
@@ -139,6 +143,23 @@ class ConversationStage {
       speak.sentence(id, i, sentence, sentence);
     }
     if (done) speak.done(id);
+    await tester.pump();
+    await tester.pump();
+  }
+
+  /// The person on top says [turns] sentences in one go.
+  Future<void> sayOften(WidgetTester tester, int turns) async {
+    await services.controller.toggle(Side.top);
+    await tester.pump();
+    for (var i = 0; i < turns; i++) {
+      listen.controller.add(ListenFinal(sourceOf('$sentenceText $i'), 'es'));
+    }
+    await tester.pump();
+    for (final turn in services.controller.turns) {
+      speak
+        ..sentence(turn.id, 0, '', '$sentenceText ${turn.id}')
+        ..done(turn.id);
+    }
     await tester.pump();
     await tester.pump();
   }

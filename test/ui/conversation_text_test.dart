@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
-import 'package:tradai/pipeline/listen_worker.dart';
+import 'package:tradai/core/storage/settings_store.dart';
 
 import 'conversation_stage.dart';
 
@@ -15,19 +15,28 @@ void main() {
   setUp(() => stage = ConversationStage());
 
   final sizes = [
-    (const Size(360, 740), 1.0),
-    (const Size(320, 568), 1.0),
-    (const Size(360, 740), 2.0),
-    (const Size(320, 568), 2.0),
+    (const Size(360, 740), 1.0, TextSize.normal),
+    (const Size(320, 568), 1.0, TextSize.normal),
+    (const Size(360, 740), 2.0, TextSize.normal),
+    (const Size(320, 568), 2.0, TextSize.normal),
+    (const Size(360, 740), 1.0, TextSize.largest),
+    (const Size(320, 568), 2.0, TextSize.largest),
   ];
 
-  for (final (size, scale) in sizes) {
-    final name = '${size.width.round()} x ${size.height.round()}, text $scale';
+  for (final (size, scale, textSize) in sizes) {
+    final name =
+        '${size.width.round()} x ${size.height.round()}, '
+        'text $scale ${textSize.name}';
 
     testWidgets('$name: the newest translation starts at its top', (
       tester,
     ) async {
-      await stage.open(tester, size: size, textScale: scale);
+      await stage.open(
+        tester,
+        size: size,
+        textScale: scale,
+        textSize: textSize,
+      );
       for (final text in [shortText, sentenceText, longText]) {
         for (final speaker in Side.values) {
           await stage.say(tester, speaker, [text]);
@@ -50,22 +59,13 @@ void main() {
     });
 
     testWidgets('$name: so it does after 40 turns', (tester) async {
-      await stage.open(tester, size: size, textScale: scale);
-      // Said in one go, as only the end matters.
-      await stage.services.controller.toggle(Side.top);
-      await tester.pump();
-      for (var i = 0; i < 39; i++) {
-        stage.listen.controller.add(
-          ListenFinal(sourceOf('$sentenceText $i'), 'es'),
-        );
-      }
-      await tester.pump();
-      for (final turn in stage.services.controller.turns) {
-        stage.speak
-          ..sentence(turn.id, 0, '', '$sentenceText ${turn.id}')
-          ..done(turn.id);
-      }
-      await tester.pump();
+      await stage.open(
+        tester,
+        size: size,
+        textScale: scale,
+        textSize: textSize,
+      );
+      await stage.sayOften(tester, 39);
       await stage.say(tester, Side.bottom, ['$shortText 39']);
       await stage.settle(tester);
       expect(stage.services.controller.turns, hasLength(40));

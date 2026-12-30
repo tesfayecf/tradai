@@ -111,6 +111,28 @@ class EnglishStrings extends AppStrings {
   String get copyText => 'Copy';
   @override
   String get copied => 'Copied';
+  @override
+  String get displaySection => 'Display';
+  @override
+  String get textSizeTitle => 'Text size of the conversation';
+  @override
+  String get textSizeNormal => 'Normal';
+  @override
+  String get textSizeLarge => 'Large';
+  @override
+  String get textSizeLargest => 'Very large';
+  @override
+  String get textSizeExample => 'The translation is this large.';
+  @override
+  String get themeTitle => 'Light or dark';
+  @override
+  String get themeHint => 'Light colours are easier to read in the sun.';
+  @override
+  String get themePhone => 'Same as the phone';
+  @override
+  String get themeLight => 'Light';
+  @override
+  String get themeDark => 'Dark';
 
   @override
   String get interfaceLanguage => 'Interface language';

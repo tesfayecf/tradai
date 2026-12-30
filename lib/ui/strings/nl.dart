@@ -112,6 +112,28 @@ class DutchStrings extends AppStrings {
   String get copyText => 'Kopiëren';
   @override
   String get copied => 'Gekopieerd';
+  @override
+  String get displaySection => 'Weergave';
+  @override
+  String get textSizeTitle => 'Tekstgrootte van het gesprek';
+  @override
+  String get textSizeNormal => 'Normaal';
+  @override
+  String get textSizeLarge => 'Groot';
+  @override
+  String get textSizeLargest => 'Heel groot';
+  @override
+  String get textSizeExample => 'Zo groot is de vertaling.';
+  @override
+  String get themeTitle => 'Licht of donker';
+  @override
+  String get themeHint => 'Lichte kleuren zijn in de zon beter leesbaar.';
+  @override
+  String get themePhone => 'Zoals de telefoon';
+  @override
+  String get themeLight => 'Licht';
+  @override
+  String get themeDark => 'Donker';
 
   @override
   String get interfaceLanguage => 'Taal van de app';

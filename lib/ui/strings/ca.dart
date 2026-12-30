@@ -111,6 +111,28 @@ class CatalanStrings extends AppStrings {
   String get copyText => 'Copia';
   @override
   String get copied => 'Copiat';
+  @override
+  String get displaySection => 'Pantalla';
+  @override
+  String get textSizeTitle => 'Mida del text de la conversa';
+  @override
+  String get textSizeNormal => 'Normal';
+  @override
+  String get textSizeLarge => 'Gran';
+  @override
+  String get textSizeLargest => 'Molt gran';
+  @override
+  String get textSizeExample => 'La traducció es veu així.';
+  @override
+  String get themeTitle => 'Clar o fosc';
+  @override
+  String get themeHint => 'Els colors clars es llegeixen millor al sol.';
+  @override
+  String get themePhone => 'Com el mòbil';
+  @override
+  String get themeLight => 'Clar';
+  @override
+  String get themeDark => 'Fosc';
 
   @override
   String get interfaceLanguage => 'Idioma de la interfície';

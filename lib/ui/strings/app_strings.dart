@@ -209,6 +209,39 @@ abstract class AppStrings {
   /// The text that was held is on the clipboard.
   String get copied;
 
+  /// Heading of the settings of how the app looks.
+  String get displaySection;
+
+  /// The setting for the size of the conversation's text.
+  String get textSizeTitle;
+
+  /// The normal size, for a phone in the hand.
+  String get textSizeNormal;
+
+  /// The size between the normal and the largest one.
+  String get textSizeLarge;
+
+  /// The largest size, to read across a table.
+  String get textSizeLargest;
+
+  /// Shown in the size that is chosen: that of the newest translation.
+  String get textSizeExample;
+
+  /// The setting for light or dark colours.
+  String get themeTitle;
+
+  /// When light colours help.
+  String get themeHint;
+
+  /// The choice that follows the phone.
+  String get themePhone;
+
+  /// Always light colours.
+  String get themeLight;
+
+  /// Always dark colours.
+  String get themeDark;
+
   // Settings.
 
   /// The setting for the language of the interface.

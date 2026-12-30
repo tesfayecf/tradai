@@ -111,6 +111,28 @@ class FrenchStrings extends AppStrings {
   String get copyText => 'Copier';
   @override
   String get copied => 'Copié';
+  @override
+  String get displaySection => 'Affichage';
+  @override
+  String get textSizeTitle => 'Taille du texte de la conversation';
+  @override
+  String get textSizeNormal => 'Normale';
+  @override
+  String get textSizeLarge => 'Grande';
+  @override
+  String get textSizeLargest => 'Très grande';
+  @override
+  String get textSizeExample => 'La traduction a cette taille.';
+  @override
+  String get themeTitle => 'Clair ou sombre';
+  @override
+  String get themeHint => 'Les couleurs claires se lisent mieux au soleil.';
+  @override
+  String get themePhone => 'Comme le téléphone';
+  @override
+  String get themeLight => 'Clair';
+  @override
+  String get themeDark => 'Sombre';
 
   @override
   String get interfaceLanguage => "Langue de l'interface";

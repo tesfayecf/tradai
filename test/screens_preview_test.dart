@@ -43,6 +43,9 @@ final _language = Platform.environment['SHOTS_LANGUAGE'];
 final _size = (Platform.environment['SHOTS_SIZE'] ?? '360x740').split('x');
 final _textScale = double.parse(Platform.environment['SHOTS_TEXT'] ?? '1');
 
+/// Whether the screenshots have light colours (SHOTS_THEME=light).
+final _light = Platform.environment['SHOTS_THEME'] == 'light';
+
 /// The texts the screenshots look for.
 final _texts = AppStrings.forLanguage(_language ?? 'en');
 
@@ -144,7 +147,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: tradaiTheme(),
+        theme: tradaiTheme(_light ? Brightness.light : Brightness.dark),
         // Around the navigator, so that dialogs are in the picture.
         builder: (context, child) => StringsScope(
           settings: services.settings,

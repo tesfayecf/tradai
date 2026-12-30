@@ -76,11 +76,7 @@ void main() {
     tester,
   ) async {
     await stage.open(tester);
-    for (var i = 0; i < 12; i++) {
-      await stage.say(tester, i.isEven ? Side.top : Side.bottom, [
-        '$sentenceText $i',
-      ]);
-    }
+    await stage.sayOften(tester, 12);
     await stage.settle(tester);
     final list = find.descendant(
       of: find.byType(SpeakerPanel).last,

@@ -8,11 +8,14 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/services.dart';
+import '../app/theme.dart';
 import '../catalog/catalog.dart';
 import '../conversation/conversation_controller.dart';
+import '../core/storage/settings_store.dart' show TextSize;
 import 'conversation_view.dart';
 import 'fitted_text.dart';
 import 'language_selection.dart';
+import 'large_text.dart';
 import 'mic_button.dart';
 import 'packs_screen.dart' show PacksScreen, megabytes;
 import 'strings/app_strings.dart';
@@ -79,9 +82,13 @@ class _SpeakerPanelState extends State<SpeakerPanel> {
         ]),
         builder: (context, _) {
           final controller = services.controller;
-          // On a small phone there is no room for the words being said beside
-          // the question they answer: they take the place of the hint.
-          final small = constraints.maxHeight < _smallHalf;
+          // On a small phone or with large text there is no room for the
+          // words being said beside the question they answer: they take
+          // the place of the hint, and nothing moves.
+          final small =
+              constraints.maxHeight < _smallHalf ||
+              hasLargeText(context) ||
+              services.settings.value.textSize != TextSize.normal;
           final code = controller.language(_side);
           final ready = controller.ready;
           final strings = AppStrings.forLanguage(code);
@@ -167,12 +174,7 @@ class _SpeakerPanelState extends State<SpeakerPanel> {
             width: double.infinity,
             margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             decoration: BoxDecoration(
-              color: accent == null
-                  ? scheme.surfaceContainerLow
-                  : Color.alphaBlend(
-                      accent.withValues(alpha: 0.1),
-                      scheme.surfaceContainerLow,
-                    ),
+              color: halfColor(scheme, accent),
               borderRadius: BorderRadius.circular(28),
               border: Border.all(color: accent ?? Colors.transparent, width: 3),
             ),
@@ -333,7 +335,7 @@ class _LanguagePill extends StatelessWidget {
     // Inline choices instead of a popup menu: popups are not rotated with
     // the half and would be upside down for the other person.
     return Material(
-      color: scheme.surfaceContainerHighest,
+      color: raisedColor(scheme),
       shape: const StadiumBorder(),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

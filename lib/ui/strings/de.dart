@@ -110,6 +110,28 @@ class GermanStrings extends AppStrings {
   String get copyText => 'Kopieren';
   @override
   String get copied => 'Kopiert';
+  @override
+  String get displaySection => 'Anzeige';
+  @override
+  String get textSizeTitle => 'Textgröße des Gesprächs';
+  @override
+  String get textSizeNormal => 'Normal';
+  @override
+  String get textSizeLarge => 'Groß';
+  @override
+  String get textSizeLargest => 'Sehr groß';
+  @override
+  String get textSizeExample => 'So groß ist die Übersetzung.';
+  @override
+  String get themeTitle => 'Hell oder dunkel';
+  @override
+  String get themeHint => 'Helle Farben sind in der Sonne besser lesbar.';
+  @override
+  String get themePhone => 'Wie das Handy';
+  @override
+  String get themeLight => 'Hell';
+  @override
+  String get themeDark => 'Dunkel';
 
   @override
   String get interfaceLanguage => 'Sprache der Oberfläche';

@@ -78,6 +78,44 @@ void main() {
       }
     });
 
+    test('text size and colours survive a round trip', () {
+      for (final size in TextSize.values) {
+        for (final theme in ThemeChoice.values) {
+          final s = const AppSettings().copyWith(textSize: size, theme: theme);
+          expect((s.textSize, s.theme), (size, theme));
+          expect(AppSettings.fromJson(s.toJson()), s);
+        }
+      }
+      expect(
+        const AppSettings(textSize: TextSize.large),
+        isNot(const AppSettings()),
+      );
+      expect(
+        const AppSettings(theme: ThemeChoice.light),
+        isNot(const AppSettings()),
+      );
+    });
+
+    test('a file from before the display settings still loads', () {
+      // As app 0.6 wrote it.
+      final s = AppSettings.fromJson(
+        jsonDecode(
+          '{"topLanguage":"fr","bottomLanguage":"de","useNemotron":true,'
+          '"speechSpeed":1.2,"handsFree":false,"pause":"long","voice":"male",'
+          '"interfaceLanguage":"de","mappings":[["fr","de"],["de","fr"]]}',
+        ) as Map<String, Object?>,
+      );
+      expect(s.topLanguage, 'fr');
+      expect(s.pause, PauseLength.long);
+      expect(s.interfaceLanguage, 'de');
+      expect(s.mappings, hasLength(2));
+      expect(s.textSize, TextSize.normal);
+      expect(s.theme, ThemeChoice.phone);
+      // Values of a later version, or damaged ones.
+      final odd = AppSettings.fromJson({'textSize': 'huge', 'theme': 7});
+      expect(odd, const AppSettings());
+    });
+
     test('copyWith replaces only the given fields', () {
       final s = const AppSettings().copyWith(
         topLanguage: 'de',

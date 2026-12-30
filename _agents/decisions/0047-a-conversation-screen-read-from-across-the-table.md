@@ -19,8 +19,8 @@ the owner's session (2026-12-27) named these six points.
 - The list stays reversed, anchored at its bottom edge. Its resting offset is computed while it is laid
   out: 0 when the newest turn fits, otherwise the offset that puts the top of that turn at the top of
   the list, also while sentences are still arriving.
-- A turn that does not fit first becomes smaller, down to 22 (26 is normal) or 65 % of the size asked for,
-  whichever is larger, and smaller still, down to 18, only where not even three lines would fit. Below that
+- A turn that does not fit first becomes smaller: down to 65 % of the size asked for, but between 22 and 34
+  (26 is normal), and smaller still, down to 18, only where not even three lines would fit. Below that
   it scrolls: `ConversationController.spoken` says which sentence is played and for how long, and the list
   turns the page when the voice reaches a line that is not in view. One spoken line stays in view.
 - No line of text is drawn in half: whatever the size, the scroll position or the font, a line that an edge
@@ -38,8 +38,8 @@ the owner's session (2026-12-27) named these six points.
   other half shows the other one. The linked and the automatic conversation, one screen for one or for
   everybody, still show both.
 - Of the words being recognized the last ones show, in two lines at most (four on a whole screen), so that
-  the question being answered stays in view. In a half lower than 290 dp they take the place of the hint, in
-  one line, and nothing moves.
+  the question being answered stays in view. In a half lower than 290 dp, or with larger text, they
+  take the place of the hint, in one line, and nothing moves.
 - At 200 % text the translation grows as asked; hint, language and earlier turns grow to 150 % at most.
 
 **Whose moment it is.** The half that is listened to is tinted and framed in the primary colour with a filled
@@ -54,9 +54,18 @@ down; what it opens is upright for the person at the bottom, as all other screen
 interface language. The person opposite needs none of it: their language, mute, copy, replay and the button for
 missing packs are in their own half, in their language and the right way up.
 
+**Text size** (`AppSettings.textSize`): normal, large (1.35 times) and very large (1.8 times), on top of the
+phone's own text size, for the newest turn in all three conversations.
+
 **Holding a text copies it**: the translation or the original, whichever is held. "Copied" appears on the
 turn itself, in that half's language and orientation, not in a snack bar, which would be upside down for one of
 the two. A tap on a turn plays it again.
+
+**Light and dark** (`tradaiTheme`, `AppSettings.theme`): the app follows the phone, and a setting overrides it.
+The newest translation has a contrast of 9 to 1 or more in both. `test/app/theme_test.dart` computes the
+contrast of every pair of colours the screens use: 4.5 to 1 for text, 3 to 1 for controls (WCAG 2.2, AA).
+Android shows the same background before the first frame (`values/colors.xml`, `values-night/colors.xml`), and
+the icons of the status bar contrast with it.
 
 ## Rationale
 
@@ -67,6 +76,8 @@ the two. A tap on a turn plays it again.
 - **Pages instead of a steady scroll**: text that stands still is easier to read than text that moves.
 - **Swap stays visible**: when the phone lies the wrong way round it is needed before anything is said.
   Settings, packs and the two other modes are not needed while people talk.
+- **An override for the colours**: phones are often set to dark for good, and light colours are easier to read
+  in the sun; changing the whole phone for that takes more steps than one setting of the app.
 
 ## Alternatives considered
 
@@ -85,5 +96,6 @@ the two. A tap on a turn plays it again.
   Android): counting matching labels no longer works, as earlier turns show one language.
 - A widget that adds text to the list needs nothing special; one that draws text without a `RenderParagraph`
   is not seen by `RenderWholeLines`.
+- A new colour pair on a screen belongs in the contrast test.
 - `lib/ui/link_screen.dart` and `automatic_screen.dart` share the list, the turns and the button, with the large
   button.

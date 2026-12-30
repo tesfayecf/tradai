@@ -111,6 +111,28 @@ class ItalianStrings extends AppStrings {
   String get copyText => 'Copia';
   @override
   String get copied => 'Copiato';
+  @override
+  String get displaySection => 'Schermo';
+  @override
+  String get textSizeTitle => 'Dimensione del testo della conversazione';
+  @override
+  String get textSizeNormal => 'Normale';
+  @override
+  String get textSizeLarge => 'Grande';
+  @override
+  String get textSizeLargest => 'Molto grande';
+  @override
+  String get textSizeExample => 'La traduzione è grande così.';
+  @override
+  String get themeTitle => 'Chiaro o scuro';
+  @override
+  String get themeHint => 'I colori chiari si leggono meglio al sole.';
+  @override
+  String get themePhone => 'Come il telefono';
+  @override
+  String get themeLight => 'Chiaro';
+  @override
+  String get themeDark => 'Scuro';
 
   @override
   String get interfaceLanguage => "Lingua dell'interfaccia";

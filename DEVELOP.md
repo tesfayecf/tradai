@@ -495,7 +495,7 @@ SHOTS=build/shots flutter test test/screens_preview_test.dart   # the folder mus
 ```
 
 `SHOTS_LANGUAGE=de` (or another language code) renders the interface in that language,
-`SHOTS_SIZE=320x568` on a small phone and `SHOTS_TEXT=2` with text at 200 %. `test/ui/fits_test.dart`
+`SHOTS_SIZE=320x568` on a small phone, `SHOTS_TEXT=2` with text at 200 % and `SHOTS_THEME=light` in light colours. `test/ui/fits_test.dart`
 checks on every run that nothing overflows on that small phone in any language, at 100 and 200 %, and
 that whatever can be tapped has a name and 48 dp; the pictures show what a test cannot judge.
 

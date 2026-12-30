@@ -111,6 +111,28 @@ class SpanishStrings extends AppStrings {
   String get copyText => 'Copiar';
   @override
   String get copied => 'Copiado';
+  @override
+  String get displaySection => 'Pantalla';
+  @override
+  String get textSizeTitle => 'Tamaño del texto de la conversación';
+  @override
+  String get textSizeNormal => 'Normal';
+  @override
+  String get textSizeLarge => 'Grande';
+  @override
+  String get textSizeLargest => 'Muy grande';
+  @override
+  String get textSizeExample => 'La traducción se ve así.';
+  @override
+  String get themeTitle => 'Claro u oscuro';
+  @override
+  String get themeHint => 'Los colores claros se leen mejor al sol.';
+  @override
+  String get themePhone => 'Como el móvil';
+  @override
+  String get themeLight => 'Claro';
+  @override
+  String get themeDark => 'Oscuro';
 
   @override
   String get interfaceLanguage => 'Idioma de la interfaz';
