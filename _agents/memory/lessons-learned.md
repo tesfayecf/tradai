@@ -147,3 +147,15 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
   `piper_phonemize` skips the copy when its folder exists, so a first start that was interrupted left the
   voices without their data for good. Write to a temporary name and rename at the end
   ([decision 0052](../decisions/0052-the-phonemizers-data-copied-by-our-own-code.md)).
+- **Closing a stream nobody listened to never finishes (2026-12-27).** The future of `StreamController.close()` completes when the listener got
+  the end; without a listener it never does. `await events.close()` in the workers' `spawn` and `dispose` made a missing native library
+  prepare for ever instead of failing, and hung a benchmark for three hours. Do not await it (`unawaited`), and give code that waits for
+  another part a limit.
+- **A finished future can hang a widget test (2026-12-27).** `Future.value()` kept in a field that is created in `setUp` belongs to the real
+  zone; awaiting it inside `testWidgets` waits for ever, like the cancelled subscription above. Keep null until there is something to
+  wait for (`EngineSlot`, `LinkService`).
+- **An isolate that ends leaves its models behind (2026-12-27).** They are native memory; only the Dart heap goes with the isolate. Free them
+  before the error leaves the isolate, or its successor loads a second copy ([decision 0051](../decisions/0051-a-failed-isolate-starts-again-and-low-memory.md)).
+- **Check that a random test can fail (2026-12-27).** Run it against the code before the fix. The link's found the restart that a late stop undid in
+  every seed, which hid the lost messages: those needed a test of their own. A simulated phone is only as good as its order of events: replies
+  and events of an isolate or of Android reach Dart one by one, never several in one turn.

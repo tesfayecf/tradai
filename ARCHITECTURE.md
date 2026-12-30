@@ -123,6 +123,27 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
   pauses; the translation is split into sentences and each is synthesized and played as soon as it
   is ready, while the next one is synthesized.
 
+## When something goes wrong
+
+The conversation must not stay stuck and must not lose what was said, whatever overlaps or fails.
+
+- **The last wish wins.** `ConversationController._listenTo` is the one way to listening; a later call, a stop or a
+  failure ends an earlier one that still waits. `Microphone` runs one change of the recorder at a time towards what the phase says,
+  `EngineSlot` holds one engine of each kind, and linking and the automatic mode change one after the other (`_changeMode`).
+- **Interruptions** ([decision 0050](_agents/decisions/0050-audio-focus-and-interruptions.md)). The app holds Android's audio focus while
+  it listens or speaks (`SoundFocus`, `AudioFocus.kt`). A call or an alarm pauses the conversation (`interrupted`), which goes on by
+  itself; the sentence that was cut off is played again. Another app that takes the sound for good stops it, and it says so.
+- **Failed parts** ([decision 0051](_agents/decisions/0051-a-failed-isolate-starts-again-and-low-memory.md)). A recorder that stops is
+  started again, once in ten seconds. An isolate that dies is started again, once until it works; the caption that was on screen counts as
+  said, and turns in flight are asked again from the sentence they were at.
+- **Low memory** frees the models the current side does not use (`MemoryWatch.kt`, `ModelCache.trim`).
+- **Problems are typed** (`ProblemKind`, `LinkProblem`): `lib/ui/problem_text.dart` says them in the person's language, and the original text
+  goes to the log (`logProblem`), never what people said. `problem` keeps the phone from listening until the next start; `lastProblem` does not.
+- **Tests with random events.** `test/conversation/random_events_test.dart` and `test/link/random_link_test.dart` throw random sequences of
+  taps, speech, failures, calls and lost links at a simulated phone and at simulated phones on a simulated network, on a clock of their own
+  (`test/support/virtual_time.dart`), and check rules such as "the microphone is on exactly while the phone listens". A failure prints its seed and the
+  shortest sequence that still fails.
+
 ## Two linked phones
 
 Two people can each use their own phone
@@ -140,7 +161,9 @@ screen (`lib/ui/link_screen.dart`) starts the `LinkService` (`lib/link/link_serv
   and confirm it; until both have, nothing else passes. Frames are length-prefixed (`frames.dart`)
   and every message is sealed with ChaCha20-Poly1305 (`crypto/`), one key per direction with a
   counter nonce. Pings detect a silent network; after a drop the caller redials with a resume
-  ticket for up to a minute, without a new code, while messages wait in an outbox. Two phones
+  ticket for up to a minute, without a new code, while messages wait in an outbox. Final texts the other
+  phone has not answered are sent again, as those sent before the silence was noticed are lost; a phone
+  that knows one already only repeats its answer. Two phones
   calling each other at once keep the call of the phone with the smaller id.
 - **Carries text** (`session_messages.dart`): the person's language (`profile`), whether they are
   talking and how loud (`speech`), whether the phone plays a translation on its loudspeaker
@@ -204,6 +227,7 @@ caches, and a recognizer that does not fit is loaded when its language is spoken
 | Android `CaptureService` (Kotlin) | Foreground service of type `microphone` that keeps the process alive while capturing |
 | Android `LocalLink` (Kotlin) | DNS-SD announcing and browsing (`NsdManager`), the Wi-Fi gateway, the Wi-Fi lock and network binding while linking |
 | Android `AudioRoutes` (Kotlin) | Whether headphones are connected; stops the clip when they go away |
+| Android `AudioFocus`, `MemoryWatch`, `MicPermission` (Kotlin) | Who has the phone's sound; whether memory runs low; whether the microphone was refused for good, and the way to the phone's settings |
 | Main isolate (Dart) | UI, `ConversationController`, `LinkService` and its sockets, the platform bridge, downloads, espeak-ng data extraction |
 | Listen isolate (Dart) | VAD + ASR, streaming or offline (sherpa-onnx); language identification in the automatic mode (ONNX Runtime via FFI) |
 | Speak isolate (Dart) | Translation (ONNX Runtime via FFI) + phonemizer + TTS (sherpa-onnx) |
@@ -243,7 +267,7 @@ English–German among them, keep one translation direction at a time.
 | `lib/main.dart`, `lib/app/` | Entry point, `MaterialApp`, theme, startup, `AppServices` (device tier, budgets, stores), what the licences screen adds to the Dart packages (`licences.dart`; `sherpa_onnx_notices.dart` for the code inside sherpa-onnx; ONNX Runtime's notices are the asset `assets/licences/onnxruntime-third-party-notices.txt`) |
 | `lib/conversation/` | `ConversationController`, turns, and the ports it depends on (`AudioPort`, `ListenEngine`, `SpeakEngine`, `PartnerLink` for the other phone) with adapters to the workers; the cross-talk guard |
 | `lib/link/` | The link between two phones: `LinkService`, `LinkConnection`, handshake, frames, session messages, the discovery port, addresses, and `crypto/` (SHA-256, HKDF, X25519, ChaCha20-Poly1305) |
-| `lib/core/platform/` | `NativeBridge`: method channel `tradai/native`, event channels `tradai/mic`, `tradai/import`, `tradai/link` and `tradai/route` |
+| `lib/core/platform/` | `NativeBridge`: method channel `tradai/native`, event channels `tradai/mic`, `tradai/import`, `tradai/link`, `tradai/route`, `tradai/focus` and `tradai/memory` |
 | `lib/core/ort/` | Minimal ONNX Runtime C API bindings (`dart:ffi`) and a `OrtSessionRunner` |
 | `lib/core/storage/` | Settings as a JSON file; app directories |
 | `lib/core/download/` | HTTP download (`dart:io`) that resumes, retries and checks the SHA-256, and `.tar.bz2` extraction |
@@ -252,7 +276,7 @@ English–German among them, keep one translation direction at a time.
 | `lib/pipeline/punctuation/` | `Punctuator` (punctuation, capitals and sentence boundaries) |
 | `lib/pipeline/` | Utterance segmenter, recognizers (streaming and offline), synthesizer, LRU model cache, sentence splitter, isolate workers |
 | `lib/ui/` | Conversation screen, speaker panel (turns as chat bubbles; the language choice opens inside the panel so it rotates with it), the conversation view and microphone button they share with the link screen, link screen, packs screen, settings and licences. `lib/ui/strings/`: the interface texts in each language ([decision 0030](_agents/decisions/0030-the-interface-in-the-languages-of-the-app.md)) |
-| `android/app/src/main/kotlin/com/tradai/tradai/` | `MainActivity`, `TradaiAudio`, `CaptureService`, `PackImporter`, `LocalLink`, `AudioRoutes` |
+| `android/app/src/main/kotlin/com/tradai/tradai/` | `MainActivity`, `TradaiAudio`, `CaptureService`, `PackImporter`, `LocalLink`, `AudioRoutes`, `AudioFocus`, `MemoryWatch`, `MicPermission` |
 | `test/` | Unit tests (pure Dart) and opt-in model tests that need downloaded models |
 | `tool/` | `fetch_packs.dart` (install packs on a computer, then copy them to the phone), `model_tests.sh`, `opus_mt/` (export of our Opus-MT models and the Python reference of the translation tests) |
 
@@ -311,4 +335,5 @@ and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tes
 0037 an automatic mode that finds out the language, 0038 its language identifier trained further, 0039 silence around every offline decode,
 0040 base translation models without the words they never use, 0041 Dutch, Ukrainian and Italian recognizers trained further,
 0042 translation models trained further, 0043 Spanish ↔ English trained further at the same size,
-0044 recognizers trained with people talking behind the speaker, 0045 German ↔ English with three of the six decoder layers.
+0044 recognizers trained with people talking behind the speaker, 0045 German ↔ English with three of the six decoder layers,
+0050 audio focus and interruptions, 0051 a failed isolate starts again and unused models go when memory is low.
