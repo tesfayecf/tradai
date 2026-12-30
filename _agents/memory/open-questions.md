@@ -19,6 +19,34 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   the identifier's time on ARM, its accuracy on real conversation, accents and rooms, and the wait when
   a third recognizer has to be loaded on a 4 GB phone. Its texts in the interface were not reviewed by
   native speakers.
+- **Digests of `asr-6` and `models-6` are of files not published yet (2026-12-27).** The table in
+  `lib/catalog/digests.dart` has those of the staged files. After publishing, before building an app
+  that uses them: `dart run tool/pack_digests.dart --check` must report 0 problems; if a file was
+  staged again, run it without `--check` (with `--staged` before publishing)
+  ([decision 0048](../decisions/0048-downloads-that-check-themselves-and-go-on.md)).
+- **The Spanish and German recognizers and four voices are still archives (2026-12-27).** Unpacking
+  the Spanish one took 32 s on the development server (the `archive` package's bzip2 decoder), so
+  probably minutes on a budget phone, and it needs 380 MB of free space for 137 MB of files. Publishing
+  the files of these six archives in a release of our own, one asset per file, would end both; it needs
+  the owner's word, and new pack ids if the files keep their places (decision 0048).
+- **Downloads in the background are not built or tried yet (2026-12-27).** `DownloadService.kt` and the
+  changes of `MainActivity.kt`, `PackImporter.kt` and the manifest were written without a Kotlin
+  compiler ([decision 0049](../decisions/0049-downloads-go-on-in-the-background.md)). To try, on Android
+  13 or later and on an older one: leave the app during a download (home, screen off for five minutes,
+  another app) and see that it goes on; the notification's text, its progress, a tap on it and the last
+  one when it is done; Pause, then Continue; airplane mode for a minute, in front and in the background;
+  swiping the app away, then opening it (Continue, with less left); a download that fails at once; the
+  notification permission refused. For the six hours of Android 15: `adb shell device_config put
+  activity_manager data_sync_fgs_timeout_duration 60000`, leave the app for a minute: the service
+  must stop without a crash and the download go on when the app is opened (delete the setting after).
+- **The notification permission is asked with the microphone, not with the first download
+  (2026-12-27).** On Android 13 and later a person who downloads before talking sees no progress outside the
+  app. Asking earlier would put a system question between the button and the download; for the owner
+  (decision 0049).
+- **The new downloads are not tried on a phone (2026-12-27).** Tested on the development machine against
+  a local server: the time SHA-256 and unpacking take on ARM, the first estimate of the time left
+  (1.4 MB/s of unpacking is a guess), a change from Wi-Fi to mobile data in the middle, and the free
+  space Android reports. The new texts in ten languages were not reviewed by native speakers.
 - **The Wi-Fi advice and the removal of unused packs are not tried on a phone (2026-12-12).**
   Tested with fakes only ([decision 0029](../decisions/0029-advice-before-large-downloads-and-removing-unused-packs.md)):
   whether `NET_CAPABILITY_NOT_METERED` is right on a hotspot or a metered Wi-Fi of real phones, and
@@ -87,8 +115,6 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   ([decision 0004](../decisions/0004-android-first-ios-later.md)).
 - **Bergamot engine (2026-12-06).** Smaller and faster than Opus-MT; needs a native build of
   bergamot-translator for Android and iOS ([decision 0006](../decisions/0006-opus-mt-onnx-through-our-own-ffi.md)).
-- **Background downloads (2026-12-06).** Downloads run while the app is open and resume with HTTP
-  range requests after an interruption; the brief asked for WorkManager.
 - **Kokoro voices (2026-12-06).** The available int8 Kokoro archive covers Chinese and English only
   and needs lexicon and jieba handling; not offered yet. With Chinese dropped (decision 0013), it
   could only serve English.
@@ -96,12 +122,8 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   French, German, Catalan and Slovak were written by Claude, not by native speakers, and were not
   seen on a phone; the longest may not fit a small phone in every language
   ([decision 0030](../decisions/0030-the-interface-in-the-languages-of-the-app.md)).
-- **Some texts stay English whatever the interface language (2026-12-12).** The messages that the
-  conversation, link and pack code write (errors that carry an exception's text, "The other phone
-  could not translate this.", "Lost the connection to the other phone."), the titles of the packs in
-  the catalog, the text of the capture service's notification (`CaptureService.kt`) and Flutter's own
-  widgets (back button tooltip, text selection toolbar, the licences page). Translating the first
-  group needs typed problems in `lib/conversation/` and `lib/link/`.
+- **Some texts stay English whatever the interface language (2026-12-12, updated 2026-12-27).** The text of the
+  capture service's notification (`CaptureService.kt`), and the error under "Tradai could not start".
 - **Phone locale list (2026-12-12).** The interface follows the phone's primary locale only; with
   Japanese first and Spanish second in the phone's list it is English. Whether to use the first
   language of the list that the app has is not decided.
@@ -166,8 +188,19 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   direct models (`opus-mt-fr-es` and others) against the route through English for French, Spanish
   and German ([decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)).
 
+- **Models tidied once would load in about half the time (2026-12-27).** Loading is processor time that ONNX Runtime
+  spends on simplifying the graph, and follows the number of nodes, not the size: `tool/bench/first_tap.dart` waited 3.4 s for the
+  Slovak recognizer (69 MB) and 2.2 s for the English voice (19 MB), but 1.0 s for the English recognizer (131 MB), on the busy
+  development machine. Saved once with ONNX Runtime 1.32's basic optimizations and loaded again, the English voice took 0.41 instead of 0.81 s of
+  processor time with exactly the same sound, the Slovak encoder 0.79 instead of 1.47 s. Not done: it needs new files in a
+  release, a check of the texts of the recognizer, and that the ONNX Runtime of the app reads them; sherpa-onnx has no
+  setting for it. Nothing is measured on a phone.
+
 ## Unverified
 
+- **Models loaded ahead, on a phone (2026-12-30).** How much sooner the microphone and the first answer are
+  ready, what the idle app holds in memory and whether playback stutters while the second recognizer loads
+  ([decision 0059](../decisions/0059-models-loaded-before-the-first-tap-and-the-answer.md)).
 - **The quality pass of decision 0035 on a phone (2026-12-15).** Everything in [decision 0035](../decisions/0035-quality-over-speed-for-recognizers-and-translation.md) was measured on
   the x86 development machine: the word errors and speed of the recognizers with float depthwise
   convolutions, the base translation models (3.6 to 4.7 times slower per sentence than the tiny
@@ -207,6 +240,16 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 - **Quiet speaker stream in the emulator (2026-12-06).** Speech recorded through the emulator's
   gRPC `streamAudio` peaks around -27 dBFS (about -40 dBFS RMS) at any media volume. Not checked on
   a phone whether the app's playback level is low.
+
+- **Interruptions, restarts and low memory are not tried on a phone (2026-12-27).** [Decisions 0050](../decisions/0050-audio-focus-and-interruptions.md)
+  and [0051](../decisions/0051-a-failed-isolate-starts-again-and-low-memory.md) were tested with a simulated phone only, and their Kotlin was not even
+  compiled where it was written. To try: a call that comes while listening and while speaking, taken in the phone app and ended there; an alarm;
+  a navigation voice; music started from the notification shade; a call while two phones are linked; two quick taps on the microphone (the capture
+  service must not end the app); the microphone refused once, twice, and allowed again in the settings; `adb shell am send-trim-memory
+  com.tradai.tradai RUNNING_CRITICAL`. Not known: whether 15 s between two looks at the memory is enough on a 4 GB phone.
+- **What sturdiness does not cover (2026-12-27).** An app that takes the microphone without asking for the sound gives silence, not an interruption
+  (`isClientSilenced` would tell). An isolate that hangs, or a native crash, is not noticed or ends the app. A linked phone with an app from before
+  these changes translates a text that is sent again after a break a second time.
 
 - **The emulator's microphone stops after the first playback (2026-12-12).** In the end-to-end
   test of 0.2.0 the audio HAL logged `pcm_readi failed ... I/O error` from the moment the first

@@ -61,6 +61,29 @@ void main() {
         '7ce100971f64e7001e8fe5a51973ecdfe1ced42befe7ee8d5fd6219506b5393c',
       );
     });
+
+    test('gives the same digest however the data is cut', () {
+      final random = Random(1);
+      final data = Uint8List.fromList([
+        for (var i = 0; i < 3000; i++) random.nextInt(256),
+      ]);
+      final whole = _toHex(sha256(data));
+      for (final piece in [1, 7, 55, 63, 64, 65, 128, 1000, 2999]) {
+        final hash = Sha256();
+        for (var i = 0; i < data.length; i += piece) {
+          hash.add(Uint8List.sublistView(data, i, min(i + piece, 3000)));
+        }
+        expect(_toHex(hash.close()), whole, reason: '$piece bytes at a time');
+      }
+      // Pieces of every length, so that a block starts and ends anywhere.
+      final hash = Sha256();
+      for (var i = 0; i < data.length;) {
+        final next = min(i + random.nextInt(150), data.length);
+        hash.add(data.sublist(i, next));
+        i = next;
+      }
+      expect(_toHex(hash.close()), whole);
+    });
   });
 
   group('HMAC-SHA256', () {

@@ -1,4 +1,6 @@
-/// Downloading, listing and deleting language packs.
+/// The language packs in plain words: what the conversation needs, one button
+/// that downloads it and one bar that shows how far it is. The packs one by
+/// one are behind "Details" (`packs_details.dart`).
 library;
 
 import 'dart:async';
@@ -9,20 +11,25 @@ import 'package:material_ui/material_ui.dart';
 import '../app/services.dart';
 import '../catalog/catalog.dart';
 import '../catalog/pack_store.dart';
+import '../conversation/conversation_controller.dart';
 import '../core/platform/native_bridge.dart';
 import 'download_advice.dart';
+import 'download_texts.dart';
+import 'large_text.dart';
 import 'obsolete_packs.dart';
+import 'pack_names.dart';
+import 'packs_details.dart';
 import 'strings/app_strings.dart';
 
-/// The size of [bytes] in megabytes, rounded up, for display.
-String megabytes(int bytes) => '${(bytes / 1000000).ceil()} MB';
+export 'pack_names.dart' show megabytes;
 
-/// Lists the packs the current languages need and every pack there is.
+/// Shows what the current languages need, and every pack there is.
 class PacksScreen extends StatelessWidget {
   /// Creates the screen; [bridge] defaults to [NativeBridge.instance].
   const PacksScreen({super.key, this.bridge});
 
-  /// The platform services that import packs from a folder.
+  /// The platform services: free space, the cost of the network and the
+  /// import from a folder.
   final NativeBridge? bridge;
 
   @override
@@ -32,7 +39,7 @@ class PacksScreen extends StatelessWidget {
     final store = services.packs;
     final bridge = this.bridge ?? NativeBridge.instance;
     return Scaffold(
-      appBar: AppBar(title: Text(strings.languagePacks)),
+      appBar: AppBar(title: BarTitle(strings.languagePacks)),
       body: ListenableBuilder(
         listenable: Listenable.merge([
           store,
@@ -40,121 +47,31 @@ class PacksScreen extends StatelessWidget {
           services.settings,
         ]),
         builder: (context, _) {
-          final required = services.controller.requiredPacks();
-          final settings = services.settings.value;
-          final top = strings.languageName(settings.topLanguage);
-          final bottom = strings.languageName(settings.bottomLanguage);
-          final missing = store.missing(required);
-          final missingBytes = missing.fold(
-            0,
-            (sum, p) => sum + p.downloadBytes,
+          final wanted = _Wanted.of(
+            services.controller,
+            services.settings.value.mappings,
+            strings,
           );
           return ListView(
             padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
             children: [
-              // What this conversation needs, and the one action that gets
-              // it, first.
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          services.controller.automatic
-                              ? strings.neededForAutomatic
-                              : strings.neededFor(top, bottom),
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          missing.isEmpty
-                              ? strings.readyOffline
-                              : strings.packsToDownload(
-                                  missing.length,
-                                  required.length,
-                                  megabytes(missingBytes),
-                                ),
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                        ),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: FilledButton.icon(
-                                icon: Icon(
-                                  missing.isEmpty
-                                      ? Icons.check
-                                      : Icons.download,
-                                ),
-                                label: Text(
-                                  missing.isEmpty
-                                      ? strings.allInstalled
-                                      : strings.downloadAll(
-                                          megabytes(missingBytes),
-                                        ),
-                                ),
-                                onPressed: missing.isEmpty || store.busy
-                                    ? null
-                                    : () => _confirmThen(
-                                        context,
-                                        bridge,
-                                        missingBytes,
-                                        () => store.installAll(required),
-                                      ),
-                              ),
-                            ),
-                            if (store.busy) ...[
-                              const SizedBox(width: 8),
-                              OutlinedButton(
-                                onPressed: () {
-                                  for (final id in Catalog.packs.keys) {
-                                    store.cancel(id);
-                                  }
-                                },
-                                child: Text(strings.cancel),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
+                child: _DownloadCard(
+                  wanted: wanted,
+                  store: store,
+                  bridge: bridge,
                 ),
               ),
               const SizedBox(height: 8),
-              for (final pack in required)
-                _PackTile(
-                  pack: pack,
-                  store: store,
-                  bridge: bridge,
-                  enabled: true,
-                ),
-              ExpansionTile(
-                title: Text(strings.allPacks),
-                shape: const Border(),
-                collapsedShape: const Border(),
-                children: [
-                  for (final pack in Catalog.packs.values)
-                    _PackTile(
-                      pack: pack,
-                      store: store,
-                      bridge: bridge,
-                      enabled:
-                          !pack.highTierOnly ||
-                          services.tier == DeviceTier.high,
-                    ),
-                ],
+              PacksDetails(
+                store: store,
+                bridge: bridge,
+                tier: services.tier,
+                first: wanted.languages,
               ),
               ObsoletePacksSection(store: store, formatBytes: megabytes),
-              _InfoCard(bridge: bridge),
+              _ImportSection(bridge: bridge),
             ],
           );
         },
@@ -163,173 +80,366 @@ class PacksScreen extends StatelessWidget {
   }
 }
 
-/// Advises Wi-Fi before a large download of [bytes], then runs [start]
-/// unless the user cancels.
-Future<void> _confirmThen(
-  BuildContext context,
-  NativeBridge bridge,
-  int bytes,
-  Future<void> Function() start,
-) async {
-  final go = await confirmLargeDownload(
-    context,
-    bridge: bridge,
-    bytes: bytes,
-    size: megabytes(bytes),
-  );
-  if (go) await start();
-}
-
-class _PackTile extends StatelessWidget {
-  const _PackTile({
-    required this.pack,
-    required this.store,
-    required this.bridge,
-    required this.enabled,
+/// What the conversation of the moment needs.
+class _Wanted {
+  const _Wanted({
+    required this.title,
+    required this.languages,
+    required this.packs,
+    required this.parts,
   });
 
-  final ModelPack pack;
+  /// Reads it from the [controller]: a pair of languages, what this phone
+  /// needs of a linked pair, or the [mappings] of the automatic mode.
+  factory _Wanted.of(
+    ConversationController controller,
+    List<LanguageMapping> mappings,
+    AppStrings strings,
+  ) {
+    final packs = controller.requiredPacks();
+    final top = controller.language(Side.top);
+    final bottom = controller.language(Side.bottom);
+    final String title;
+    final Set<String> languages;
+    final Set<String> heard;
+    if (controller.automatic) {
+      title = strings.automaticMode;
+      heard = {for (final m in mappings) m.from};
+      languages = {...heard, for (final m in mappings) m.to};
+    } else {
+      title =
+          '${languageTitle(strings, top)} ${controller.linked ? '→' : '↔'} '
+          '${languageTitle(strings, bottom)}';
+      languages = controller.linked ? {bottom} : {top, bottom};
+      heard = languages;
+    }
+    return _Wanted(
+      title: title,
+      languages: languages,
+      packs: packs,
+      parts: packParts(strings, packs, languages: languages, heard: heard),
+    );
+  }
+
+  final String title;
+  final Set<String> languages;
+  final List<ModelPack> packs;
+  final List<PackPart> parts;
+}
+
+/// What is needed, whether it is there, and the one button to tap.
+class _DownloadCard extends StatelessWidget {
+  const _DownloadCard({
+    required this.wanted,
+    required this.store,
+    required this.bridge,
+  });
+
+  final _Wanted wanted;
   final PackStore store;
   final NativeBridge bridge;
-  final bool enabled;
-
-  static IconData _iconOf(PackKind kind) => switch (kind) {
-    PackKind.vad => Icons.graphic_eq,
-    PackKind.asr => Icons.mic_none,
-    PackKind.translation => Icons.translate,
-    PackKind.voice => Icons.record_voice_over_outlined,
-    PackKind.punctuation => Icons.short_text,
-    PackKind.languageId => Icons.hearing,
-  };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final strings = AppStrings.of(context);
-    final installed = store.isInstalled(pack.id);
-    final progress = store.progressOf(pack.id);
-    final error = installed ? null : store.errorOf(pack.id);
-    final details = [
-      megabytes(pack.downloadBytes),
-      if (pack.highTierOnly) strings.phonesWithSixGb,
-    ].join(' · ');
-    final Widget subtitle;
-    if (progress != null) {
-      final percent = (progress.fraction * 100).round();
-      final extracting = progress.stage == 'extract';
-      subtitle = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final download = store.download;
+    final missing = store.missing(wanted.packs);
+    final Widget action;
+    if (download != null) {
+      action = _Progress(download: download, store: store, bridge: bridge);
+    } else if (missing.isEmpty) {
+      action = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(extracting ? strings.extracting : strings.downloading(percent)),
-          const SizedBox(height: 6),
-          LinearProgressIndicator(
-            value: extracting ? null : progress.fraction,
-            borderRadius: BorderRadius.circular(2),
+          Text(
+            strings.readyOffline,
+            style: theme.textTheme.bodyMedium?.copyWith(color: scheme.primary),
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            icon: const Icon(Icons.forum_outlined),
+            label: Text(strings.startTalking, textAlign: TextAlign.center),
+            onPressed: () => Navigator.of(context).maybePop(),
           ),
         ],
       );
     } else {
-      subtitle = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      final left = store.needs(missing).download;
+      final all = missing.fold(0, (sum, p) => sum + p.downloadBytes);
+      final failure = store.failure;
+      action = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Text(details),
-              if (installed) ...[
-                const Text(' · '),
-                Text(
-                  strings.installed,
-                  style: TextStyle(color: scheme.primary),
-                ),
-              ],
-            ],
+          if (failure == null)
+            Text(
+              strings.downloadOnce,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            )
+          else
+            _Message(
+              icon: Icons.error_outline,
+              text: failureText(strings, failure),
+              color: scheme.error,
+            ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            icon: const Icon(Icons.download),
+            label: Text(
+              left < all
+                  ? strings.continueDownload(megabytes(left))
+                  : strings.downloadSize(megabytes(left)),
+              textAlign: TextAlign.center,
+            ),
+            onPressed: () => startDownload(
+              context,
+              bridge: bridge,
+              store: store,
+              packs: wanted.packs,
+            ),
           ),
-          if (error != null) Text(error, style: TextStyle(color: scheme.error)),
         ],
       );
     }
-    return ListTile(
-      enabled: enabled,
-      leading: Icon(_iconOf(pack.kind)),
-      title: Text(pack.title),
-      subtitle: subtitle,
-      trailing: installed
-          ? IconButton(
-              tooltip: strings.delete,
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () => _confirmDelete(context),
-            )
-          : progress == null && enabled
-          ? IconButton(
-              tooltip: error != null ? strings.retry : strings.download,
-              icon: Icon(error != null ? Icons.refresh : Icons.download),
-              onPressed: store.busy
-                  ? null
-                  : () => _confirmThen(
-                      context,
-                      bridge,
-                      pack.downloadBytes,
-                      () => store.install(pack),
-                    ),
-            )
-          : null,
-    );
-  }
-
-  Future<void> _confirmDelete(BuildContext context) async {
-    final strings = AppStrings.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(strings.deleteTitle(pack.title)),
-        content: Text(strings.deleteFrees(megabytes(store.diskUsage(pack.id)))),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(strings.delete),
-          ),
-        ],
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(wanted.title, style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            // The action before the list, so that it is in sight on a small
+            // phone with large text too.
+            action,
+            const SizedBox(height: 12),
+            for (final part in wanted.parts)
+              _PartRow(
+                part: part,
+                state: store.missing(part.packs).isEmpty
+                    ? _PartState.ready
+                    : part.packs.any((p) => p.id == download?.current)
+                    ? _PartState.arriving
+                    : _PartState.missing,
+              ),
+          ],
+        ),
       ),
     );
-    if (confirmed ?? false) await store.remove(pack.id);
   }
 }
 
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.bridge});
+enum _PartState { missing, arriving, ready }
 
+/// A language or the translation, with a tick once it is on the phone.
+class _PartRow extends StatelessWidget {
+  const _PartRow({required this.part, required this.state});
+
+  final PackPart part;
+  final _PartState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final strings = AppStrings.of(context);
+    final detail = part.detail;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: MergeSemantics(
+        child: Row(
+          children: [
+            Icon(part.icon, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(part.title, style: theme.textTheme.bodyLarge),
+                  if (detail != null)
+                    Text(
+                      detail,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Semantics(
+              label: switch (state) {
+                _PartState.ready => strings.installed,
+                _PartState.arriving => strings.downloadingLanguages,
+                _PartState.missing => strings.notOnThisPhone,
+              },
+              child: SizedBox.square(
+                dimension: 24,
+                child: switch (state) {
+                  _PartState.ready => Icon(
+                    Icons.check_circle,
+                    color: scheme.primary,
+                  ),
+                  _PartState.arriving => const Padding(
+                    padding: EdgeInsets.all(3),
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  _PartState.missing => null,
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The running download: one bar for all of it.
+class _Progress extends StatelessWidget {
+  const _Progress({
+    required this.download,
+    required this.store,
+    required this.bridge,
+  });
+
+  final PackDownload download;
+  final PackStore store;
   final NativeBridge bridge;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final strings = AppStrings.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(strings.withoutInternet, style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
-              Text(
-                strings.withoutInternetBody,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 16),
-              _ImportButton(bridge: bridge),
-            ],
-          ),
+    final waitingFor = download.waitingFor;
+    final time = waitingFor == null
+        ? timeLeftText(strings, download.timeLeft)
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LinearProgressIndicator(
+          value: download.fraction,
+          semanticsLabel: strings.downloadingLanguages,
+          minHeight: 8,
+          borderRadius: BorderRadius.circular(4),
         ),
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 16,
+          children: [
+            Text(bytesText(strings, download)),
+            if (time != null) Text(time),
+          ],
+        ),
+        if (waitingFor != null) ...[
+          const SizedBox(height: 8),
+          _Message(
+            icon: waitingFor == DownloadFailure.network
+                ? Icons.wifi_off
+                : Icons.hourglass_empty,
+            text: waitingText(strings, waitingFor),
+            color: theme.colorScheme.tertiary,
+          ),
+        ] else
+          // Only when the system lets the download go on in the background.
+          ValueListenableBuilder(
+            valueListenable: bridge.downloadInBackground,
+            builder: (context, inBackground, _) => inBackground
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      strings.otherAppsMeanwhile,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        const SizedBox(height: 12),
+        if (waitingFor != null) ...[
+          FilledButton.tonal(
+            onPressed: store.retryNow,
+            child: Text(strings.tryNow, textAlign: TextAlign.center),
+          ),
+          const SizedBox(height: 8),
+        ],
+        OutlinedButton.icon(
+          icon: const Icon(Icons.pause),
+          label: Text(strings.pauseDownload, textAlign: TextAlign.center),
+          onPressed: store.cancel,
+        ),
+      ],
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  const _Message({required this.icon, required this.text, required this.color});
+
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(icon, color: color, size: 20),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Semantics(
+          liveRegion: true,
+          child: Text(text, style: TextStyle(color: color)),
+        ),
+      ),
+    ],
+  );
+}
+
+/// Getting packs onto a phone without internet: a button, and the help for
+/// the few who need it behind another.
+class _ImportSection extends StatelessWidget {
+  const _ImportSection({required this.bridge});
+
+  final NativeBridge bridge;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 4, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: _ImportButton(bridge: bridge)),
+          IconButton(
+            tooltip: strings.withoutInternet,
+            icon: const Icon(Icons.info_outline),
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (context) {
+                final strings = AppStrings.of(context);
+                return AlertDialog(
+                  title: Text(strings.withoutInternet),
+                  content: Text(strings.withoutInternetBody),
+                  scrollable: true,
+                  actions: [
+                    FilledButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(strings.dismiss),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -366,7 +476,13 @@ class _ImportButtonState extends State<_ImportButton> {
         message = strings.importedPacks(result.packs);
       }
     } on PlatformException catch (e) {
-      message = strings.importFailed(e.message ?? e.code);
+      debugPrint('Import failed: $e');
+      message = strings.importFailed(switch (e.code) {
+        'IMPORT_NO_PACKS' => strings.importNoPacks,
+        'IMPORT_NO_PICKER' => strings.importNoPicker,
+        'IMPORT_NO_SPACE' => strings.failedNoSpace,
+        _ => strings.failedStorage,
+      });
     } finally {
       unawaited(progress.cancel());
     }

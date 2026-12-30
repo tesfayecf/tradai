@@ -29,7 +29,15 @@ class WorkerListenEngine implements ListenEngine {
       _worker.setLanguages(languages);
 
   @override
+  Future<void> loadAhead(List<String> languages) =>
+      _worker.loadAhead(languages);
+
+  @override
   void setBudget(int bytes) => _worker.setBudget(bytes);
+
+  @override
+  void freeUnused({required bool listening}) =>
+      _worker.freeUnused(listening: listening);
 
   @override
   void feed(Float32List frame) => _worker.feed(frame);
@@ -65,6 +73,9 @@ class WorkerSpeakEngine implements SpeakEngine {
 
   @override
   void setBudget(int bytes) => _worker.setBudget(bytes);
+
+  @override
+  void freeUnused({SpeakDirection? keep}) => _worker.freeUnused(keep: keep);
 
   @override
   Future<void> preload(

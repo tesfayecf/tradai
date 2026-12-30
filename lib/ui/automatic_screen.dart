@@ -11,8 +11,10 @@ import '../catalog/catalog.dart';
 import '../conversation/conversation_controller.dart';
 import '../core/storage/settings_store.dart';
 import 'conversation_view.dart';
+import 'large_text.dart';
 import 'mic_button.dart';
 import 'packs_screen.dart' show PacksScreen, megabytes;
+import 'problem_text.dart';
 import 'strings/app_strings.dart';
 
 /// Replaces the mapping at [index] of [mappings] by one [from] a language
@@ -93,7 +95,7 @@ class _AutomaticScreenState extends State<AutomaticScreen> {
     final services = AppScope.of(context);
     final strings = AppStrings.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(strings.automaticMode)),
+      appBar: AppBar(title: BarTitle(strings.automaticMode)),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: Listenable.merge([
@@ -120,24 +122,37 @@ class _AutomaticScreenState extends State<AutomaticScreen> {
               );
             } else if (problem != null) {
               notice = _Notice(
-                icon: problem.kind == ProblemKind.microphone
-                    ? Icons.mic_off_outlined
-                    : Icons.error_outline,
-                title: switch (problem.kind) {
-                  ProblemKind.packs => strings.packsProblem,
-                  ProblemKind.microphone => strings.micProblem,
-                  ProblemKind.other => problem.message,
-                },
+                icon: problemIcon(problem.kind),
+                title: problemText(strings, problem.kind),
                 openPacks: problem.kind == ProblemKind.packs,
+                action: problem.kind == ProblemKind.microphoneBlocked
+                    ? OpenSettingsButton(
+                        controller: controller,
+                        strings: strings,
+                      )
+                    : null,
                 onRetry: () => controller.toggle(Side.bottom),
               );
             } else {
               notice = null;
             }
             final empty = controller.turns.isEmpty && !controller.hearing;
+            // Large text on a small phone needs more of the screen for the
+            // conversation.
+            final height = MediaQuery.sizeOf(context).height;
+            final tight = hasLargeText(context) && height < 700;
             return Column(
               children: [
-                _Mappings(settings: services.settings),
+                // Three languages in large text would leave no room for the
+                // conversation: they scroll within a part of the screen.
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: height * (tight ? 0.3 : 0.4),
+                  ),
+                  child: SingleChildScrollView(
+                    child: _Mappings(settings: services.settings),
+                  ),
+                ),
                 Expanded(
                   child:
                       notice ??
@@ -174,7 +189,6 @@ class _Mappings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final mappings = settings.value.mappings;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -185,52 +199,38 @@ class _Mappings extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (final (i, m) in mappings.indexed)
-                Row(
-                  children: [
-                    Expanded(
-                      child: _LanguageMenu(
-                        tooltip: strings.spokenLanguage,
-                        selected: m.from,
-                        codes: [
-                          for (final l in Catalog.languages)
-                            if (l.code == m.from ||
-                                !mappings.any((o) => o.from == l.code))
-                              l.code,
-                        ],
-                        onSelected: (code) =>
-                            _set(changeMapping(mappings, i, from: code)),
-                      ),
+                _MappingRow(
+                  from: _LanguageMenu(
+                    tooltip: strings.spokenLanguage,
+                    selected: m.from,
+                    codes: [
+                      for (final l in Catalog.languages)
+                        if (l.code == m.from ||
+                            !mappings.any((o) => o.from == l.code))
+                          l.code,
+                    ],
+                    onSelected: (code) =>
+                        _set(changeMapping(mappings, i, from: code)),
+                  ),
+                  to: _LanguageMenu(
+                    tooltip: strings.translatedInto,
+                    selected: m.to,
+                    codes: [
+                      for (final l in Catalog.languages)
+                        if (l.code != m.from) l.code,
+                    ],
+                    onSelected: (code) =>
+                        _set(changeMapping(mappings, i, to: code)),
+                  ),
+                  remove: IconButton(
+                    tooltip: strings.removeLanguage(
+                      strings.languageName(m.from),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Icon(
-                        Icons.arrow_forward,
-                        size: 20,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    Expanded(
-                      child: _LanguageMenu(
-                        tooltip: strings.translatedInto,
-                        selected: m.to,
-                        codes: [
-                          for (final l in Catalog.languages)
-                            if (l.code != m.from) l.code,
-                        ],
-                        onSelected: (code) =>
-                            _set(changeMapping(mappings, i, to: code)),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: strings.removeLanguage(
-                        strings.languageName(m.from),
-                      ),
-                      icon: const Icon(Icons.close, size: 20),
-                      onPressed: mappings.length == 1
-                          ? null
-                          : () => _set([...mappings]..removeAt(i)),
-                    ),
-                  ],
+                    icon: const Icon(Icons.close, size: 20),
+                    onPressed: mappings.length == 1
+                        ? null
+                        : () => _set([...mappings]..removeAt(i)),
+                  ),
                 ),
               if (mappings.length < LanguageMapping.max)
                 TextButton.icon(
@@ -242,6 +242,52 @@ class _Mappings extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// One language and what it is translated into: side by side, or one below
+/// the other when large text would cut the names off.
+class _MappingRow extends StatelessWidget {
+  const _MappingRow({
+    required this.from,
+    required this.to,
+    required this.remove,
+  });
+
+  final Widget from;
+  final Widget to;
+  final Widget remove;
+
+  @override
+  Widget build(BuildContext context) {
+    final arrow = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Icon(
+        Icons.arrow_forward,
+        size: 20,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
+    return Row(
+      children: hasLargeText(context)
+          ? [
+              Expanded(
+                child: Column(
+                  children: [
+                    from,
+                    Row(
+                      children: [
+                        arrow,
+                        Expanded(child: to),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              remove,
+            ]
+          : [Expanded(child: from), arrow, Expanded(child: to), remove],
     );
   }
 }
@@ -276,10 +322,14 @@ class _LanguageMenu extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text(
-                strings.languageName(selected),
-                style: theme.textTheme.titleMedium,
-                overflow: TextOverflow.ellipsis,
+              // A long name gets smaller instead of losing its end.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  strings.languageName(selected),
+                  style: theme.textTheme.titleMedium,
+                ),
               ),
             ),
             Icon(
@@ -324,6 +374,7 @@ class _Notice extends StatelessWidget {
     required this.title,
     required this.openPacks,
     this.detail,
+    this.action,
     this.onRetry,
   });
 
@@ -331,6 +382,9 @@ class _Notice extends StatelessWidget {
   final String title;
   final String? detail;
   final bool openPacks;
+
+  /// What helps with this problem, besides trying again.
+  final Widget? action;
   final VoidCallback? onRetry;
 
   @override
@@ -361,6 +415,7 @@ class _Notice extends StatelessWidget {
                   MaterialPageRoute<void>(builder: (_) => const PacksScreen()),
                 ),
               ),
+            ?action,
             if (onRetry != null)
               TextButton(onPressed: onRetry, child: Text(strings.retry)),
           ],
@@ -388,6 +443,8 @@ class _Mic extends StatelessWidget {
     var warn = false;
     if (controller.phase == ConversationPhase.preparing) {
       (state, hint) = (MicState.preparing, strings.preparing);
+    } else if (controller.interrupted) {
+      (state, hint) = (MicState.idle, strings.interruptedHint);
     } else if (controller.speaking && !controller.fullDuplex) {
       (state, hint) = (MicState.speaking, strings.speaking);
     } else if (listening && controller.hearing) {
@@ -418,13 +475,17 @@ class _Mic extends StatelessWidget {
           Expanded(
             child: Semantics(
               liveRegion: true,
-              child: Text(
-                hint,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: warn ? scheme.error : null,
+              // Larger than this, the hint pushes the conversation away.
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.5,
+                child: Text(
+                  hint,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: warn ? scheme.error : null,
+                  ),
+                  maxLines: 5,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 4,
-                overflow: TextOverflow.ellipsis,
               ),
             ),
           ),

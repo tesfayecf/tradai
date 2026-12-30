@@ -59,7 +59,8 @@ final class PartnerPartial extends PartnerEvent {
   final double? level;
 }
 
-/// What the partner said, for this phone to translate and speak.
+/// What the partner said, for this phone to translate and speak. The same
+/// utterance may come again when the answer to it was lost.
 final class PartnerFinal extends PartnerEvent {
   /// Creates the event.
   const PartnerFinal(
@@ -112,6 +113,13 @@ final class PartnerHeard extends PartnerEvent {
   /// Whether the partner's phone took it for its own person's voice,
   /// overheard by this phone, and ignored it.
   final bool dropped;
+}
+
+/// The partner's phone left, or cannot be reached any more: it answers
+/// nothing from now on.
+final class PartnerGone extends PartnerEvent {
+  /// Creates the event.
+  const PartnerGone();
 }
 
 /// The partner's phone.

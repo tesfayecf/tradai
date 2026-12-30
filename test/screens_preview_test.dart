@@ -3,6 +3,7 @@
 // an output folder (see DEVELOP.md, "Screenshots without a device"). The
 // screen is a budget phone's, 360 x 740 dp, unless SHOTS_SIZE says otherwise;
 // fonts come from the Flutter SDK.
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -16,6 +17,7 @@ import 'package:tradai/app/licences.dart';
 import 'package:tradai/app/services.dart';
 import 'package:tradai/catalog/pack_store.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
+import 'package:tradai/conversation/ports.dart' show AudioFocus;
 import 'package:tradai/conversation/partner.dart';
 import 'package:tradai/link/handshake.dart';
 import 'package:tradai/link/link_service.dart';
@@ -23,6 +25,7 @@ import 'package:tradai/pipeline/listen_worker.dart';
 import 'package:tradai/ui/automatic_screen.dart';
 import 'package:tradai/ui/conversation_screen.dart';
 import 'package:tradai/ui/link_screen.dart';
+import 'package:tradai/ui/pack_names.dart' show languageTitle;
 import 'package:tradai/ui/packs_screen.dart';
 import 'package:tradai/ui/settings_screen.dart';
 import 'package:tradai/ui/strings/app_strings.dart';
@@ -30,6 +33,7 @@ import 'package:tradai/ui/strings/strings_scope.dart';
 
 import 'conversation/fakes.dart';
 import 'ui/fake_link.dart';
+import 'ui/fake_packs.dart';
 
 final _out = Platform.environment['SHOTS'];
 
@@ -50,6 +54,12 @@ final _scale = double.parse(Platform.environment['SHOTS_SCALE'] ?? '2');
 /// A font file (SHOTS_FALLBACK_FONT) for what the SDK's Roboto lacks, such as
 /// arrows, which a phone takes from its system fonts.
 final _fallbackFont = Platform.environment['SHOTS_FALLBACK_FONT'];
+
+/// The text size (SHOTS_TEXT, 2 for 200 %).
+final _textScale = double.parse(Platform.environment['SHOTS_TEXT'] ?? '1');
+
+/// Whether the screenshots have light colours (SHOTS_THEME=light).
+final _light = Platform.environment['SHOTS_THEME'] == 'light';
 
 /// The texts the screenshots look for.
 final _texts = AppStrings.forLanguage(_language ?? 'en');
@@ -108,47 +118,52 @@ void main() {
   late FakeAudio audio;
   late FakeLinkService link;
 
-  Future<void> setUp(WidgetTester tester, {bool installed = true}) =>
-      tester.runAsync(() async {
-        dir = Directory.systemTemp.createTempSync('tradai_shots');
-        addTearDown(() => dir.deleteSync(recursive: true));
-        final settings = await settingsStoreIn(dir.path);
-        final language = _language;
-        if (language != null) {
-          await settings.update(
-            settings.value.copyWith(interfaceLanguage: language),
-          );
-        }
-        final PackStore packs = installed
-            ? await installedPackStore('${dir.path}/packs')
-            : PackStore('${dir.path}/packs');
-        listen = FakeListen();
-        speak = FakeSpeak();
-        audio = FakeAudio();
-        link = FakeLinkService();
-        services = AppServices(
-          tier: DeviceTier.standard,
-          totalRamBytes: 4 * 1024 * 1024 * 1024,
-          packsDir: '${dir.path}/packs',
-          settings: settings,
-          packs: packs,
-          controller: ConversationController(
-            settings: settings,
-            packs: packs,
-            audio: audio,
-            listenFactory: (_) async => listen,
-            speakFactory: () async => speak,
-          ),
-          link: link,
-          deviceName: 'Pixel 8',
-        );
-      });
+  Future<void> setUp(
+    WidgetTester tester, {
+    bool installed = true,
+    PackStore Function(String dir)? store,
+  }) => tester.runAsync(() async {
+    dir = Directory.systemTemp.createTempSync('tradai_shots');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final settings = await settingsStoreIn(dir.path);
+    final language = _language;
+    if (language != null) {
+      await settings.update(
+        settings.value.copyWith(interfaceLanguage: language),
+      );
+    }
+    final PackStore packs = installed
+        ? await installedPackStore('${dir.path}/packs')
+        : (store ?? PackStore.new)('${dir.path}/packs');
+    listen = FakeListen();
+    speak = FakeSpeak();
+    audio = FakeAudio();
+    link = FakeLinkService();
+    services = AppServices(
+      tier: DeviceTier.standard,
+      totalRamBytes: 4 * 1024 * 1024 * 1024,
+      packsDir: '${dir.path}/packs',
+      settings: settings,
+      packs: packs,
+      controller: ConversationController(
+        settings: settings,
+        packs: packs,
+        audio: audio,
+        listenFactory: (_) async => listen,
+        speakFactory: () async => speak,
+      ),
+      link: link,
+      deviceName: 'Pixel 8',
+    );
+  });
 
   Future<void> show(WidgetTester tester, Widget home) async {
     tester.view.physicalSize = _size * 3;
+    tester.platformDispatcher.textScaleFactorTestValue = _textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     tester.view.devicePixelRatio = 3;
     tester.view.padding = const FakeViewPadding(top: 72, bottom: 48);
-    final theme = tradaiTheme();
+    final theme = tradaiTheme(_light ? Brightness.light : Brightness.dark);
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -159,11 +174,15 @@ void main() {
                   fontFamilyFallback: const ['Fallback'],
                 ),
               ),
+        // Around the navigator, so that dialogs are in the picture.
         builder: (context, child) => StringsScope(
           settings: services.settings,
-          child: AppScope(services: services, child: child!),
+          child: RepaintBoundary(
+            key: const ValueKey('shot'),
+            child: AppScope(services: services, child: child!),
+          ),
         ),
-        home: RepaintBoundary(key: const ValueKey('shot'), child: home),
+        home: home,
       ),
     );
     await tester.pump();
@@ -313,6 +332,29 @@ void main() {
     await shot(tester, '05-problem');
   }, skip: skip);
 
+  testWidgets('microphone refused for good', (tester) async {
+    await setUp(tester);
+    await show(tester, const ConversationScreen());
+    audio
+      ..permission = false
+      ..refusedForGood = true;
+    await tester.runAsync(() => services.controller.toggle(Side.bottom));
+    await tester.pump();
+    await shot(tester, '05b-microphone');
+  }, skip: skip);
+
+  testWidgets('a call', (tester) async {
+    await setUp(tester);
+    await show(tester, const ConversationScreen());
+    unawaited(services.controller.toggle(Side.bottom));
+    await tester.pump();
+    await tester.pump();
+    audio.focus.add(AudioFocus.paused);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await shot(tester, '05c-call');
+  }, skip: skip);
+
   testWidgets('missing packs', (tester) async {
     await setUp(tester, installed: false);
     await show(tester, const ConversationScreen());
@@ -327,10 +369,62 @@ void main() {
     await shot(tester, '07-picker');
   }, skip: skip);
 
-  testWidgets('packs', (tester) async {
+  testWidgets('menu', (tester) async {
     await setUp(tester, installed: false);
+    await show(tester, const ConversationScreen());
+    await tester.tap(find.byTooltip(_texts.menu));
+    await tester.pumpAndSettle();
+    await shot(tester, '07b-menu');
+  }, skip: skip);
+
+  testWidgets('packs', (tester) async {
+    late FakePackStore packs;
+    await setUp(
+      tester,
+      installed: false,
+      store: (dir) => packs = FakePackStore(dir),
+    );
     await show(tester, const PacksScreen());
     await shot(tester, '08-packs');
+    packs.show(download: spanishDownload());
+    await shot(tester, '08b-packs-downloading');
+    packs.show(
+      download: spanishDownload(
+        stage: InstallStage.waiting,
+        waitingFor: DownloadFailure.network,
+      ),
+    );
+    await shot(tester, '08c-packs-waiting');
+    packs.show(failure: DownloadFailure.noSpace);
+    await shot(tester, '08d-packs-full');
+    const channel = MethodChannel('tradai/native');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'freeBytes' ? 300000000 : null,
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.ensureVisible(find.byIcon(Icons.download));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.download));
+    await tester.pump();
+    await shot(tester, '08e-packs-no-room');
+  }, skip: skip);
+
+  testWidgets('packs, installed', (tester) async {
+    await setUp(tester);
+    await show(tester, const PacksScreen());
+    await shot(tester, '08f-packs-ready');
+    await tester.scrollUntilVisible(find.text(_texts.details), 100);
+    await tester.pump();
+    await tester.tap(find.text(_texts.details));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(_texts.details));
+    await tester.pumpAndSettle();
+    await shot(tester, '08g-packs-details');
+    await tester.tap(find.text(languageTitle(_texts, 'es')).last);
+    await tester.pumpAndSettle();
+    await shot(tester, '08h-packs-language');
   }, skip: skip);
 
   testWidgets('settings', (tester) async {
@@ -375,12 +469,15 @@ void main() {
   testWidgets('link: help', (tester) async {
     await setUp(tester);
     await show(tester, const LinkScreen(addresses: _addresses));
-    await tester.ensureVisible(find.text(_texts.notFindingTitle));
+    await tester.scrollUntilVisible(find.text(_texts.notFindingTitle), 200);
     await tester.pump();
     await tester.tap(find.text(_texts.notFindingTitle));
     await settle(tester);
-    await tester.ensureVisible(
+    await tester.scrollUntilVisible(
       find.widgetWithText(FilledButton, _texts.connect),
+      200,
+      // The address field is one too.
+      scrollable: find.byType(Scrollable).first,
     );
     await tester.pump();
     await shot(tester, '11-link-help');

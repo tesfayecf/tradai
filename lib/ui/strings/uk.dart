@@ -72,6 +72,59 @@ class UkrainianStrings extends AppStrings {
   @override
   String get couldNotStart => 'Не вдалося запустити Tradai';
 
+  // What goes wrong in a conversation or a link.
+  @override
+  String get interruptedHint => 'Пауза. Розмова продовжиться сама.';
+  @override
+  String get soundTaken =>
+      'Звук зайняв інший застосунок. Спробуйте ще раз, щоб продовжити.';
+  @override
+  String get micBlocked =>
+      'Tradai потрібен мікрофон, а телефон більше не запитує. Дозвольте доступ у налаштуваннях телефону.';
+  @override
+  String get openSettings => 'Відкрити налаштування';
+  @override
+  String get micFailed =>
+      'Мікрофон не працює. Можливо, його використовує інший застосунок.';
+  @override
+  String get listeningFailed =>
+      'Під час прослуховування сталася помилка. Повторіть, будь ласка.';
+  @override
+  String get playbackFailed => 'Не вдалося відтворити переклад.';
+  @override
+  String get partnerLanguageUnknown =>
+      'Ця версія Tradai не знає мови іншого телефону. Оновіть застосунок.';
+  @override
+  String get partnerCouldNotTranslate => 'Інший телефон не зміг це перекласти.';
+  @override
+  String get partnerLeftBefore =>
+      'Інший телефон вийшов з розмови раніше, ніж переклав це.';
+  @override
+  String get somethingWentWrong => 'Щось пішло не так. Спробуйте ще раз.';
+  @override
+  String get linkBusy => "Цей телефон з'єднаний з іншим або саме з'єднується.";
+  @override
+  String get linkVersions =>
+      'На телефонах різні версії Tradai. Оновіть обидві.';
+  @override
+  String get linkDeclined => 'Інший телефон відмовився.';
+  @override
+  String get linkNoAnswer => 'Інший телефон перестав відповідати.';
+  @override
+  String get linkBroke => "З'єднання перервалося. Спробуйте ще раз.";
+  @override
+  String get linkUnreachable =>
+      'Цей телефон недоступний. Обидва мають бути в одній мережі Wi-Fi або точці доступу.';
+  @override
+  String get linkNotTradai => 'Це не телефон з Tradai.';
+  @override
+  String get linkCannotSearch =>
+      'Не вдалося почати пошук телефонів. Перевірте, чи ввімкнено Wi-Fi.';
+  @override
+  String get linkLost => "Зв'язок з іншим телефоном втрачено.";
+  @override
+  String get linkRestarted => "Інший телефон почав заново. З'єднайтеся ще раз.";
+
   @override
   String get swapLanguages => 'Поміняти мови місцями';
   @override
@@ -95,6 +148,42 @@ class UkrainianStrings extends AppStrings {
   String get micFinish => 'Закінчити говорити';
   @override
   String get micStopSpeaking => 'Зупинити голос';
+
+  // The two halves, the menu between them and how the app looks.
+  @override
+  String get partnerHears => 'Співрозмовник чує ваші слова';
+  @override
+  String get menu => 'Меню';
+  @override
+  String get automaticSummary => 'Один мікрофон: застосунок сам визначає мову.';
+  @override
+  String get linkSummary => 'Кожен користується своїм телефоном.';
+  @override
+  String get copyText => 'Копіювати';
+  @override
+  String get copied => 'Скопійовано';
+  @override
+  String get displaySection => 'Екран';
+  @override
+  String get textSizeTitle => 'Розмір тексту розмови';
+  @override
+  String get textSizeNormal => 'Звичайний';
+  @override
+  String get textSizeLarge => 'Великий';
+  @override
+  String get textSizeLargest => 'Дуже великий';
+  @override
+  String get textSizeExample => 'Переклад буде такого розміру.';
+  @override
+  String get themeTitle => 'Світле чи темне оформлення';
+  @override
+  String get themeHint => 'Світле легше читати на сонці.';
+  @override
+  String get themePhone => 'Як на телефоні';
+  @override
+  String get themeLight => 'Світле';
+  @override
+  String get themeDark => 'Темне';
 
   @override
   String get interfaceLanguage => 'Мова інтерфейсу';
@@ -158,24 +247,9 @@ class UkrainianStrings extends AppStrings {
   String get addressCopied => 'Адресу скопійовано';
 
   @override
-  String neededFor(String top, String bottom) => 'Потрібні для: $top ↔ $bottom';
-  @override
   String get readyOffline => 'Готово до роботи без інтернету.';
   @override
-  String packsToDownload(int missing, int total, String size) =>
-      'Залишилося завантажити пакетів: $missing із $total ($size разом).';
-  @override
-  String get allInstalled => 'Усе встановлено';
-  @override
-  String downloadAll(String size) => 'Завантажити все ($size)';
-  @override
-  String get allPacks => 'Усі пакети';
-  @override
   String get phonesWithSixGb => 'Телефони від 6 ГБ';
-  @override
-  String get extracting => 'Розпакування…';
-  @override
-  String downloading(int percent) => 'Завантаження… $percent %';
   @override
   String get installed => 'Встановлено';
   @override
@@ -220,6 +294,96 @@ class UkrainianStrings extends AppStrings {
   @override
   String copying(String size) => 'Копіювання… $size';
 
+  // The download of the languages (packs screen).
+  @override
+  String get downloadOnce =>
+      'Завантажте це один раз. Після цього Tradai працює без інтернету.';
+  @override
+  String downloadSize(String size) => 'Завантажити ($size)';
+  @override
+  String continueDownload(String size) => 'Продовжити (залишилося $size)';
+  @override
+  String get pauseDownload => 'Призупинити';
+  @override
+  String downloadedOf(String done, String total) => '$done із $total';
+  @override
+  String minutesLeft(int minutes) => 'Залишилося близько $minutes хв';
+  @override
+  String get underMinuteLeft => 'Залишилося менше хвилини';
+  @override
+  String get preparingFiles => 'Підготовка файлів…';
+  @override
+  String get waitingForNetwork =>
+      'Немає з’єднання. Завантаження продовжиться саме, щойно воно '
+      'з’явиться.';
+  @override
+  String get waitingForServer =>
+      'Сервер не відповідає. Невдовзі буде нова спроба.';
+  @override
+  String get waitingDamaged =>
+      'Файл надійшов пошкодженим і завантажується знову.';
+  @override
+  String get tryNow => 'Спробувати зараз';
+  @override
+  String get otherAppsMeanwhile =>
+      'Тим часом можна користуватися іншими застосунками.';
+  @override
+  String get failedServer =>
+      'Завантаження зупинено: сервер не відповідає. Перевірте з’єднання і '
+      'спробуйте пізніше.';
+  @override
+  String get failedUnavailable =>
+      'Завантаження зупинено: на сервері немає файлу. Оновіть застосунок '
+      'або спробуйте пізніше.';
+  @override
+  String get failedDamaged =>
+      'Завантаження зупинено: файл щоразу надходить пошкодженим. Спробуйте '
+      'в іншій мережі.';
+  @override
+  String get failedNoSpace =>
+      'Пам’ять телефону заповнена. Звільніть місце і продовжте.';
+  @override
+  String get failedStorage =>
+      'Не вдалося зберегти файли на цьому телефоні. Перезавантажте його і '
+      'спробуйте ще раз.';
+  @override
+  String get noSpaceTitle => 'Недостатньо місця';
+  @override
+  String noSpaceBody(String needed, String missing) =>
+      'Потрібно $needed вільного місця. Звільніть ще $missing, наприклад '
+      'видаливши відео або застосунки, і спробуйте ще раз.';
+  @override
+  String get startTalking => 'Почати розмову';
+  @override
+  String get packListening => 'Розпізнавання мовлення';
+  @override
+  String get packVoice => 'Голос';
+  @override
+  String get packTranslation => 'Переклад';
+  @override
+  String get packPunctuation => 'Пунктуація';
+  @override
+  String get packVoiceDetection => 'Виявлення голосу';
+  @override
+  String get packLanguageDetection => 'Визначення мови';
+  @override
+  String get packsForAll => 'Для всіх мов';
+  @override
+  String get details => 'Докладніше';
+  @override
+  String get detailsHint => 'Розміри, інші мови та видалення';
+  @override
+  String onThisPhone(String size) => '$size на цьому телефоні';
+  @override
+  String get notOnThisPhone => 'Немає на цьому телефоні';
+  @override
+  String get downloadingLanguages => 'Завантаження мов';
+  @override
+  String get importNoPacks => 'У цій теці немає мовних пакетів.';
+  @override
+  String get importNoPicker =>
+      'На цьому телефоні немає застосунку для вибору теки.';
+
   @override
   String get checkNumber => 'Перевірте число';
   @override
@@ -245,8 +409,8 @@ class UkrainianStrings extends AppStrings {
   String get phonesNearby => 'Телефони поруч';
   @override
   String get lookingForPhones =>
-      'Шукаю телефони… На іншому телефоні відкрийте Tradai і торкніться '
-      'кнопки з двома людьми між двома половинами екрана.';
+      'Шукаю телефони… На іншому телефоні відкрийте Tradai, торкніться меню '
+      'між двома половинами екрана і виберіть «$connectToPhone».';
   @override
   String get calling => 'Виклик…';
   @override
@@ -323,8 +487,6 @@ class UkrainianStrings extends AppStrings {
   String get translatedInto => 'Мова перекладу';
   @override
   String get addLanguage => 'Додати мову';
-  @override
-  String get neededForAutomatic => 'Потрібні для автоматичного перекладу';
   @override
   String removeLanguage(String language) => 'Прибрати мову: $language';
   @override

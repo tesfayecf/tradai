@@ -151,6 +151,73 @@ abstract class AppStrings {
   /// The app could not start; the error follows.
   String get couldNotStart;
 
+  // What goes wrong in a conversation or a link (problem_text.dart).
+
+  /// Below the microphone while a call, an alarm or another app has the
+  /// sound.
+  String get interruptedHint;
+
+  /// Another app took the sound for good, and the conversation stopped.
+  String get soundTaken;
+
+  /// The microphone was refused for good: only the phone's settings can allow
+  /// it.
+  String get micBlocked;
+
+  /// Opens the phone's settings of the app.
+  String get openSettings;
+
+  /// The microphone does not start, or stopped working.
+  String get micFailed;
+
+  /// The recognizer failed.
+  String get listeningFailed;
+
+  /// A translation could not be played.
+  String get playbackFailed;
+
+  /// Linked: this version does not know the other phone's language.
+  String get partnerLanguageUnknown;
+
+  /// Linked: under a sentence the other phone failed to translate.
+  String get partnerCouldNotTranslate;
+
+  /// Linked: under a sentence the other phone did not get to translate.
+  String get partnerLeftBefore;
+
+  /// Anything else that failed.
+  String get somethingWentWrong;
+
+  /// The phone that was called is already in a conversation.
+  String get linkBusy;
+
+  /// The two phones speak different versions of the protocol.
+  String get linkVersions;
+
+  /// The other person did not confirm the number.
+  String get linkDeclined;
+
+  /// The other phone went silent while pairing.
+  String get linkNoAnswer;
+
+  /// The connection ended while pairing.
+  String get linkBroke;
+
+  /// The phone that was called cannot be reached.
+  String get linkUnreachable;
+
+  /// What answered at an address is not this app.
+  String get linkNotTradai;
+
+  /// This phone could not start looking for others.
+  String get linkCannotSearch;
+
+  /// The link broke and did not come back.
+  String get linkLost;
+
+  /// The other phone no longer knows the conversation.
+  String get linkRestarted;
+
   // The conversation screen.
 
   /// Tooltip of the button that swaps the two languages.
@@ -188,6 +255,59 @@ abstract class AppStrings {
 
   /// The button stops the spoken translation.
   String get micStopSpeaking;
+
+  // The two halves, the menu between them and how the app looks.
+
+  /// What this person said is being spoken to the other one.
+  String get partnerHears;
+
+  /// The button between the two halves that opens the other screens.
+  String get menu;
+
+  /// In the menu, what the automatic mode is for.
+  String get automaticSummary;
+
+  /// In the menu, what linking two phones is for.
+  String get linkSummary;
+
+  /// What holding a text does, for screen readers.
+  String get copyText;
+
+  /// The text that was held is on the clipboard.
+  String get copied;
+
+  /// Heading of the settings of how the app looks.
+  String get displaySection;
+
+  /// The setting for the size of the conversation's text.
+  String get textSizeTitle;
+
+  /// The normal size, for a phone in the hand.
+  String get textSizeNormal;
+
+  /// The size between the normal and the largest one.
+  String get textSizeLarge;
+
+  /// The largest size, to read across a table.
+  String get textSizeLargest;
+
+  /// Shown in the size that is chosen: that of the newest translation.
+  String get textSizeExample;
+
+  /// The setting for light or dark colours.
+  String get themeTitle;
+
+  /// When light colours help.
+  String get themeHint;
+
+  /// The choice that follows the phone.
+  String get themePhone;
+
+  /// Always light colours.
+  String get themeLight;
+
+  /// Always dark colours.
+  String get themeDark;
 
   // Settings.
 
@@ -279,33 +399,11 @@ abstract class AppStrings {
 
   // Language packs.
 
-  /// What the conversation between [top] and [bottom] (their names) needs.
-  String neededFor(String top, String bottom);
-
   /// Every pack the conversation needs is installed.
   String get readyOffline;
 
-  /// [missing] of the [total] packs the conversation needs are missing,
-  /// [size] in all.
-  String packsToDownload(int missing, int total, String size);
-
-  /// Button of the packs that are all installed.
-  String get allInstalled;
-
-  /// Button that downloads the missing packs, [size] in all.
-  String downloadAll(String size);
-
-  /// Heading of the list of every pack.
-  String get allPacks;
-
   /// A pack that only phones with 6 GB of RAM or more use.
   String get phonesWithSixGb;
-
-  /// A pack is being unpacked.
-  String get extracting;
-
-  /// A pack is being downloaded, [percent] done.
-  String downloading(int percent);
 
   /// A pack is installed.
   String get installed;
@@ -358,6 +456,114 @@ abstract class AppStrings {
 
   /// The import has copied [size] so far.
   String copying(String size);
+
+  // The download of the languages (packs screen).
+
+  /// What a download is, before the first one.
+  String get downloadOnce;
+
+  /// Button that downloads what is missing, [size] in all.
+  String downloadSize(String size);
+
+  /// Button that goes on with an unfinished download; [size] is missing.
+  String continueDownload(String size);
+
+  /// Button that stops the download for now; what arrived is kept.
+  String get pauseDownload;
+
+  /// How much of the download arrived, such as "212 MB of 485 MB".
+  String downloadedOf(String done, String total);
+
+  /// The download takes about [minutes] more.
+  String minutesLeft(int minutes);
+
+  /// The download is nearly done.
+  String get underMinuteLeft;
+
+  /// The files that arrived are being checked or unpacked.
+  String get preparingFiles;
+
+  /// The connection dropped; the download goes on by itself.
+  String get waitingForNetwork;
+
+  /// The server is in trouble; the download tries again by itself.
+  String get waitingForServer;
+
+  /// A file arrived damaged and is fetched again.
+  String get waitingDamaged;
+
+  /// Button that tries again at once instead of waiting.
+  String get tryNow;
+
+  /// The download goes on when the person leaves the app.
+  String get otherAppsMeanwhile;
+
+  /// The download gave up: no usable answer from the server.
+  String get failedServer;
+
+  /// The download gave up: the server does not have a file.
+  String get failedUnavailable;
+
+  /// The download gave up: a file arrived damaged each time.
+  String get failedDamaged;
+
+  /// The storage of the phone filled up.
+  String get failedNoSpace;
+
+  /// The files could not be written on the phone.
+  String get failedStorage;
+
+  /// Title of the message that the phone lacks room for a download.
+  String get noSpaceTitle;
+
+  /// Body of that message: the download needs [needed] of free space and
+  /// [missing] of it is not free.
+  String noSpaceBody(String needed, String missing);
+
+  /// Button that leaves the packs for the conversation, once all is there.
+  String get startTalking;
+
+  /// What a speech recognizer does, as the name of a pack.
+  String get packListening;
+
+  /// The name of a pack that speaks.
+  String get packVoice;
+
+  /// The packs that translate.
+  String get packTranslation;
+
+  /// The name of a pack that writes punctuation.
+  String get packPunctuation;
+
+  /// The name of the pack that notices that somebody speaks.
+  String get packVoiceDetection;
+
+  /// The name of the pack that finds out which language is spoken.
+  String get packLanguageDetection;
+
+  /// Heading of the packs that serve every language.
+  String get packsForAll;
+
+  /// Heading of the parts of the download, their sizes and names.
+  String get details;
+
+  /// What is under [details].
+  String get detailsHint;
+
+  /// [size] of a language are on this phone.
+  String onThisPhone(String size);
+
+  /// Nothing of a language is on this phone.
+  String get notOnThisPhone;
+
+  /// Title of the notification while a download runs.
+  String get downloadingLanguages;
+
+  /// Why an import failed: the folder has no packs.
+  String get importNoPacks;
+
+  /// Why an import failed: the phone cannot choose a folder.
+  String get importNoPicker;
 
   // Linking two phones.
 
@@ -486,9 +692,6 @@ abstract class AppStrings {
 
   /// Automatic mode: adds a language that is spoken.
   String get addLanguage;
-
-  /// Packs screen: these packs are what the automatic mode needs.
-  String get neededForAutomatic;
 
   /// Automatic mode: stops translating what is said in [language].
   String removeLanguage(String language);

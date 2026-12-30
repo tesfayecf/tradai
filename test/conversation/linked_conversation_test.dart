@@ -110,7 +110,7 @@ void main() {
       () async {
         partner.partnerLanguage = 'xx';
         await link();
-        expect(controller.problem?.kind, ProblemKind.other);
+        expect(controller.problem?.kind, ProblemKind.partnerLanguage);
         expect(controller.problem?.message, contains('(xx)'));
         expect(audio.startCalls, 0);
       },
@@ -197,6 +197,18 @@ void main() {
       partner.emit(const PartnerHeard(0, failed: true));
       await settle();
       expect(controller.turns.single.status, TurnStatus.failed);
+    });
+
+    test('does not wait for a partner who left', () async {
+      await link();
+      await say('Good morning');
+      partner.emit(const PartnerSpeech(talking: true, level: -20));
+      await settle();
+      partner.emit(const PartnerGone());
+      await settle();
+      expect(controller.turns.single.status, TurnStatus.failed);
+      expect(controller.partnerTalking, isFalse);
+      expect(controller.busy, isEmpty);
     });
 
     test('a language change is told to the partner', () async {
@@ -295,6 +307,38 @@ void main() {
       speak.error(controller.turns.single.id, 'no voice');
       await settle();
       expect(partner.sent.last, 'heard 2  failed');
+    });
+
+    test('that comes again is answered again, not translated twice', () async {
+      await link();
+      const hola = PartnerFinal(5, 'Hola', language: 'es', level: -20);
+      partner.emit(hola);
+      await settle();
+      final id = controller.turns.single.id;
+      speak
+        ..sentence(id, 0, 'Hola', 'Hello')
+        ..done(id);
+      await settle();
+      expect(partner.sent.last, 'heard 5 Hello done');
+      partner.sent.clear();
+
+      // The answer was lost with the connection.
+      partner.emit(hola);
+      await settle();
+      expect(partner.sent, ['heard 5 Hello done']);
+      expect(controller.turns, hasLength(1));
+      expect(speak.requests, hasLength(1));
+    });
+
+    test('and was refused is refused again', () async {
+      await link();
+      const hallo = PartnerFinal(2, 'Hallo', language: 'xx', level: -20);
+      partner
+        ..emit(hallo)
+        ..emit(hallo);
+      await settle();
+      expect(partner.sent, ['heard 2  failed', 'heard 2  failed']);
+      expect(controller.turns, isEmpty);
     });
 
     test('a language this version does not know is refused', () async {

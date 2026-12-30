@@ -113,4 +113,20 @@ void main() {
     expect(cache.usedBytes, 0);
     expect(cache.contains('a'), isFalse);
   });
+
+  test('trim keeps what is in use and frees the rest', () {
+    final cache = ModelCache(100);
+    expect(cache.newest, isNull);
+    cache.obtain('a', 30, () => 'A', dispose);
+    cache.obtain('b', 30, () => 'B', dispose);
+    cache.obtain('c', 30, () => 'C', dispose);
+    expect(cache.newest, 'c');
+    cache.trim({'b', 'not there'});
+    expect(disposed, ['A', 'C']);
+    expect(cache.contains('b'), isTrue);
+    expect(cache.usedBytes, 30);
+    cache.trim(const {});
+    expect(cache.length, 0);
+    expect(cache.usedBytes, 0);
+  });
 }

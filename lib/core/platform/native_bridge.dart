@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../conversation/ports.dart';
@@ -120,11 +119,15 @@ class NativeBridge implements AudioPort, LinkDiscovery {
     EventChannel? import,
     EventChannel? link,
     EventChannel? route,
+    EventChannel? focus,
+    EventChannel? memory,
   }) : _method = method ?? const MethodChannel('tradai/native'),
        _mic = mic ?? const EventChannel('tradai/mic'),
        _import = import ?? const EventChannel('tradai/import'),
        _link = link ?? const EventChannel('tradai/link'),
-       _route = route ?? const EventChannel('tradai/route');
+       _route = route ?? const EventChannel('tradai/route'),
+       _focus = focus ?? const EventChannel('tradai/focus'),
+       _memory = memory ?? const EventChannel('tradai/memory');
 
   /// The bridge used by the app.
   static final NativeBridge instance = NativeBridge();
@@ -134,12 +137,26 @@ class NativeBridge implements AudioPort, LinkDiscovery {
   final EventChannel _import;
   final EventChannel _link;
   final EventChannel _route;
+  final EventChannel _focus;
+  final EventChannel _memory;
 
   /// Asks for the microphone (and notification) permission and returns whether the microphone is
   /// allowed.
   @override
   Future<bool> ensureMicPermission() async =>
       await _method.invokeMethod<bool>('ensureMicPermission') ?? false;
+
+  @override
+  Future<bool> microphoneRefusedForGood() async =>
+      await _method.invokeMethod<bool>('microphoneRefusedForGood') ?? false;
+
+  @override
+  Future<void> openAppSettings() =>
+      _method.invokeMethod<void>('openAppSettings');
+
+  /// Low memory, as Android reports it or `MemoryWatch.kt` finds out.
+  @override
+  Stream<void> get lowMemory => _memory.receiveBroadcastStream();
 
   /// Whether the network the app's traffic uses (the one the process is bound
   /// to while the link screen is open, else the default one) is metered.
@@ -155,6 +172,68 @@ class NativeBridge implements AudioPort, LinkDiscovery {
       };
     } on Object {
       return NetworkCost.unknown;
+    }
+  }
+
+  /// Free bytes where the language packs are kept, or null when the phone does
+  /// not say. Never throws, for the same reason as [networkCost].
+  Future<int?> freeBytes() async {
+    try {
+      return await _method.invokeMethod<int>('freeBytes');
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Whether the running download goes on when the app leaves the screen: the
+  /// system accepted the service of [showDownload].
+  ValueListenable<bool> get downloadInBackground => _downloadInBackground;
+  final ValueNotifier<bool> _downloadInBackground = ValueNotifier(false);
+  bool _downloadShown = false;
+
+  /// Shows a running download in a notification, whose foreground service keeps
+  /// the app alive in the background; called again it changes the
+  /// notification. [percent] is how much is done, and [active] is false while
+  /// the download only waits for a connection.
+  ///
+  /// Never throws: without the service a download still runs while the app is
+  /// open.
+  Future<void> showDownload({
+    required String title,
+    required String text,
+    required int percent,
+    required bool active,
+  }) async {
+    _downloadShown = true;
+    bool accepted;
+    try {
+      accepted =
+          await _method.invokeMethod<bool>('showDownload', {
+            'title': title,
+            'text': text,
+            'percent': percent,
+            'active': active,
+          }) ??
+          false;
+    } on Object {
+      accepted = false;
+    }
+    // The answer may come after the end.
+    _downloadInBackground.value = accepted && _downloadShown;
+  }
+
+  /// The download ended. With a [title] and a [text] a notification stays
+  /// that says how, for a person who left the app. Never throws.
+  Future<void> endDownload({String? title, String? text}) async {
+    _downloadShown = false;
+    _downloadInBackground.value = false;
+    try {
+      await _method.invokeMethod<void>('endDownload', {
+        'title': title,
+        'text': text,
+      });
+    } on Object {
+      // Nothing was shown.
     }
   }
 
@@ -179,6 +258,30 @@ class NativeBridge implements AudioPort, LinkDiscovery {
   /// Stops microphone capture and the foreground service.
   @override
   Future<void> stopCapture() => _method.invokeMethod<void>('stopCapture');
+
+  /// Stops microphone capture and keeps the foreground service, so capture can go on from the
+  /// background.
+  @override
+  Future<void> pauseCapture() => _method.invokeMethod<void>('pauseCapture');
+
+  /// Asks for audio focus (see `AudioFocus.kt`).
+  @override
+  Future<AudioFocus> requestFocus() async =>
+      _audioFocus(await _method.invokeMethod<String>('requestAudioFocus'));
+
+  @override
+  Future<void> abandonFocus() =>
+      _method.invokeMethod<void>('abandonAudioFocus');
+
+  @override
+  Stream<AudioFocus> get focusChanges =>
+      _focus.receiveBroadcastStream().map(_audioFocus);
+
+  static AudioFocus _audioFocus(Object? name) => switch (name) {
+    'paused' => AudioFocus.paused,
+    'lost' => AudioFocus.lost,
+    _ => AudioFocus.held,
+  };
 
   /// Plays [samples] at [sampleRate] and completes when playback ends.
   ///
@@ -210,7 +313,9 @@ class NativeBridge implements AudioPort, LinkDiscovery {
   ///
   /// Completes with null when the user cancels the picker. Progress arrives on [importProgress]
   /// meanwhile. Throws a [PlatformException] with code `IMPORT_PENDING` when an import is already
-  /// running and `IMPORT_FAILED` when copying fails.
+  /// running, `IMPORT_NO_PICKER` when the phone cannot choose a folder, `IMPORT_NO_PACKS` when the
+  /// folder has no packs, `IMPORT_NO_SPACE` when the phone is full and `IMPORT_FAILED` when copying
+  /// fails for another reason.
   Future<ImportResult?> importPacks() async {
     final map = await _method.invokeMapMethod<Object?, Object?>('importPacks');
     return map == null ? null : ImportResult.fromMap(map);

@@ -29,8 +29,8 @@ translation of what the other says, but does not hear it.
 
 ## Two phones
 
-Each person can also use their own phone, with headphones. On both phones, tap the button with two
-people between the halves; the phones must be on the same Wi-Fi network, or one joins the other's
+Each person can also use their own phone, with headphones. On both phones, open the menu between the
+halves and choose "Connect to another phone"; the phones must be on the same Wi-Fi network, or one joins the other's
 hotspot, which works anywhere without internet. Both people check that their phones show the same
 six digits. Then each phone listens to its own person, and the other person hears the translation
 in their headphones in their own language and can talk at the same time. The phones talk to each
@@ -39,7 +39,7 @@ other directly and encrypted; nothing goes through the internet
 
 ## Automatic translation
 
-With the ear button between the halves nobody has to press a button for each turn. Choose up to three
+With "Automatic translation" in the same menu nobody has to press a button for each turn. Choose up to three
 languages and what each is translated into (Spanish into English, English into Spanish, French into
 English), tap the microphone once and speak one at a time: the app finds out which of the languages it
 hears and says the translation. It tells you when it hears a language that is not in your list. A
@@ -60,9 +60,11 @@ the microphone while it speaks, except with headphones, on a linked phone or in 
 ## Language packs
 
 Models are not in the app; they are downloaded once per language from the packs screen (about
-530 MB for English and Spanish, up to 910 MB for the largest pair, Slovak and Ukrainian; the Nemotron recognizer that phones
-with 6 GB of RAM or more can use is another 475 MB). A download of 50 MB or more on mobile data asks for
-confirmation first and recommends Wi-Fi; packs an older version left on the phone, which nothing uses
+485 MB for English and Spanish, up to 735 MB for the largest pair, Slovak and Ukrainian; the Nemotron recognizer that phones
+with 6 GB of RAM or more can use is another 475 MB). One button downloads what the two languages need. The app checks
+first that the phone has room for it, goes on by itself after a dropped connection and while you use other apps, and
+checks the SHA-256 of every file.
+A download of 50 MB or more on mobile data asks for confirmation first and recommends Wi-Fi; packs an older version left on the phone, which nothing uses
 any more, are listed under "No longer used" on the packs screen and can be deleted there. On a phone without internet, prepare them on a computer, copy the
 folder to the phone (USB file transfer, for example into `Download/`) and import it in the app with
 Language packs → Import from a folder:

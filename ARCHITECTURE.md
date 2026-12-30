@@ -88,7 +88,8 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
 - **Speech synthesis:** sherpa-onnx `OfflineTts` with Piper VITS voices (fp32 files for English,
   Spanish and Catalan, [decision 0017](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)); text is converted to phonemes
   with `piper_phonemize` (espeak-ng)
-  ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)). Most languages have a
+  ([decision 0007](_agents/decisions/0007-piper-voices-and-gpl-licence.md)), whose data `EspeakData` copies out of
+  the assets behind the first screen ([decision 0052](_agents/decisions/0052-the-phonemizers-data-copied-by-our-own-code.md)). Most languages have a
   female and a male voice, chosen in the settings (`AppSettings.voice`, `Catalog.voiceFor`; Spanish's
   male voice is a speaker of the `sharvard` pack;
   [decision 0023](_agents/decisions/0023-a-female-and-a-male-voice-for-each-language.md)). Slovak,
@@ -124,6 +125,27 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
   pauses; the translation is split into sentences and each is synthesized and played as soon as it
   is ready, while the next one is synthesized.
 
+## When something goes wrong
+
+The conversation must not stay stuck and must not lose what was said, whatever overlaps or fails.
+
+- **The last wish wins.** `ConversationController._listenTo` is the one way to listening; a later call, a stop or a
+  failure ends an earlier one that still waits. `Microphone` runs one change of the recorder at a time towards what the phase says,
+  `EngineSlot` holds one engine of each kind, and linking and the automatic mode change one after the other (`_changeMode`).
+- **Interruptions** ([decision 0050](_agents/decisions/0050-audio-focus-and-interruptions.md)). The app holds Android's audio focus while
+  it listens or speaks (`SoundFocus`, `AudioFocus.kt`). A call or an alarm pauses the conversation (`interrupted`), which goes on by
+  itself; the sentence that was cut off is played again. Another app that takes the sound for good stops it, and it says so.
+- **Failed parts** ([decision 0051](_agents/decisions/0051-a-failed-isolate-starts-again-and-low-memory.md)). A recorder that stops is
+  started again, once in ten seconds. An isolate that dies is started again, once until it works; the caption that was on screen counts as
+  said, and turns in flight are asked again from the sentence they were at.
+- **Low memory** frees the models the current side does not use (`MemoryWatch.kt`, `ModelCache.trim`).
+- **Problems are typed** (`ProblemKind`, `LinkProblem`): `lib/ui/problem_text.dart` says them in the person's language, and the original text
+  goes to the log (`logProblem`), never what people said. `problem` keeps the phone from listening until the next start; `lastProblem` does not.
+- **Tests with random events.** `test/conversation/random_events_test.dart` and `test/link/random_link_test.dart` throw random sequences of
+  taps, speech, failures, calls and lost links at a simulated phone and at simulated phones on a simulated network, on a clock of their own
+  (`test/support/virtual_time.dart`), and check rules such as "the microphone is on exactly while the phone listens". A failure prints its seed and the
+  shortest sequence that still fails.
+
 ## Two linked phones
 
 Two people can each use their own phone
@@ -141,7 +163,9 @@ screen (`lib/ui/link_screen.dart`) starts the `LinkService` (`lib/link/link_serv
   and confirm it; until both have, nothing else passes. Frames are length-prefixed (`frames.dart`)
   and every message is sealed with ChaCha20-Poly1305 (`crypto/`), one key per direction with a
   counter nonce. Pings detect a silent network; after a drop the caller redials with a resume
-  ticket for up to a minute, without a new code, while messages wait in an outbox. Two phones
+  ticket for up to a minute, without a new code, while messages wait in an outbox. Final texts the other
+  phone has not answered are sent again, as those sent before the silence was noticed are lost; a phone
+  that knows one already only repeats its answer. Two phones
   calling each other at once keep the call of the phone with the smaller id.
 - **Carries text** (`session_messages.dart`): the person's language (`profile`), whether they are
   talking and how loud (`speech`), whether the phone plays a translation on its loudspeaker
@@ -205,6 +229,7 @@ caches, and a recognizer that does not fit is loaded when its language is spoken
 | Android `CaptureService` (Kotlin) | Foreground service of type `microphone` that keeps the process alive while capturing |
 | Android `LocalLink` (Kotlin) | DNS-SD announcing and browsing (`NsdManager`), the Wi-Fi gateway, the Wi-Fi lock and network binding while linking |
 | Android `AudioRoutes` (Kotlin) | Whether headphones are connected; stops the clip when they go away |
+| Android `AudioFocus`, `MemoryWatch`, `MicPermission` (Kotlin) | Who has the phone's sound; whether memory runs low; whether the microphone was refused for good, and the way to the phone's settings |
 | Main isolate (Dart) | UI, `ConversationController`, `LinkService` and its sockets, the platform bridge, downloads, espeak-ng data extraction |
 | Listen isolate (Dart) | VAD + ASR, streaming or offline (sherpa-onnx); language identification in the automatic mode (ONNX Runtime via FFI) |
 | Speak isolate (Dart) | Translation (ONNX Runtime via FFI) + phonemizer + TTS (sherpa-onnx) |
@@ -224,7 +249,9 @@ offered only on the high tier. The split is a default: `DeviceTier.budgetsFor` g
 isolate what the chosen pair's recognizers and punctuation model need (`Catalog.memoryNeeds`) as long
 as the speak isolate keeps room for the larger of its two directions (`Catalog.directionNeed`: the
 route's translation models and the target's voice), and the controller sends the result with
-`setBudget` to both workers when the pair changes. The recognizers come first because nothing can load
+`setBudget` to both workers when the pair changes. Some models are loaded before they are needed: what the
+person at the bottom needs while nothing happens, and the recognizer of who answers while the app speaks, if
+it fits beside the current one ([decision 0059](_agents/decisions/0059-models-loaded-before-the-first-tap-and-the-answer.md)). The recognizers come first because nothing can load
 one ahead of the speech it must hear, while the speak isolate loads a direction's models while its
 speaker talks ([decision 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)). The
 larger direction always fits, even when that takes the listen isolate below its fixed share: a
@@ -244,16 +271,16 @@ English–German among them, keep one translation direction at a time.
 | `lib/main.dart`, `lib/app/` | Entry point, `MaterialApp`, theme, startup, `AppServices` (device tier, budgets, stores), what the licences screen adds to the Dart packages (`licences.dart`; `sherpa_onnx_notices.dart` for the code inside sherpa-onnx; ONNX Runtime's notices are the asset `assets/licences/onnxruntime-third-party-notices.txt`) |
 | `lib/conversation/` | `ConversationController`, turns, and the ports it depends on (`AudioPort`, `ListenEngine`, `SpeakEngine`, `PartnerLink` for the other phone) with adapters to the workers; the cross-talk guard |
 | `lib/link/` | The link between two phones: `LinkService`, `LinkConnection`, handshake, frames, session messages, the discovery port, addresses, and `crypto/` (SHA-256, HKDF, X25519, ChaCha20-Poly1305) |
-| `lib/core/platform/` | `NativeBridge`: method channel `tradai/native`, event channels `tradai/mic`, `tradai/import`, `tradai/link` and `tradai/route` |
+| `lib/core/platform/` | `NativeBridge`: method channel `tradai/native`, event channels `tradai/mic`, `tradai/import`, `tradai/link`, `tradai/route`, `tradai/focus` and `tradai/memory` |
 | `lib/core/ort/` | Minimal ONNX Runtime C API bindings (`dart:ffi`) and a `OrtSessionRunner` |
 | `lib/core/storage/` | Settings as a JSON file; app directories |
-| `lib/core/download/` | Resumable HTTP download (`dart:io`) and `.tar.bz2` extraction |
-| `lib/catalog/` | Languages, model packs (URLs, sizes, files), installed-pack store |
+| `lib/core/download/` | HTTP download (`dart:io`) that resumes, retries and checks the SHA-256, and `.tar.bz2` extraction |
+| `lib/catalog/` | Languages, model packs (URLs, sizes, files, SHA-256), installer, store of installed packs and the running download |
 | `lib/pipeline/translation/` | SentencePiece tokenizer, Marian ONNX translator (cached greedy decoding), pivot router |
 | `lib/pipeline/punctuation/` | `Punctuator` (punctuation, capitals and sentence boundaries) |
 | `lib/pipeline/` | Utterance segmenter, recognizers (streaming and offline), synthesizer, LRU model cache, sentence splitter, isolate workers |
-| `lib/ui/` | Conversation screen, speaker panel (turns as chat bubbles; the language choice opens inside the panel so it rotates with it), the conversation view and microphone button they share with the link screen, link screen, packs screen, settings and licences. `lib/ui/strings/`: the interface texts in each language ([decision 0030](_agents/decisions/0030-the-interface-in-the-languages-of-the-app.md)) |
-| `android/app/src/main/kotlin/com/tradai/tradai/` | `MainActivity`, `TradaiAudio`, `CaptureService`, `PackImporter`, `LocalLink`, `AudioRoutes` |
+| `lib/ui/` | Conversation screen, speaker panel (the language choice opens inside the panel so it rotates with it), the conversation view, its list (`conversation_list.dart`: the newest turn whole, no line cut in half; [decision 0047](_agents/decisions/0047-a-conversation-screen-read-from-across-the-table.md)) and the microphone button they share with the link and automatic screens, link screen, packs screen, settings and licences. `lib/ui/strings/`: the interface texts in each language ([decision 0030](_agents/decisions/0030-the-interface-in-the-languages-of-the-app.md)) |
+| `android/app/src/main/kotlin/com/tradai/tradai/` | `MainActivity`, `TradaiAudio`, `CaptureService`, `DownloadService`, `PackImporter`, `LocalLink`, `AudioRoutes`, `AudioFocus`, `MemoryWatch`, `MicPermission` |
 | `test/` | Unit tests (pure Dart) and opt-in model tests that need downloaded models |
 | `tool/` | `fetch_packs.dart` (install packs on a computer, then copy them to the phone), `model_tests.sh`, `opus_mt/` (export of our Opus-MT models and the Python reference of the translation tests) |
 
@@ -262,7 +289,24 @@ English–German among them, keep one translation direction at a time.
 Packs live in the app-specific external files directory
 (`/sdcard/Android/data/com.tradai.tradai/files/packs/<pack-id>/`, the `packsDir` of `deviceInfo`). A
 pack is installed when its folder holds the `.installed` marker written after a verified download
-and extraction. The catalog with exact URLs and file names is `lib/catalog/catalog.dart`.
+and extraction. The catalog with exact URLs and file names is `lib/catalog/catalog.dart`, the SHA-256
+of each file `lib/catalog/digests.dart` (written by `tool/pack_digests.dart`).
+
+`downloadFile` (`lib/core/download/downloader.dart`) resumes with HTTP ranges, compares the whole file
+with its SHA-256 once, in an isolate, and tries again by itself: without end and with growing pauses
+when the connection drops, a few times when the server is in trouble or a file is damaged, never when
+that cannot help. `PackInstaller` installs one pack and knows what a download still takes
+(`needs`: bytes to fetch and the free space at the worst moment); `PackStore` runs one download of
+several packs and tells the interface its stage, fraction, time left and typed failure
+([decision 0048](_agents/decisions/0048-downloads-that-check-themselves-and-go-on.md)). The packs
+screen shows the languages with one button and one bar, and every pack under "Details"
+(`packs_details.dart`, names in `pack_names.dart`). Before a download it compares the free space
+(`NativeBridge.freeBytes`) with what is needed.
+
+While a download runs, `BackgroundDownload` (`lib/ui/background_download.dart`) shows it in a
+notification through `DownloadService.kt`, a foreground service of type `dataSync` that keeps the
+app's process and network alive in the background; the download itself stays in Dart
+([decision 0049](_agents/decisions/0049-downloads-go-on-in-the-background.md)).
 
 Before a download of 50 MB or more started from the packs screen, the app asks the platform whether
 the network its traffic uses (the one the process is bound to, else the default) is metered
@@ -300,4 +344,6 @@ and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tes
 0037 an automatic mode that finds out the language, 0038 its language identifier trained further, 0039 silence around every offline decode,
 0040 base translation models without the words they never use, 0041 Dutch, Ukrainian and Italian recognizers trained further,
 0042 translation models trained further, 0043 Spanish ↔ English trained further at the same size,
-0044 recognizers trained with people talking behind the speaker, 0045 German ↔ English with three of the six decoder layers, 0055 a German recognizer that rehearses what it knew, 0056 a Spanish recognizer from the version under CC BY 4.0.
+0044 recognizers trained with people talking behind the speaker, 0045 German ↔ English with three of the six decoder layers,
+0050 audio focus and interruptions, 0051 a failed isolate starts again and unused models go when memory is low,
+0055 a German recognizer that rehearses what it knew, 0056 a Spanish recognizer from the version under CC BY 4.0.

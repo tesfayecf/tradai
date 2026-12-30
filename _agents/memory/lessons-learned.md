@@ -143,6 +143,22 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
   versions at the same time and then with the cores swapped. A suspended laptop spoils any wait
   measured across it: check `journalctl -g Suspending` for the run's time
   ([decision 0036](../decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)).
+- **A folder that exists is not a folder that is complete (2026-12-27).** `extractEspeakNgData` of
+  `piper_phonemize` skips the copy when its folder exists, so a first start that was interrupted left the
+  voices without their data for good. Write to a temporary name and rename at the end
+  ([decision 0052](../decisions/0052-the-phonemizers-data-copied-by-our-own-code.md)).
+- **Closing a stream nobody listened to never finishes (2026-12-27).** The future of `StreamController.close()` completes when the listener got
+  the end; without a listener it never does. `await events.close()` in the workers' `spawn` and `dispose` made a missing native library
+  prepare for ever instead of failing, and hung a benchmark for three hours. Do not await it (`unawaited`), and give code that waits for
+  another part a limit.
+- **A finished future can hang a widget test (2026-12-27).** `Future.value()` kept in a field that is created in `setUp` belongs to the real
+  zone; awaiting it inside `testWidgets` waits for ever, like the cancelled subscription above. Keep null until there is something to
+  wait for (`EngineSlot`, `LinkService`).
+- **An isolate that ends leaves its models behind (2026-12-27).** They are native memory; only the Dart heap goes with the isolate. Free them
+  before the error leaves the isolate, or its successor loads a second copy ([decision 0051](../decisions/0051-a-failed-isolate-starts-again-and-low-memory.md)).
+- **Check that a random test can fail (2026-12-27).** Run it against the code before the fix. The link's found the restart that a late stop undid in
+  every seed, which hid the lost messages: those needed a test of their own. A simulated phone is only as good as its order of events: replies
+  and events of an isolate or of Android reach Dart one by one, never several in one turn.
 - **A word on its own is not a sentence to a translation model (2026-12-27).** Base Opus-MT models answered bare
   lower-case words with memorized scraps of tables: Slovak "no" → "4." in Spanish, "neho" → "< 0.001" in English. The Catalan
   models wrote "Ò" as `<0xC3><0x92>` in one sentence in a hundred. Neither showed in chrF or BLEU, which hide one odd
@@ -152,5 +168,5 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
   points worse ("right" → "Bien." instead of "derecho", "entre" → "Come in." instead of "between"); against what people
   meant when they wrote one word as a whole sentence (Tatoeba) it was 7 chrF points better.
 - **A size does not tell a spliced file from a whole one (2026-12-27).** A partial download of an older version was continued
-  with the bytes of the new one and passed the size check. The name of a partial file now holds the size it belongs to
-  (`downloadFile`).
+  with the bytes of the new one and passed the size check. Every download is now checked against its SHA-256
+  ([decision 0048](../decisions/0048-downloads-that-check-themselves-and-go-on.md)).

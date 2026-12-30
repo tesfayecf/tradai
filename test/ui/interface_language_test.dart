@@ -59,8 +59,8 @@ void main() {
   ) async {
     await startApp(tester, locale: const Locale('es', 'ES'));
 
-    expect(find.byTooltip('Ajustes'), findsOneWidget);
-    expect(find.byTooltip('Settings'), findsNothing);
+    expect(find.byTooltip('Intercambiar idiomas'), findsOneWidget);
+    expect(find.byTooltip('Swap languages'), findsNothing);
     // The panels keep speaking their own language.
     expect(find.text('Toca para hablar'), findsOneWidget);
     expect(find.text('Tap to speak'), findsOneWidget);
@@ -69,21 +69,21 @@ void main() {
   testWidgets('the interface is English on any other phone', (tester) async {
     await startApp(tester, locale: const Locale('ja', 'JP'));
 
-    expect(find.byTooltip('Settings'), findsOneWidget);
-    expect(find.byTooltip('Ajustes'), findsNothing);
+    expect(find.byTooltip('Swap languages'), findsOneWidget);
+    expect(find.byTooltip('Intercambiar idiomas'), findsNothing);
   });
 
   testWidgets('the interface changes with the language of the phone', (
     tester,
   ) async {
     await startApp(tester, locale: const Locale('en', 'US'));
-    expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(find.byTooltip('Swap languages'), findsOneWidget);
 
     tester.platformDispatcher.localeTestValue = const Locale('fr', 'FR');
     await tester.pump();
 
-    expect(find.byTooltip('Réglages'), findsOneWidget);
-    expect(find.byTooltip('Settings'), findsNothing);
+    expect(find.byTooltip('Inverser les langues'), findsOneWidget);
+    expect(find.byTooltip('Swap languages'), findsNothing);
   });
 
   testWidgets('a language chosen in the settings overrides the phone', (
@@ -91,14 +91,16 @@ void main() {
   ) async {
     await startApp(tester, locale: const Locale('es'), setting: 'sk');
 
-    expect(find.byTooltip('Nastavenia'), findsOneWidget);
-    expect(find.byTooltip('Ajustes'), findsNothing);
+    expect(find.byTooltip('Vymeniť jazyky'), findsOneWidget);
+    expect(find.byTooltip('Intercambiar idiomas'), findsNothing);
   });
 
   testWidgets('choosing the interface language in the settings changes the '
       'screen at once', (tester) async {
     await startApp(tester, locale: const Locale('en', 'US'));
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
 
     expect(find.text('Interface language'), findsOneWidget);

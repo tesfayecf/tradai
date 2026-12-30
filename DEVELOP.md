@@ -32,7 +32,7 @@ flutter build apk --release --split-per-abi   # build/app/outputs/flutter-apk/ap
 Install packs from the app's packs screen, or import them from a folder (see [`README.md`](README.md#language-packs)).
 
 To try two linked phones, install the app on two phones on the same Wi-Fi network (or one on the
-other's hotspot) and tap the button with two people on both. Each phone needs the packs for its
+other's hotspot) and choose "Connect to another phone" in the menu of both. Each phone needs the packs for its
 own person's language and the translation from the other person's; the link screen offers them.
 
 With one phone, a computer on the same network can play the other phone, without models: it sends
@@ -177,6 +177,14 @@ the cold load of the pair. It needs the native libraries as `tool/model_tests.sh
 
 ```bash
 dart run tool/bench/speak_latency.dart models/tradai-packs en es sentences.txt 20   # one sentence per line
+```
+
+`first_tap.dart` measures what the first tap on the microphone and the first change of speaker wait for: starting
+the isolates and loading each model of a pair, one line each, and the same taps with the recognizers loaded
+ahead. It needs the same libraries:
+
+```bash
+dart run tool/bench/first_tap.dart models/tradai-packs en es 3   # medians of three runs
 ```
 
 ### Training runs
@@ -392,7 +400,9 @@ Dutch, Russian and Ukrainian in `asr-3`, the encoders quantized again in `asr-4`
 Italian once more, with people talking behind the speaker ([decision 0044](_agents/decisions/0044-recognizers-trained-with-people-talking-behind.md)), in `asr-6`, and German and Spanish
 ([decision 0055](_agents/decisions/0055-a-german-recognizer-that-rehearses-what-it-knew.md), [0056](_agents/decisions/0056-a-spanish-recognizer-from-the-version-under-cc-by.md)) in `asr-7`. That is
 what the catalog downloads; put their sizes in the catalog. A release's assets never change once an
-app version uses them, so a new export goes into a new release.
+app version uses them (each app checks the SHA-256 it was built with), so a new export goes into a new release.
+Write its digests with `dart run tool/pack_digests.dart --staged models/release/<release>.sha256`, and
+compare them once it is published with `dart run tool/pack_digests.dart --check`.
 Attach the licence files to the release too (see "Licence files of our releases").
 
 ### Licence files of our releases
@@ -487,11 +497,14 @@ SHOTS=build/shots flutter test test/screens_preview_test.dart   # the folder mus
 ```
 
 `SHOTS_LANGUAGE=de` (or another language code) renders the interface in that language, to check
-that its texts fit. `SHOTS_SIZE=400x860` sets the screen size in dp and `SHOTS_SCALE=3` the pixels
-per dp; `SHOTS_FALLBACK_FONT` names a font file for the glyphs Roboto lacks, such as arrows; and
-`SHOTS_PLAIN_NAMES=1` leaves out the product names of other companies, for images that are published.
-The images of the Google Play listing are made from these screens
-([`store/README.md`](store/README.md)).
+that its texts fit. `SHOTS_SIZE=320x568` sets the screen size in dp (a small phone here),
+`SHOTS_TEXT=2` shows text at 200 %, `SHOTS_THEME=light` uses light colours and `SHOTS_SCALE=3` sets
+the pixels per dp; `SHOTS_FALLBACK_FONT` names a font file for the glyphs Roboto lacks, such as
+arrows; and `SHOTS_PLAIN_NAMES=1` leaves out the product names of other companies, for images that
+are published. The images of the Google Play listing are made from these screens
+([`store/README.md`](store/README.md)). `test/ui/fits*_test.dart` checks on every run that nothing
+overflows on a small phone in any language, at 100 and 200 %, and that whatever can be tapped has a
+name and 48 dp; the pictures show what a test cannot judge.
 
 ## Common tasks
 

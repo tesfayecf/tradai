@@ -57,15 +57,30 @@ tap() { # tap LABEL-REGEX [first|last]: taps an element whose whole label matche
   exit 1
 }
 
-count() { ui | cut -d'|' -f1 | grep -ciE "$1" || true; }
+# turns_after NUMBER: the texts of the turns on screen said after turn NUMBER, one
+# "number|text" per line, oldest first. Every turn is one element with the resource
+# id turn-<number> (lib/ui/conversation_view.dart) and both of its languages in the
+# label; the newest is always on screen, earlier ones may have scrolled away.
+turns_after() {
+  "$emu" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  "$emu" shell cat /sdcard/ui.xml | grep -oE '<node [^>]*resource-id="turn-[0-9]+"[^>]*>' |
+    sed -E 's/.* resource-id="turn-([0-9]+)".* content-desc="([^"]*)".*/\1|\2/' |
+    sort -t'|' -k1,1n | awk -F'|' -v after="$1" '$1 > after' || true
+}
+
+# The names of the microphone button, which are in the language of its half:
+# Spanish, English, Catalan and Slovak, the languages of this test.
+mic_start="Empezar a escuchar|Start listening|Comença a escoltar|Začať počúvať"
+mic_stop="Dejar de escuchar|Stop listening|Deixa d(&apos;|')escoltar|Prestať počúvať"
+mic_finish="Terminar de hablar|Finish speaking|Acaba de parlar|Dokončiť hovorenie"
 
 # listening_side: prints first (top) or last (bottom) for the side that listens
 # now, or nothing. The top half is rotated, so its button is higher on screen.
 listening_side() {
   local screen on off
   screen=$(ui)
-  on=$(grep -E '^(Stop listening|Finish speaking)\|' <<<"$screen" | head -1 | cut -d'|' -f3)
-  off=$(grep -E '^Start listening\|' <<<"$screen" | head -1 | cut -d'|' -f3)
+  on=$(grep -E "^($mic_stop|$mic_finish)\|" <<<"$screen" | head -1 | cut -d'|' -f3)
+  off=$(grep -E "^($mic_start)\|" <<<"$screen" | head -1 | cut -d'|' -f3)
   [ -n "$on" ] && [ -n "$off" ] || return 0
   if [ "$on" -lt "$off" ]; then echo first; else echo last; fi
 }
@@ -85,8 +100,9 @@ turn() {
   local name=$1 side=$2 wav=$3 expect=$4 before other
   echo "Turn: $name"
   [ "$side" = first ] && other=last || other=first
-  before=$(count "$expect")
-  if [ "$(listening_side)" != "$side" ]; then tap "Start listening" "$side"; fi
+  before=$(turns_after -1 | tail -1 | cut -d'|' -f1)
+  before=${before:--1}
+  if [ "$(listening_side)" != "$side" ]; then tap "$mic_start" "$side"; fi
   wait_listening "$side" 60 || fail "the $side half does not listen"
   sleep 1
   "$emu" record 30 "$out/$name.wav" &
@@ -95,12 +111,13 @@ turn() {
   "$emu" mic "$wav"
   local found=""
   for _ in $(seq 1 45); do
-    if [ "$(count "$expect")" -gt "$before" ]; then found=1; break; fi
+    found=$(turns_after "$before" | cut -d'|' -f2 | grep -iE "$expect" | head -1 || true)
+    [ -n "$found" ] && break
     sleep 1
   done
   "$emu" screenshot "$out/$name.png"
   if [ -n "$found" ]; then
-    pass "translation matches /$expect/: $(ui | cut -d'|' -f1 | grep -iE "$expect" | tail -1 | tr '\n' ' ')"
+    pass "translation matches /$expect/: $found"
   else
     fail "no translation matching /$expect/ (screen: $out/$name.png)"
   fi
@@ -140,7 +157,7 @@ turn en-es last "$speech/en.wav" 'estaci[oó]n'
 turn es-en first "$speech/es.wav" 'station'
 
 echo "Switching to Catalan (top) and Slovak (bottom)"
-tap 'Stop listening' "$(listening_side)"
+tap "$mic_stop" "$(listening_side)"
 sleep 1
 tap 'Español' first
 tap 'Català' first

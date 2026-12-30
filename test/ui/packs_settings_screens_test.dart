@@ -3,20 +3,25 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tradai/catalog/catalog.dart' show VoiceGender;
 import 'package:material_ui/material_ui.dart';
 import 'package:tradai/app/licences.dart';
 import 'package:tradai/app/services.dart';
+import 'package:tradai/catalog/catalog.dart';
+import 'package:tradai/catalog/pack_store.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
 import 'package:tradai/core/platform/native_bridge.dart';
 import 'package:tradai/core/storage/settings_store.dart';
 import 'package:tradai/link/link_service.dart';
-import 'package:tradai/ui/download_advice.dart' show largeDownloadBytes;
+import 'package:tradai/ui/download_advice.dart';
+import 'package:tradai/ui/download_texts.dart';
+import 'package:tradai/ui/pack_names.dart' show languageOfPack;
 import 'package:tradai/ui/packs_screen.dart';
 import 'package:tradai/ui/settings_screen.dart';
+import 'package:tradai/ui/strings/app_strings.dart';
 
 import '../conversation/fakes.dart';
 import '../link/fakes.dart' show FakeDiscovery, FakeNetwork;
+import 'fake_packs.dart';
 
 Finder nemotronSwitch() => find.ancestor(
   of: find.textContaining('Nemotron'),
@@ -70,19 +75,289 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
-  testWidgets('packs screen lists the needed packs and the path', (
-    tester,
-  ) async {
-    await setUpServices(tester, DeviceTier.standard);
-    await pumpScreen(tester, const PacksScreen());
+  group('what the conversation needs', () {
+    const channel = MethodChannel('tradai/native');
 
-    expect(find.text('Language packs'), findsOneWidget);
-    expect(find.text('Needed for Spanish ↔ English'), findsOneWidget);
-    expect(find.text('Installed'), findsWidgets);
-    expect(find.text('All installed'), findsOneWidget);
-    expect(find.textContaining('tool/fetch_packs.dart'), findsOneWidget);
-    expect(find.textContaining('adb'), findsNothing);
-    expect(find.text('Import from a folder'), findsOneWidget);
+    /// Answers the phone's questions; [replies] by method.
+    void mockPhone(WidgetTester tester, Map<String, Object?> replies) {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async => replies[call.method],
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
+    }
+
+    /// Services whose packs are not installed, with a download to steer.
+    Future<FakePackStore> setUpMissing(WidgetTester tester) async {
+      late FakePackStore packs;
+      await tester.runAsync(() async {
+        dir = Directory.systemTemp.createTempSync('tradai_screens_test');
+        final settings = await settingsStoreIn(dir.path);
+        packs = FakePackStore('${dir.path}/packs');
+        await packs.load();
+        services = AppServices(
+          tier: DeviceTier.standard,
+          totalRamBytes: 4 * 1024 * 1024 * 1024,
+          packsDir: '${dir.path}/packs',
+          settings: settings,
+          packs: packs,
+          controller: ConversationController(
+            settings: settings,
+            packs: packs,
+            audio: FakeAudio(),
+            listenFactory: (_) async => FakeListen(),
+            speakFactory: () async => FakeSpeak(),
+          ),
+          link: LinkService(discovery: FakeDiscovery(FakeNetwork())),
+        );
+      });
+      return packs;
+    }
+
+    testWidgets('is said in plain words, without names of models', (
+      tester,
+    ) async {
+      await setUpMissing(tester);
+      await pumpScreen(tester, const PacksScreen());
+
+      expect(find.text('Language packs'), findsOneWidget);
+      expect(find.text('Spanish ↔ English'), findsOneWidget);
+      expect(find.text('Spanish'), findsOneWidget);
+      expect(find.text('English'), findsOneWidget);
+      expect(find.text('Listening · Voice'), findsNWidgets(2));
+      expect(find.text('Translation'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsNothing);
+      expect(find.text('Download (515 MB)'), findsOneWidget);
+      expect(find.textContaining('Silero'), findsNothing);
+      expect(find.textContaining('asr-'), findsNothing);
+      // The way without internet stays in sight, its help one tap away.
+      expect(find.text('Import from a folder'), findsOneWidget);
+      expect(find.textContaining('tool/fetch_packs.dart'), findsNothing);
+      await tester.tap(find.byTooltip('Without internet'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('tool/fetch_packs.dart'), findsOneWidget);
+    });
+
+    testWidgets('in the automatic mode is what its languages need', (
+      tester,
+    ) async {
+      final packs = await setUpMissing(tester);
+      mockPhone(tester, {'isUnmetered': true});
+      await tester.runAsync(services.controller.startAutomatic);
+      await pumpScreen(tester, PacksScreen(bridge: NativeBridge()));
+      final needed = services.controller.requiredPacks();
+      expect(needed.map((p) => p.id), contains(languageIdPackId));
+
+      expect(find.text('Automatic translation'), findsOneWidget);
+      expect(find.text('Spanish'), findsOneWidget);
+      expect(find.text('English'), findsOneWidget);
+      await tester.tap(
+        find.text(
+          'Download (${megabytes(needed.fold(0, (s, p) => s + p.downloadBytes))})',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(packs.calls, ['installAll ${needed.length}']);
+    });
+
+    testWidgets('of a linked phone is its own language and one direction', (
+      tester,
+    ) async {
+      await setUpMissing(tester);
+      final partner = FakePartner(partnerLanguage: 'fr');
+      await tester.runAsync(() => services.controller.startLinked(partner));
+      await pumpScreen(tester, const PacksScreen());
+
+      // The partner's language is not one this phone listens to or speaks.
+      expect(find.text('French → English'), findsOneWidget);
+      expect(find.text('English'), findsOneWidget);
+      expect(find.text('French'), findsNothing);
+      expect(find.text('Translation'), findsOneWidget);
+      final needed = services.controller.requiredPacks();
+      expect(
+        needed.map((p) => p.id),
+        unorderedEquals([vadPackId, 'asr-en-2', 'voice-en-3', 'mt-fr-en']),
+      );
+      expect(
+        find.text(
+          'Download (${megabytes(needed.fold(0, (s, p) => s + p.downloadBytes))})',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('one button downloads all of it', (tester) async {
+      final packs = await setUpMissing(tester);
+      mockPhone(tester, {'isUnmetered': true, 'freeBytes': 5000000000});
+      await pumpScreen(tester, PacksScreen(bridge: NativeBridge()));
+
+      await tester.tap(find.text('Download (515 MB)'));
+      await tester.pumpAndSettle();
+      expect(packs.calls, ['installAll 7']);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('is not downloaded without room for it, and the message says '
+        'how much is missing', (tester) async {
+      final packs = await setUpMissing(tester);
+      mockPhone(tester, {'isUnmetered': true, 'freeBytes': 400000000});
+      await pumpScreen(tester, PacksScreen(bridge: NativeBridge()));
+      // 515 MB, some files twice while they are unpacked, and the reserve.
+      final needed =
+          packs.needs(services.controller.requiredPacks()).space +
+          spaceReserveBytes;
+
+      await tester.tap(find.text('Download (515 MB)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Not enough space'), findsOneWidget);
+      expect(
+        find.textContaining(
+          'This needs ${megabytes(needed)} of free space. Free up '
+          '${megabytes(needed - 400000000)} more',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Dismiss'));
+      await tester.pumpAndSettle();
+      expect(packs.calls, isEmpty);
+    });
+
+    testWidgets('is downloaded when the phone does not know its free space', (
+      tester,
+    ) async {
+      final packs = await setUpMissing(tester);
+      mockPhone(tester, {'isUnmetered': true});
+      await pumpScreen(tester, PacksScreen(bridge: NativeBridge()));
+      await tester.tap(find.text('Download (515 MB)'));
+      await tester.pumpAndSettle();
+      expect(packs.calls, ['installAll 7']);
+    });
+
+    testWidgets('one bar shows the download, with the time left', (
+      tester,
+    ) async {
+      final packs = await setUpMissing(tester);
+      await pumpScreen(tester, const PacksScreen());
+      packs.show(download: spanishDownload());
+      await tester.pump();
+
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.text('212 MB of 515 MB'), findsOneWidget);
+      expect(find.text('About 3 min left'), findsOneWidget);
+      expect(find.textContaining('Download ('), findsNothing);
+
+      packs.show(
+        download: spanishDownload(timeLeft: const Duration(seconds: 40)),
+      );
+      await tester.pump();
+      expect(find.text('Less than a minute left'), findsOneWidget);
+
+      packs.show(download: spanishDownload(stage: InstallStage.unpacking));
+      await tester.pump();
+      expect(find.text('Preparing the files…'), findsOneWidget);
+
+      await tester.tap(find.text('Pause'));
+      expect(packs.calls, ['cancel']);
+    });
+
+    testWidgets('says that it goes on in the background only when the phone '
+        'allows it', (tester) async {
+      final packs = await setUpMissing(tester);
+      final bridge = NativeBridge();
+      await pumpScreen(tester, PacksScreen(bridge: bridge));
+      packs.show(download: spanishDownload());
+      await tester.pump();
+      const text = 'You can use other apps meanwhile.';
+      expect(find.text(text), findsNothing);
+
+      mockPhone(tester, {'showDownload': true});
+      await bridge.showDownload(title: '', text: '', percent: 1, active: true);
+      await tester.pump();
+      expect(find.text(text), findsOneWidget);
+    });
+
+    testWidgets('a dropped connection says that it goes on by itself', (
+      tester,
+    ) async {
+      final packs = await setUpMissing(tester);
+      await pumpScreen(tester, const PacksScreen());
+      packs.show(
+        download: spanishDownload(
+          stage: InstallStage.waiting,
+          waitingFor: DownloadFailure.network,
+        ),
+      );
+      await tester.pump();
+
+      expect(find.textContaining('No connection.'), findsOneWidget);
+      expect(find.textContaining(' left'), findsNothing);
+      await tester.tap(find.text('Try now'));
+      expect(packs.calls, ['retryNow']);
+    });
+
+    testWidgets('a download that stopped says why, in the language of the '
+        'interface', (tester) async {
+      final packs = await setUpMissing(tester);
+      await pumpScreen(tester, const PacksScreen());
+      final strings = AppStrings.forLanguage('en');
+      for (final failure in DownloadFailure.values) {
+        packs.show(failure: failure);
+        await tester.pump();
+        expect(find.text(failureText(strings, failure)), findsOneWidget);
+        expect(find.text('Download (515 MB)'), findsOneWidget);
+      }
+    });
+
+    testWidgets('an unfinished download goes on with what is left', (
+      tester,
+    ) async {
+      final packs = await setUpMissing(tester);
+      final pack = services.controller.requiredPacks().firstWhere(
+        (p) => p.id == spanishAsrPackId,
+      );
+      final encoder = pack.sources.first as FileSource;
+      await tester.runAsync(() async {
+        // A file of which 100 MB arrived.
+        File('${dir.path}/packs/${pack.id}/${encoder.path}.part')
+          ..createSync(recursive: true)
+          ..openSync(mode: FileMode.write).truncateSync(100000000);
+      });
+      await pumpScreen(tester, const PacksScreen());
+      expect(find.text('Continue (415 MB left)'), findsOneWidget);
+      expect(packs.diskUsage(pack.id), 100000000);
+    });
+
+    testWidgets('once it is there, one tap leads back to the conversation', (
+      tester,
+    ) async {
+      await setUpServices(tester, DeviceTier.standard);
+      await pumpScreen(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    AppScope(services: services, child: const PacksScreen()),
+              ),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ready to use offline.'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsNWidgets(3));
+      await tester.tap(find.text('Start talking'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PacksScreen), findsNothing);
+    });
   });
 
   group('no longer used packs', () {
@@ -178,14 +453,14 @@ void main() {
       expect(Directory('${dir.path}/packs/voice-sk').existsSync(), isFalse);
       expect(Directory('${dir.path}/packs/voice-fr').existsSync(), isFalse);
       // The packs the conversation needs are still there.
-      expect(find.text('All installed'), findsOneWidget);
+      expect(find.text('Ready to use offline.'), findsOneWidget);
     });
   });
 
   group('download advice', () {
     const channel = MethodChannel('tradai/native');
 
-    testWidgets('a metered network asks before Download all', (tester) async {
+    testWidgets('a metered network asks before the download', (tester) async {
       await setUpServices(tester, DeviceTier.standard);
       // The biggest pack the conversation needs is above the threshold;
       // deleting it makes it missing.
@@ -205,10 +480,8 @@ void main() {
         ),
       );
       await pumpScreen(tester, PacksScreen(bridge: NativeBridge()));
-      expect(find.textContaining('1 of '), findsOneWidget);
-      expect(find.textContaining(' MB in all)'), findsOneWidget);
 
-      await tester.tap(find.textContaining('Download all'));
+      await tester.tap(find.textContaining('Download ('));
       await tester.pumpAndSettle();
       expect(
         find.textContaining('Use Wi-Fi to avoid mobile data'),
@@ -284,35 +557,140 @@ void main() {
       );
 
       done.completeError(
-        PlatformException(code: 'IMPORT_FAILED', message: 'Disk full'),
+        PlatformException(code: 'IMPORT_NO_SPACE', message: 'ENOSPC'),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Import failed: Disk full'), findsOneWidget);
+      expect(
+        find.text(
+          'Import failed: The phone is full. Free up some space, then '
+          'continue.',
+        ),
+        findsOneWidget,
+      );
       expect(find.textContaining('Copying'), findsNothing);
     });
   });
 
-  testWidgets('packs screen marks Nemotron as 6 GB+ and disabled', (
-    tester,
-  ) async {
-    await setUpServices(tester, DeviceTier.standard);
-    await pumpScreen(tester, const PacksScreen());
+  group('details', () {
+    Future<void> open(WidgetTester tester, String group) async {
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      final tile = find.widgetWithText(ExpansionTile, group).last;
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(group).last);
+      await tester.pumpAndSettle();
+    }
 
-    await tester.tap(find.text('All packs'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.textContaining('Nemotron'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.textContaining('6 GB+ phones'), findsOneWidget);
-    final tile = tester.widget<ListTile>(
-      find.ancestor(
-        of: find.textContaining('Nemotron'),
+    testWidgets('hold every pack once, under its language', (tester) async {
+      await setUpServices(tester, DeviceTier.standard);
+      final byLanguage = <String?, List<String>>{};
+      for (final pack in Catalog.packs.values) {
+        (byLanguage[languageOfPack(pack)] ??= []).add(pack.id);
+      }
+      expect(byLanguage[null], [vadPackId, languageIdPackId, nemotronPackId]);
+      expect(
+        byLanguage['en'],
+        unorderedEquals([englishAsrPackId, 'voice-en-3', 'voice-en-male-2']),
+      );
+      for (final language in Catalog.languages) {
+        expect(
+          byLanguage[language.code],
+          contains(language.asrPackId),
+          reason: language.code,
+        );
+      }
+
+      await pumpScreen(tester, const PacksScreen());
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      // The languages in use come first.
+      final titles = [
+        for (final tile in tester.widgetList<ExpansionTile>(
+          find.byType(ExpansionTile),
+        ))
+          (tile.title as Text).data,
+      ];
+      expect(titles.take(3), ['Details', 'Spanish', 'English']);
+      expect(titles.last, 'For all languages');
+      expect(titles, hasLength(12));
+      expect(find.text('Not on this phone'), findsNWidgets(8));
+    });
+
+    testWidgets('name what a pack does and show its technical name', (
+      tester,
+    ) async {
+      await setUpServices(tester, DeviceTier.standard);
+      await pumpScreen(tester, const PacksScreen());
+      await open(tester, 'English');
+      expect(find.text('Voice: Female'), findsOneWidget);
+      expect(find.text('Voice: Male'), findsOneWidget);
+      expect(
+        find.textContaining(englishAsrPackId, findRichText: true),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('delete one pack, or a whole language', (tester) async {
+      await setUpServices(tester, DeviceTier.standard);
+      await pumpScreen(tester, const PacksScreen());
+      await open(tester, 'Spanish');
+      final all = [
+        for (final pack in Catalog.packs.values)
+          if (languageOfPack(pack) == 'es' &&
+              services.packs.isInstalled(pack.id))
+            pack.id,
+      ];
+      expect(all, hasLength(4));
+
+      Future<void> settle(bool Function() done) async {
+        for (var i = 0; i < 200 && !done(); i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)),
+          );
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+      }
+
+      final listeningDelete = find.descendant(
+        of: find.widgetWithText(ListTile, 'Listening'),
+        matching: find.byTooltip('Delete'),
+      );
+      await tester.ensureVisible(listeningDelete);
+      await tester.pumpAndSettle();
+      await tester.tap(listeningDelete);
+      await tester.pumpAndSettle();
+      expect(find.text('Delete Spanish: Listening?'), findsOneWidget);
+      await tester.tap(find.text('Delete'));
+      await settle(() => !services.packs.isInstalled(spanishAsrPackId));
+      expect(services.packs.isInstalled(spanishAsrPackId), isFalse);
+      expect(services.packs.isInstalled('voice-es-3'), isTrue);
+
+      await tester.tap(find.textContaining('Remove all (frees '));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete Spanish?'), findsOneWidget);
+      await tester.tap(find.text('Delete'));
+      await settle(() => !all.any(services.packs.isInstalled));
+      expect(all.any(services.packs.isInstalled), isFalse);
+      expect(services.packs.isInstalled(englishAsrPackId), isTrue);
+    });
+
+    testWidgets('mark Nemotron as 6 GB+ and do not offer it to a small '
+        'phone', (tester) async {
+      await setUpServices(tester, DeviceTier.standard);
+      await pumpScreen(tester, const PacksScreen());
+      await open(tester, 'For all languages');
+      final tile = find.ancestor(
+        of: find.textContaining('6 GB+ phones', findRichText: true),
         matching: find.byType(ListTile),
-      ),
-    );
-    expect(tile.enabled, isFalse);
+      );
+      expect(tester.widget<ListTile>(tile).enabled, isFalse);
+      expect(
+        find.descendant(of: tile, matching: find.byType(IconButton)),
+        findsNothing,
+      );
+    });
   });
 
   testWidgets('settings screen disables Nemotron on the standard tier', (

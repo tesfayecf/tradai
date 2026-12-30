@@ -75,6 +75,17 @@ class ModelCache {
     entry.dispose();
   }
 
+  /// The key of the entry used last; null when the cache is empty.
+  String? get newest => _entries.isEmpty ? null : _entries.keys.last;
+
+  /// Disposes and removes every entry but those of [keep], when the phone
+  /// runs out of memory.
+  void trim(Set<String> keep) {
+    for (final key in [..._entries.keys]) {
+      if (!keep.contains(key)) evict(key);
+    }
+  }
+
   /// Disposes and removes every entry.
   void clear() {
     while (_entries.isNotEmpty) {

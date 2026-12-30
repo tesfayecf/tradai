@@ -22,5 +22,5 @@ ios/Flutter/flutter_export_environment.sh
 models/
 
 # Toolchain, caches and SDKs (tool/setup_sdk.sh; source tool/env.sh)
-.sdk/
+.sdk
 __pycache__/

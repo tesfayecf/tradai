@@ -14,6 +14,7 @@ import 'speech_text.dart';
 import 'synthesizer.dart';
 import 'translation/marian_translator.dart';
 import 'translation/translator.dart';
+import 'worker_replies.dart';
 
 /// Settings of a [SpeakWorker].
 class SpeakConfig {
@@ -59,6 +60,7 @@ class SpeakRequest {
     this.speed = 1.0,
     this.speak = true,
     this.gender = VoiceGender.female,
+    this.firstSentence = 0,
   });
 
   /// Caller-chosen identifier, echoed in every event.
@@ -83,7 +85,14 @@ class SpeakRequest {
 
   /// The voice to speak with, when the language has one of that gender.
   final VoiceGender gender;
+
+  /// The sentence to start at: those before it were translated and spoken
+  /// by an isolate that ended in the middle of the request.
+  final int firstSentence;
 }
+
+/// What is translated into what, and with which voice.
+typedef SpeakDirection = ({String from, String to, VoiceGender gender});
 
 /// Something the [SpeakWorker] reports about a request.
 ///
@@ -176,7 +185,7 @@ class SpeakWorker {
     final receive = ReceivePort();
     final events = StreamController<SpeakEvent>();
     final ready = Completer<SendPort>();
-    final replies = <int, Completer<void>>{};
+    final replies = WorkerReplies();
 
     receive.listen((Object? message) {
       switch (message) {
@@ -185,25 +194,17 @@ class SpeakWorker {
         case String():
           ready.completeError(StateError(message));
         case _Reply(:final id, :final error):
-          final completer = replies.remove(id);
-          if (error == null) {
-            completer?.complete();
-          } else {
-            completer?.completeError(StateError(error));
-          }
+          replies.complete(id, error);
         case SpeakEvent():
           if (!events.isClosed) events.add(message);
         case List<Object?>():
           // Uncaught error forwarded by the isolate's error port. Errors are
           // fatal, so the isolate is gone: fail whatever still waits on it.
-          final failure = StateError('${message.first}');
-          if (!ready.isCompleted) ready.completeError(failure);
-          for (final completer in replies.values) {
-            completer.completeError(failure);
-          }
-          replies.clear();
+          final died = WorkerDied('${message.first}');
+          if (!ready.isCompleted) ready.completeError(died);
+          replies.close(died);
           if (!events.isClosed) {
-            events.add(SpeakError(requestId: -1, message: '${message.first}'));
+            events.add(SpeakError(requestId: -1, message: died.message));
           }
       }
     });
@@ -220,7 +221,8 @@ class SpeakWorker {
     } on Object {
       isolate.kill(priority: Isolate.immediate);
       receive.close();
-      await events.close();
+      // Not waited for: a stream nobody listens to never finishes closing.
+      unawaited(events.close());
       rethrow;
     }
     return SpeakWorker._(isolate, commands, receive, events, replies);
@@ -230,13 +232,14 @@ class SpeakWorker {
   final SendPort _commands;
   final ReceivePort _receive;
   final StreamController<SpeakEvent> _events;
-  final Map<int, Completer<void>> _replies;
-  int _nextReplyId = 0;
+  final WorkerReplies _replies;
   bool _disposed = false;
 
   /// Progress and result events of all requests.
   ///
-  /// Events with `requestId` -1 report a failure outside any request.
+  /// An event with `requestId` -1 says that the isolate ended because of an
+  /// error: the requests in flight are lost and the worker cannot be used any
+  /// more.
   Stream<SpeakEvent> get events => _events.stream;
 
   /// Queues [request] behind the ones already made.
@@ -264,14 +267,9 @@ class SpeakWorker {
     String to, {
     bool voice = true,
     VoiceGender gender = VoiceGender.female,
-  }) {
-    if (_disposed) return Future.error(StateError('Worker is disposed'));
-    final id = _nextReplyId++;
-    final completer = Completer<void>();
-    _replies[id] = completer;
-    _commands.send(_Preload(id, from, to, voice, gender));
-    return completer.future;
-  }
+  }) => _replies.request(
+    (id) => _commands.send(_Preload(id, from, to, voice, gender)),
+  );
 
   /// Changes the memory the translator and voice cache may use, from the
   /// next load on.
@@ -279,22 +277,29 @@ class SpeakWorker {
     if (!_disposed) _commands.send(_SetBudget(bytes));
   }
 
+  /// Frees the models that are not in use, because the phone runs out of
+  /// memory: all but those of [keep], after the requests already made. The
+  /// next request loads what it needs again.
+  void freeUnused({SpeakDirection? keep}) {
+    if (!_disposed) _commands.send(_FreeUnused(keep));
+  }
+
   /// Frees the models and stops the isolate.
   Future<void> dispose() async {
     if (_disposed) return;
-    final id = _nextReplyId++;
-    final completer = Completer<void>();
-    _replies[id] = completer;
-    _commands.send(_Dispose(id));
     try {
-      await completer.future.timeout(const Duration(seconds: 5));
+      await _replies
+          .request((id) => _commands.send(_Dispose(id)))
+          .timeout(const Duration(seconds: 5));
     } on Object {
       // Kill the isolate below regardless.
     }
     _disposed = true;
+    _replies.close(StateError('Worker is disposed'));
     _isolate.kill(priority: Isolate.immediate);
     _receive.close();
-    await _events.close();
+    // Not waited for: a stream nobody listens to never finishes closing.
+    unawaited(_events.close());
   }
 }
 
@@ -325,6 +330,12 @@ class _SetBudget extends _Command {
   const _SetBudget(this.bytes);
 
   final int bytes;
+}
+
+class _FreeUnused extends _Command {
+  const _FreeUnused(this.keep);
+
+  final SpeakDirection? keep;
 }
 
 class _Preload extends _Command {
@@ -397,7 +408,7 @@ class _SpeakIsolate {
         _enqueue(command);
       case _SetBudget(:final bytes):
         _cache.budgetBytes = bytes;
-      case _Preload():
+      case _Preload() || _FreeUnused():
         _enqueue(command);
       case _Dispose():
         // Abandon what is queued and stop the request in progress.
@@ -437,28 +448,46 @@ class _SpeakIsolate {
             } on Object catch (e) {
               _out.send(_Reply(id, '$e'));
             }
+          case _FreeUnused(:final keep):
+            _cache.trim({if (keep != null) ..._packsOf(keep)});
           case _Dispose(:final id):
-            _dispose(id);
+            final error = _release();
+            _out.send(_Reply(id, error == null ? null : '$error'));
+            _closePort?.call();
             return;
           case _Cancel() || _SetBudget():
             break;
         }
       }
+    } on Object {
+      // The error ends the isolate. The models are native memory, which would
+      // stay behind and leave no room for those of the next isolate.
+      _release();
+      rethrow;
     } finally {
       _running = false;
     }
   }
 
-  void _dispose(int id) {
-    try {
-      _cache.clear();
-      _ort?.dispose();
-      _ort = null;
-      _out.send(_Reply(id));
-    } on Object catch (e) {
-      _out.send(_Reply(id, '$e'));
+  /// Frees every model; returns the first error, after which it goes on with
+  /// the others.
+  Object? _release() {
+    Object? error;
+    while (_cache.length > 0) {
+      try {
+        _cache.clear();
+      } on Object catch (e) {
+        error ??= e;
+      }
     }
-    _closePort?.call();
+    final ort = _ort;
+    _ort = null;
+    try {
+      ort?.dispose();
+    } on Object catch (e) {
+      error ??= e;
+    }
+    return error;
   }
 
   OrtRuntime get _runtime =>
@@ -487,6 +516,12 @@ class _SpeakIsolate {
     );
   }
 
+  static Set<String> _packsOf(SpeakDirection direction) => {
+    for (final model in Catalog.translationRoute(direction.from, direction.to))
+      Catalog.translations[translationPackId(model.from, model.to)]!.packId,
+    Catalog.voiceFor(direction.to, direction.gender).packId,
+  };
+
   void _preload(
     String from,
     String to, {
@@ -504,7 +539,11 @@ class _SpeakIsolate {
     try {
       final pivot = PivotTranslator(_translator, Catalog.hasDirectTranslation);
       final sentences = splitSentences(request.text);
-      for (var index = 0; index < sentences.length; index++) {
+      for (
+        var index = request.firstSentence;
+        index < sentences.length;
+        index++
+      ) {
         // Let queued cancel messages arrive before each sentence.
         await Future<void>.delayed(Duration.zero);
         if (_disposing || _cancelled.contains(id)) {

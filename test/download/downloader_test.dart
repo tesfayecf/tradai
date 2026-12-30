@@ -4,6 +4,20 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradai/core/download/downloader.dart';
+import 'package:tradai/link/crypto/sha256.dart';
+
+/// Tries again at once, so the tests do not wait.
+const _soon = RetryPolicy(pauses: [Duration(milliseconds: 1)]);
+
+/// Gives up at the first problem.
+const _once = RetryPolicy(networkAttempts: 1, serverAttempts: 1, restarts: 0);
+
+String _digest(List<int> data) =>
+    sha256(data).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+
+Matcher _fails(DownloadFailure failure) => throwsA(
+  isA<DownloadException>().having((e) => e.failure, 'failure', failure),
+);
 
 void main() {
   late Directory work;
@@ -76,7 +90,7 @@ void main() {
   });
 
   File dest() => File('${work.path}/sub/out.bin');
-  File part() => File('${work.path}/sub/out.bin.${payload.length}.part');
+  File part() => File('${work.path}/sub/out.bin.part');
 
   test('downloads a file and reports progress', () async {
     final progress = <int>[];
@@ -153,7 +167,12 @@ void main() {
     part()
       ..createSync(recursive: true)
       ..writeAsBytesSync(Uint8List.fromList(List.filled(5000, 7)));
-    await downloadFile(url('/file'), dest(), expectedBytes: payload.length);
+    await downloadFile(
+      url('/file'),
+      dest(),
+      expectedBytes: payload.length,
+      retry: _soon,
+    );
     expect(ranges, ['bytes=5000-', null]);
     expect(dest().readAsBytesSync(), payload);
   });
@@ -185,13 +204,13 @@ void main() {
     await expectLater(
       downloadFile(url('/missing'), dest(), expectedBytes: 10),
       throwsA(
-        isA<DownloadException>().having(
-          (e) => e.message,
-          'message',
-          contains('404'),
-        ),
+        isA<DownloadException>()
+            .having((e) => e.message, 'message', contains('404'))
+            .having((e) => e.failure, 'failure', DownloadFailure.unavailable),
       ),
     );
+    // Trying again cannot help.
+    expect(requests, hasLength(1));
     expect(dest().existsSync(), isFalse);
   });
 
@@ -199,18 +218,28 @@ void main() {
     'throws DownloadException on a size mismatch and drops the part',
     () async {
       await expectLater(
-        downloadFile(url('/file'), dest(), expectedBytes: payload.length + 5),
-        throwsA(isA<DownloadException>()),
+        downloadFile(
+          url('/file'),
+          dest(),
+          expectedBytes: payload.length + 5,
+          retry: _soon,
+        ),
+        _fails(DownloadFailure.damaged),
       );
       expect(dest().existsSync(), isFalse);
-      expect(dest().parent.listSync(), isEmpty);
+      expect(part().existsSync(), isFalse);
 
       await expectLater(
-        downloadFile(url('/file'), dest(), expectedBytes: payload.length - 5),
-        throwsA(isA<DownloadException>()),
+        downloadFile(
+          url('/file'),
+          dest(),
+          expectedBytes: payload.length - 5,
+          retry: _soon,
+        ),
+        _fails(DownloadFailure.damaged),
       );
       expect(dest().existsSync(), isFalse);
-      expect(dest().parent.listSync(), isEmpty);
+      expect(part().existsSync(), isFalse);
     },
   );
 
@@ -223,8 +252,13 @@ void main() {
       socket.destroy();
     };
     await expectLater(
-      downloadFile(url('/file'), dest(), expectedBytes: payload.length),
-      throwsA(isA<DownloadException>()),
+      downloadFile(
+        url('/file'),
+        dest(),
+        expectedBytes: payload.length,
+        retry: _once,
+      ),
+      _fails(DownloadFailure.network),
     );
     expect(dest().existsSync(), isFalse);
     expect(part().lengthSync(), greaterThan(0));
@@ -233,42 +267,6 @@ void main() {
     handler = serveFile;
     await downloadFile(url('/file'), dest(), expectedBytes: payload.length);
     expect(dest().readAsBytesSync(), payload);
-  });
-
-  test('does not continue the partial file of an older version', () async {
-    final older = Uint8List(200000);
-    handler = (request) async {
-      final socket = await request.response.detachSocket(writeHeaders: false);
-      socket
-        ..write('HTTP/1.1 200 OK\r\ncontent-length: ${older.length}\r\n\r\n')
-        ..add(older.sublist(0, 60000));
-      await socket.flush();
-      socket.destroy();
-    };
-    await expectLater(
-      downloadFile(url('/file'), dest(), expectedBytes: older.length),
-      throwsA(isA<DownloadException>()),
-    );
-
-    // The app is updated: the same file of the pack now has other contents.
-    handler = serveFile;
-    await downloadFile(url('/file'), dest(), expectedBytes: payload.length);
-    expect(ranges, [null, null], reason: 'nothing of the older one is kept');
-    expect(dest().readAsBytesSync(), payload);
-    expect(dest().parent.listSync(), hasLength(1));
-  });
-
-  test('deletes the partial file an earlier version of the app left', () async {
-    final unnamed = File('${work.path}/sub/out.bin.part')
-      ..createSync(recursive: true)
-      ..writeAsBytesSync(payload.sublist(0, 1000));
-    final other = File('${work.path}/sub/out.txt.part')
-      ..writeAsStringSync('the partial download of another file');
-    await downloadFile(url('/file'), dest(), expectedBytes: payload.length);
-    expect(ranges, [null]);
-    expect(dest().readAsBytesSync(), payload);
-    expect(unnamed.existsSync(), isFalse);
-    expect(other.existsSync(), isTrue);
   });
 
   test('times out when the server goes quiet', () async {
@@ -285,6 +283,7 @@ void main() {
         dest(),
         expectedBytes: payload.length,
         idleTimeout: const Duration(milliseconds: 300),
+        retry: _once,
       ),
       throwsA(
         isA<DownloadException>().having(
@@ -339,5 +338,308 @@ void main() {
       throwsA(isA<DownloadCancelled>()),
     );
     expect(requests, isEmpty);
+  });
+
+  group('a dropped connection', () {
+    /// Sends the bytes from the requested one on, at most [most] of them, and
+    /// hangs up.
+    Future<void> hangUp(HttpRequest request, int most) async {
+      final range = request.headers.value(HttpHeaders.rangeHeader);
+      final start = range == null
+          ? 0
+          : int.parse(RegExp(r'bytes=(\d+)-').firstMatch(range)![1]!);
+      final response = request.response;
+      if (start > 0) {
+        response
+          ..statusCode = HttpStatus.partialContent
+          ..headers.set(
+            HttpHeaders.contentRangeHeader,
+            'bytes $start-${payload.length - 1}/${payload.length}',
+          );
+      }
+      response.contentLength = payload.length - start;
+      final socket = await response.detachSocket();
+      final end = start + most;
+      socket.add(
+        payload.sublist(start, end < payload.length ? end : payload.length),
+      );
+      await socket.flush();
+      await socket.close();
+    }
+
+    test('resumes by itself where it stopped, after a pause', () async {
+      handler = (request) => hangUp(request, 90000);
+      final pauses = <DownloadPause>[];
+      final progress = <int>[];
+      await downloadFile(
+        url('/file'),
+        dest(),
+        expectedBytes: payload.length,
+        sha256: _digest(payload),
+        retry: _soon,
+        onPause: pauses.add,
+        onProgress: (received, _) => progress.add(received),
+      );
+      expect(dest().readAsBytesSync(), payload);
+      expect(ranges, [null, 'bytes=90000-', 'bytes=180000-', 'bytes=270000-']);
+      expect(pauses.map((p) => p.failure).toSet(), {DownloadFailure.network});
+      expect(progress, orderedEquals([...progress]..sort()));
+    });
+
+    test('waits longer each time, and less again after progress', () async {
+      var refused = 0;
+      handler = (request) async {
+        // Progress on the first and the fifth request only.
+        if (refused == 0 || refused == 4) {
+          refused++;
+          return hangUp(request, 1000);
+        }
+        if (refused++ > 6) return serveFile(request);
+        (await request.response.detachSocket(writeHeaders: false)).destroy();
+      };
+      final pauses = <int>[];
+      await downloadFile(
+        url('/file'),
+        dest(),
+        expectedBytes: payload.length,
+        retry: const RetryPolicy(
+          pauses: [
+            Duration(milliseconds: 1),
+            Duration(milliseconds: 2),
+            Duration(milliseconds: 3),
+          ],
+        ),
+        onPause: (p) => pauses.add(p.length.inMilliseconds),
+      );
+      expect(dest().readAsBytesSync(), payload);
+      expect(pauses, [1, 2, 3, 3, 1, 2, 3]);
+    });
+
+    test('is tried again without end by default, and at once when '
+        'asked', () async {
+      final gone = url('/file');
+      await server.close(force: true);
+      final pauses = <Duration>[];
+      final cancel = CancelSignal();
+      await expectLater(
+        downloadFile(
+          gone,
+          dest(),
+          expectedBytes: payload.length,
+          cancel: cancel,
+          onPause: (pause) {
+            pauses.add(pause.length);
+            pauses.length < 9 ? pause.resume() : cancel.cancel();
+          },
+        ),
+        throwsA(isA<DownloadCancelled>()),
+      );
+      expect(pauses.map((p) => p.inSeconds), [1, 2, 4, 8, 15, 30, 30, 30, 30]);
+    });
+
+    test('a server that ignores ranges does not send for ever', () async {
+      handler = (request) async {
+        request.response.contentLength = payload.length;
+        final socket = await request.response.detachSocket();
+        socket.add(payload.sublist(0, 1000));
+        await socket.flush();
+        await socket.close();
+      };
+      await expectLater(
+        downloadFile(
+          url('/file'),
+          dest(),
+          expectedBytes: payload.length,
+          retry: _soon,
+        ),
+        _fails(DownloadFailure.network),
+      );
+      // The first attempt and two that begin again; the next is refused
+      // before its bytes are read.
+      expect(requests, hasLength(4));
+    });
+  });
+
+  test('a server in trouble is tried a few times, then given up', () async {
+    var answers = 0;
+    handler = (request) async {
+      answers++;
+      request.response.statusCode = HttpStatus.serviceUnavailable;
+      await request.response.close();
+    };
+    Future<void> download() => downloadFile(
+      url('/file'),
+      dest(),
+      expectedBytes: payload.length,
+      retry: _soon,
+    );
+    await expectLater(download(), _fails(DownloadFailure.server));
+    expect(answers, 6);
+
+    handler = (request) async {
+      if (answers++ < 8) {
+        request.response.statusCode = HttpStatus.tooManyRequests;
+        await request.response.close();
+      } else {
+        await serveFile(request);
+      }
+    };
+    await download();
+    expect(dest().readAsBytesSync(), payload);
+  });
+
+  group('the SHA-256', () {
+    Uint8List broken() => Uint8List.fromList(payload)..[123456] ^= 1;
+
+    Future<void> download({void Function()? onCheck}) => downloadFile(
+      url('/file'),
+      dest(),
+      expectedBytes: payload.length,
+      sha256: _digest(payload),
+      retry: _soon,
+      onCheck: onCheck,
+    );
+
+    test('is checked once after the download', () async {
+      var checks = 0;
+      await download(onCheck: () => checks++);
+      expect(checks, 1);
+      expect(dest().readAsBytesSync(), payload);
+    });
+
+    test('damaged bytes are fetched again', () async {
+      final good = payload;
+      handler = (request) async {
+        payload = requests.length == 1 ? broken() : good;
+        await serveFile(request);
+        payload = good;
+      };
+      await download();
+      expect(ranges, [null, null]);
+      expect(dest().readAsBytesSync(), payload);
+    });
+
+    test('a file that stays damaged fails after three downloads and leaves '
+        'nothing', () async {
+      final expected = _digest(payload);
+      payload = broken();
+      await expectLater(
+        downloadFile(
+          url('/file'),
+          dest(),
+          expectedBytes: payload.length,
+          sha256: expected,
+          retry: _soon,
+        ),
+        _fails(DownloadFailure.damaged),
+      );
+      expect(requests, hasLength(3));
+      expect(dest().existsSync(), isFalse);
+      expect(part().existsSync(), isFalse);
+    });
+
+    test('covers the whole file when the download resumed', () async {
+      // The start is from another version of the file.
+      part()
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(List.filled(100000, 7));
+      await download();
+      expect(ranges, ['bytes=100000-', null]);
+      expect(dest().readAsBytesSync(), payload);
+    });
+
+    test('a file that changed on the server between two attempts is fetched '
+        'from its start', () async {
+      final good = payload;
+      handler = (request) async {
+        if (requests.length > 1) return serveFile(request);
+        // An older version of the same size, and the connection drops.
+        request.response.contentLength = good.length;
+        final socket = await request.response.detachSocket();
+        socket.add(List.filled(50000, 9));
+        await socket.flush();
+        await socket.close();
+      };
+      await download();
+      expect(ranges, [null, 'bytes=50000-', null]);
+      expect(dest().readAsBytesSync(), good);
+    });
+
+    test('a complete part is checked, not fetched', () async {
+      part()
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(payload);
+      await download();
+      expect(requests, isEmpty);
+      expect(dest().readAsBytesSync(), payload);
+    });
+
+    test('a file already there is kept when it is right and replaced when '
+        'it is not', () async {
+      dest()
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(payload);
+      await download();
+      expect(requests, isEmpty);
+
+      dest().writeAsBytesSync(broken());
+      await download();
+      expect(requests, hasLength(1));
+      expect(dest().readAsBytesSync(), payload);
+    });
+
+    test('can be cancelled', () async {
+      final cancel = CancelSignal();
+      await expectLater(
+        downloadFile(
+          url('/file'),
+          dest(),
+          expectedBytes: payload.length,
+          sha256: _digest(payload),
+          cancel: cancel,
+          onCheck: cancel.cancel,
+        ),
+        throwsA(isA<DownloadCancelled>()),
+      );
+      expect(dest().existsSync(), isFalse);
+      expect(part().lengthSync(), payload.length);
+    });
+  });
+
+  test('a file of another size is refused before its bytes arrive', () async {
+    var sent = 0;
+    final right = payload;
+    handler = (request) async {
+      if (sent++ == 0) payload = Uint8List(10 * 1000 * 1000);
+      await serveFile(request);
+      payload = right;
+    };
+    await downloadFile(
+      url('/file'),
+      dest(),
+      expectedBytes: right.length,
+      retry: _soon,
+    );
+    expect(sent, 2);
+    expect(dest().readAsBytesSync(), right);
+  });
+
+  test('a full disk is not a reason to try again', () async {
+    // /dev/full gives "no space left" for every write.
+    dest().parent.createSync(recursive: true);
+    Link(part().path).createSync('/dev/full');
+    await expectLater(
+      downloadFile(url('/file'), dest(), expectedBytes: payload.length),
+      _fails(DownloadFailure.noSpace),
+    );
+    expect(requests, hasLength(1));
+  }, skip: !File('/dev/full').existsSync());
+
+  test('a folder that cannot be written is another problem', () async {
+    File('${work.path}/sub').writeAsStringSync('a file, not a folder');
+    await expectLater(
+      downloadFile(url('/file'), dest(), expectedBytes: payload.length),
+      _fails(DownloadFailure.storage),
+    );
   });
 }

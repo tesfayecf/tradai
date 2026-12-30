@@ -1,6 +1,8 @@
 /// The data model of a conversation.
 library;
 
+import 'problem.dart';
+
 /// One half of the screen and the person using it.
 enum Side {
   /// The top half, rotated 180 degrees to face the other person.
@@ -24,7 +26,7 @@ enum ConversationPhase {
   /// Capturing and recognizing speech.
   listening,
 
-  /// Starting failed; see the controller's `lastError`.
+  /// Starting failed; see the controller's `problem`.
   error,
 }
 
@@ -39,7 +41,7 @@ enum TurnStatus {
   /// Everything was spoken (or the turn was stopped).
   done,
 
-  /// Translation or synthesis failed; see [Turn.error].
+  /// Translation or synthesis failed; see [Turn.problem].
   failed,
 }
 
@@ -75,8 +77,11 @@ class Turn {
   /// Progress of the turn.
   TurnStatus status = TurnStatus.translating;
 
-  /// The failure message when [status] is [TurnStatus.failed].
-  String? error;
+  /// What went wrong when [status] is [TurnStatus.failed].
+  ConversationProblem? problem;
+
+  /// The message of [problem], in English, for the log.
+  String? get error => problem?.message;
 
   /// The translated sentences joined into one text.
   String get translation => translations.join(' ');

@@ -14,6 +14,7 @@ import 'model_cache.dart';
 import 'punctuation/punctuator.dart';
 import 'recognizer.dart';
 import 'utterance_segmenter.dart';
+import 'worker_replies.dart';
 
 /// Settings of a [ListenWorker].
 class ListenConfig {
@@ -135,12 +136,22 @@ final class ListenOtherLanguage extends ListenEvent {
   final String language;
 }
 
-/// Something went wrong; the worker keeps running.
+/// Something went wrong; the worker keeps running. An utterance in progress
+/// was dropped.
 final class ListenError extends ListenEvent {
   /// Creates the event.
   const ListenError(this.message);
 
   /// A description of the failure.
+  final String message;
+}
+
+/// The isolate ended because of an error; the worker cannot be used any more.
+final class ListenDied extends ListenEvent {
+  /// Creates the event.
+  const ListenDied(this.message);
+
+  /// The error that ended it.
   final String message;
 }
 
@@ -165,7 +176,7 @@ class ListenWorker {
     final receive = ReceivePort();
     final events = StreamController<ListenEvent>();
     final ready = Completer<SendPort>();
-    final replies = <int, Completer<void>>{};
+    final replies = WorkerReplies();
 
     receive.listen((Object? message) {
       switch (message) {
@@ -174,24 +185,16 @@ class ListenWorker {
         case String():
           ready.completeError(StateError(message));
         case _Reply(:final id, :final error):
-          final completer = replies.remove(id);
-          if (error == null) {
-            completer?.complete();
-          } else {
-            completer?.completeError(StateError(error));
-          }
+          replies.complete(id, error);
         case ListenEvent():
           if (!events.isClosed) events.add(message);
         case List<Object?>():
           // Uncaught error forwarded by the isolate's error port. Errors are
           // fatal, so the isolate is gone: fail whatever still waits on it.
-          final failure = StateError('${message.first}');
-          if (!ready.isCompleted) ready.completeError(failure);
-          for (final completer in replies.values) {
-            completer.completeError(failure);
-          }
-          replies.clear();
-          if (!events.isClosed) events.add(ListenError('${message.first}'));
+          final died = WorkerDied('${message.first}');
+          if (!ready.isCompleted) ready.completeError(died);
+          replies.close(died);
+          if (!events.isClosed) events.add(ListenDied(died.message));
       }
     });
 
@@ -207,7 +210,8 @@ class ListenWorker {
     } on Object {
       isolate.kill(priority: Isolate.immediate);
       receive.close();
-      await events.close();
+      // Not waited for: a stream nobody listens to never finishes closing.
+      unawaited(events.close());
       rethrow;
     }
     return ListenWorker._(isolate, commands, receive, events, replies);
@@ -217,27 +221,21 @@ class ListenWorker {
   final SendPort _commands;
   final ReceivePort _receive;
   final StreamController<ListenEvent> _events;
-  final Map<int, Completer<void>> _replies;
-  int _nextId = 0;
+  final WorkerReplies _replies;
   bool _disposed = false;
 
   /// Speech, caption and final-text events.
   Stream<ListenEvent> get events => _events.stream;
 
-  Future<void> _request(_Command Function(int id) build) {
-    if (_disposed) return Future.error(StateError('Worker is disposed'));
-    final id = _nextId++;
-    final completer = Completer<void>();
-    _replies[id] = completer;
-    _commands.send(build(id));
-    return completer.future;
-  }
+  Future<void> _request(_Command Function(int id) build) =>
+      _replies.request((id) => _commands.send(build(id)));
 
   /// Loads the recognizer for [language] (through the model cache), resets
   /// the segmenter and completes when ready to listen.
   ///
   /// When loading fails the future completes with an error and a
-  /// [ListenError] is also emitted.
+  /// [ListenError] is also emitted. When the isolate is gone, or ends
+  /// meanwhile, it completes with a [WorkerDied].
   Future<void> setLanguage(String language) =>
       _request((id) => _SetLanguage(id, language));
 
@@ -249,9 +247,24 @@ class ListenWorker {
   Future<void> setLanguages(List<String> languages) =>
       _request((id) => _SetLanguages(id, languages));
 
+  /// Loads the recognizers of [languages] ahead, so that a later
+  /// [setLanguage] is quick. Who is listened to does not change, and what
+  /// would not fit beside that recognizer is not loaded.
+  ///
+  /// Audio waits meanwhile, so call it when nobody talks.
+  Future<void> loadAhead(List<String> languages) =>
+      _request((id) => _LoadAhead(id, languages));
+
   /// Changes the memory the recognizer cache may use, from the next load on.
   void setBudget(int bytes) {
     if (!_disposed) _commands.send(_SetBudget(bytes));
+  }
+
+  /// Frees the models that are not in use, because the phone runs out of
+  /// memory: every recognizer but the one that listens, or everything when
+  /// not [listening]. The next [setLanguage] loads what it needs again.
+  void freeUnused({required bool listening}) {
+    if (!_disposed) _commands.send(_FreeUnused(all: !listening));
   }
 
   /// Feeds one frame of 16 kHz mono audio. The array is copied, not shared.
@@ -281,9 +294,11 @@ class ListenWorker {
       // Kill the isolate below regardless.
     }
     _disposed = true;
+    _replies.close(StateError('Worker is disposed'));
     _isolate.kill(priority: Isolate.immediate);
     _receive.close();
-    await _events.close();
+    // Not waited for: a stream nobody listens to never finishes closing.
+    unawaited(_events.close());
   }
 }
 
@@ -312,10 +327,23 @@ class _SetLanguages extends _Command {
   final List<String> languages;
 }
 
+class _LoadAhead extends _Command {
+  const _LoadAhead(this.id, this.languages);
+
+  final int id;
+  final List<String> languages;
+}
+
 class _SetBudget extends _Command {
   const _SetBudget(this.bytes);
 
   final int bytes;
+}
+
+class _FreeUnused extends _Command {
+  const _FreeUnused({required this.all});
+
+  final bool all;
 }
 
 class _Feed extends _Command {
@@ -356,7 +384,15 @@ void _listenMain(_ListenInit init) {
   final isolate = _ListenIsolate(init.config, init.reply);
   init.reply.send(commands.sendPort);
   commands.listen((Object? message) {
-    if (message is _Command) isolate.handle(message, commands.close);
+    if (message is! _Command) return;
+    try {
+      isolate.handle(message, commands.close);
+    } on Object {
+      // The error ends the isolate. The models are native memory, which would
+      // stay behind and leave no room for those of the next isolate.
+      isolate.release();
+      rethrow;
+    }
   });
 }
 
@@ -373,6 +409,13 @@ class _ListenIsolate {
   UtteranceSegmenter? _segmenter;
   String? _language;
   String? _lastError;
+
+  /// How often recognition failed since an utterance last ended well.
+  int _failures = 0;
+
+  /// So many failures in a row are not bad luck: the isolate ends, and
+  /// whoever uses it starts another.
+  static const int _maxFailures = 3;
 
   // Automatic mode: finds the language of each utterance; null otherwise.
   AutomaticRecognizer? _automatic;
@@ -393,8 +436,28 @@ class _ListenIsolate {
         _load(id, language, () => _setLanguage(language));
       case _SetLanguages(:final id, :final languages):
         _load(id, languages.join(', '), () => _setLanguages(languages));
+      case _LoadAhead(:final id, :final languages):
+        try {
+          _loadAhead(languages);
+          _out.send(_Reply(id));
+        } on Object catch (e) {
+          // Whoever is listened to is not affected.
+          _out.send(_Reply(id, '$e'));
+        }
       case _SetBudget(:final bytes):
         _cache.budgetBytes = bytes;
+      case _FreeUnused(:final all):
+        if (all) {
+          release();
+          return;
+        }
+        // In the automatic mode, between two utterances, the one that listened
+        // last is the likeliest to be needed next.
+        final language = _language ?? _automatic?.language;
+        final keep = language == null
+            ? _cache.newest
+            : _modelFor(language).packId;
+        _cache.trim({?keep});
       case _Feed(:final data):
         final segmenter = _segmenter;
         if (segmenter == null) return;
@@ -402,7 +465,7 @@ class _ListenIsolate {
           final frame = data.materialize().asFloat32List();
           _publish(segmenter.feed(frame));
         } on Object catch (e) {
-          _fail('Recognition failed: $e');
+          _onRecognitionFailed(segmenter, e);
         }
       case _Flush():
         final segmenter = _segmenter;
@@ -410,7 +473,7 @@ class _ListenIsolate {
         try {
           _publish(segmenter.flush());
         } on Object catch (e) {
-          _fail('Recognition failed: $e');
+          _onRecognitionFailed(segmenter, e);
         }
       case _Reset():
         try {
@@ -419,22 +482,51 @@ class _ListenIsolate {
           _fail('Reset failed: $e');
         }
       case _Dispose(:final id):
-        _segmenter = null;
-        try {
-          _cache.clear();
-          _identifier?.dispose();
-          _identifier = null;
-          _ort?.dispose();
-          _ort = null;
-          _vad?.free();
-        } on Object catch (e) {
-          _out.send(_Reply(id, '$e'));
-          closePort();
-          return;
-        }
-        _vad = null;
-        _out.send(_Reply(id));
+        final error = release();
+        _out.send(_Reply(id, error == null ? null : '$error'));
         closePort();
+    }
+  }
+
+  /// Frees every model; returns the first error, after which it goes on with
+  /// the others.
+  Object? release() {
+    _detach();
+    Object? error;
+    void free(void Function() model) {
+      try {
+        model();
+      } on Object catch (e) {
+        error ??= e;
+      }
+    }
+
+    while (_cache.length > 0) {
+      free(_cache.clear);
+    }
+    final identifier = _identifier;
+    _identifier = null;
+    if (identifier != null) free(identifier.dispose);
+    final ort = _ort;
+    _ort = null;
+    if (ort != null) free(ort.dispose);
+    final vad = _vad;
+    _vad = null;
+    if (vad != null) free(vad.free);
+    return error;
+  }
+
+  /// Drops the utterance the recognizer failed in, so that the next one
+  /// starts fresh. A recognizer that keeps failing ends the isolate.
+  void _onRecognitionFailed(UtteranceSegmenter segmenter, Object error) {
+    if (++_failures >= _maxFailures) {
+      throw StateError('Recognition failed $_failures times: $error');
+    }
+    _out.send(ListenError('Recognition failed: $error'));
+    try {
+      segmenter.reset();
+    } on Object {
+      // Then the next frame fails too, and counts.
     }
   }
 
@@ -478,18 +570,9 @@ class _ListenIsolate {
       _runtime,
       languages: [for (final l in Catalog.languages) l.code],
     );
-    // Those that do not fit are loaded when their language is spoken.
-    final fitting = <String>[];
-    final loaded = <String>{};
-    var bytes = 0;
-    for (final language in languages) {
-      final model = _modelFor(language);
-      if (loaded.add(model.packId)) bytes += _memoryOf(language, model);
-      if (fitting.isNotEmpty && bytes > _cache.budgetBytes) break;
-      fitting.add(language);
-    }
-    // The first language last, so it is the last to be evicted.
-    fitting.reversed.forEach(_recognizerFor);
+    // Those that do not fit are loaded when their language is spoken. The
+    // first language last, so it is the last to be evicted.
+    _fitting(languages).reversed.forEach(_recognizerFor);
     final automatic = AutomaticRecognizer(
       _identifier!,
       _recognizerFor,
@@ -497,6 +580,29 @@ class _ListenIsolate {
     );
     _segmenter = _segment(automatic);
     _automatic = automatic;
+  }
+
+  void _loadAhead(List<String> languages) {
+    if (_automatic != null) return; // It loaded what fits.
+    final current = _language;
+    // The current recognizer counts first and is used first: it stays, and
+    // those loaded after it take the place of any other.
+    _fitting([?current, ...languages]).forEach(_recognizerFor);
+  }
+
+  /// The first of [languages], and those after it whose recognizers fit in
+  /// the cache together with it.
+  List<String> _fitting(List<String> languages) {
+    final fitting = <String>[];
+    final counted = <String>{};
+    var bytes = 0;
+    for (final language in languages) {
+      final model = _modelFor(language);
+      if (counted.add(model.packId)) bytes += _memoryOf(language, model);
+      if (fitting.isNotEmpty && bytes > _cache.budgetBytes) break;
+      fitting.add(language);
+    }
+    return fitting;
   }
 
   AsrModel _modelFor(String language) {
@@ -583,6 +689,7 @@ class _ListenIsolate {
           _out.send(ListenPartial(text));
         case UtteranceEnded(:final text):
           _announced = null;
+          _failures = 0;
           _out.send(_ended(text));
       }
     }

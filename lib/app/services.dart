@@ -6,13 +6,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:piper_phonemize/piper_phonemize.dart' as piper;
 
 import '../catalog/catalog.dart';
 import '../catalog/pack_store.dart';
 import '../conversation/conversation_controller.dart';
 import '../conversation/worker_engines.dart';
 import '../core/platform/native_bridge.dart';
+import '../core/storage/espeak_data.dart';
 import '../core/storage/settings_store.dart';
 import '../link/link_service.dart';
 import 'licences.dart';
@@ -126,8 +126,8 @@ class AppServices {
     this.deviceName = 'Phone',
   });
 
-  /// Reads the device, loads settings and packs, prepares the phonemizer data
-  /// and builds the conversation controller.
+  /// Reads the device, loads settings and packs, builds the conversation
+  /// controller and starts to prepare the phonemizer data.
   static Future<AppServices> create({NativeBridge? bridge}) async {
     final native = bridge ?? NativeBridge.instance;
     final info = await native.deviceInfo();
@@ -136,7 +136,14 @@ class AppServices {
     await settings.load();
     final packs = PackStore(info.packsDir);
     await packs.load();
-    final espeakDataDir = await piper.extractEspeakNgData();
+    await chooseFirstLanguages(
+      settings,
+      packs,
+      PlatformDispatcher.instance.locale.languageCode,
+    );
+    // Behind the first screen: only a voice needs it, and it waits for it.
+    final espeakData = EspeakData(info.supportDir);
+    espeakData.folder.ignore();
     registerModelLicences();
     final controller = ConversationController(
       settings: settings,
@@ -154,11 +161,11 @@ class AppServices {
           minSilenceSeconds: options.pauseSeconds,
         ),
       ),
-      speakFactory: () => WorkerSpeakEngine.spawn(
+      speakFactory: () async => WorkerSpeakEngine.spawn(
         SpeakConfig(
           packsDir: info.packsDir,
           budgetBytes: tier.speakBudgetBytes,
-          espeakDataDir: espeakDataDir,
+          espeakDataDir: await espeakData.folder,
         ),
       ),
     );
@@ -204,6 +211,23 @@ class AppServices {
     link.dispose();
     packs.dispose();
     settings.dispose();
+  }
+}
+
+/// Starts a new installation with the language of the phone.
+///
+/// Only when nothing was saved and no pack is there: somebody who already
+/// talks with the default languages keeps them.
+Future<void> chooseFirstLanguages(
+  SettingsStore settings,
+  PackStore packs,
+  String phoneLanguage,
+) async {
+  if (settings.saved || Catalog.packs.keys.any(packs.isInstalled)) return;
+  try {
+    await settings.update(AppSettings.forPhone(phoneLanguage));
+  } on Object {
+    // Not saved, but chosen for now: no reason not to start.
   }
 }
 

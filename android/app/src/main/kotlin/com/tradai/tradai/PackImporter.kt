@@ -4,8 +4,13 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.DocumentsContract
+import android.system.ErrnoException
+import android.system.OsConstants
 import java.io.File
 import java.io.IOException
+
+/** The picked folder holds no language packs. */
+class NoPacksException(message: String) : IOException(message)
 
 /** What an import copied. */
 class ImportSummary(val packs: Int, val files: Int, val bytes: Long)
@@ -57,7 +62,7 @@ class PackImporter(
         }
         if (packs.isEmpty()) {
             val detail = if (rejected.isEmpty()) "" else " (unusable folder names: ${rejected.joinToString()})"
-            throw IOException("No language packs found in this folder$detail")
+            throw NoPacksException("No language packs found in this folder$detail")
         }
         for ((packId, folder) in packs) {
             copyPack(tree, folder.id, File(packsDir, packId))
@@ -151,10 +156,19 @@ class PackImporter(
     private fun isEntryName(name: String): Boolean =
         name.isNotEmpty() && name != "." && name != ".." && !name.contains('/') && !name.contains('\u0000')
 
-    private companion object {
-        const val MARKER = ".installed"
-        const val BUFFER_BYTES = 1 shl 20
-        const val PROGRESS_INTERVAL_MS = 200L
-        val PACK_NAME = Regex("^[a-z0-9][a-z0-9._-]*$")
+    companion object {
+        private const val MARKER = ".installed"
+        private const val BUFFER_BYTES = 1 shl 20
+        private const val PROGRESS_INTERVAL_MS = 200L
+        private val PACK_NAME = Regex("^[a-z0-9][a-z0-9._-]*$")
+
+        /** The code Dart turns into a message in the person's language. */
+        fun errorCode(error: Throwable): String {
+            if (error is NoPacksException) return "IMPORT_NO_PACKS"
+            // Streams and sync() wrap the system's error in an IOException.
+            val full = generateSequence(error) { it.cause }
+                .any { it is ErrnoException && it.errno == OsConstants.ENOSPC }
+            return if (full) "IMPORT_NO_SPACE" else "IMPORT_FAILED"
+        }
     }
 }

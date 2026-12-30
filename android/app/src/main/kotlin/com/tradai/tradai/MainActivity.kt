@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.StatFs
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -34,6 +35,11 @@ class MainActivity : FlutterActivity() {
     private var routeChannel: EventChannel? = null
     private var link: LocalLink? = null
     private var routes: AudioRoutes? = null
+    private var focusChannel: EventChannel? = null
+    private var focus: AudioFocus? = null
+    private var memoryChannel: EventChannel? = null
+    private var memory: MemoryWatch? = null
+    private val micPermission by lazy { MicPermission(this) }
     private var pendingPermission: MethodChannel.Result? = null
     private var pendingImport: MethodChannel.Result? = null
     private var importSink: EventChannel.EventSink? = null
@@ -88,6 +94,34 @@ class MainActivity : FlutterActivity() {
                 },
             )
         }
+        val audioFocus = AudioFocus(applicationContext).also { focus = it }
+        focusChannel = EventChannel(messenger, "tradai/focus").also {
+            it.setStreamHandler(
+                object : EventChannel.StreamHandler {
+                    override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                        audioFocus.sink = events
+                    }
+
+                    override fun onCancel(arguments: Any?) {
+                        audioFocus.sink = null
+                    }
+                },
+            )
+        }
+        val memoryWatch = MemoryWatch(applicationContext).also { memory = it }
+        memoryChannel = EventChannel(messenger, "tradai/memory").also {
+            it.setStreamHandler(
+                object : EventChannel.StreamHandler {
+                    override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                        memoryWatch.start(events)
+                    }
+
+                    override fun onCancel(arguments: Any?) {
+                        memoryWatch.stop()
+                    }
+                },
+            )
+        }
         importChannel = EventChannel(messenger, "tradai/import").also {
             it.setStreamHandler(
                 object : EventChannel.StreamHandler {
@@ -109,8 +143,12 @@ class MainActivity : FlutterActivity() {
         importChannel?.setStreamHandler(null)
         linkChannel?.setStreamHandler(null)
         routeChannel?.setStreamHandler(null)
+        focusChannel?.setStreamHandler(null)
+        memoryChannel?.setStreamHandler(null)
         link?.release()
         routes?.stop()
+        focus?.abandon()
+        memory?.stop()
         methodChannel = null
         micChannel = null
         importChannel = null
@@ -118,6 +156,10 @@ class MainActivity : FlutterActivity() {
         routeChannel = null
         link = null
         routes = null
+        focusChannel = null
+        focus = null
+        memoryChannel = null
+        memory = null
         importSink = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
@@ -127,12 +169,21 @@ class MainActivity : FlutterActivity() {
         TradaiAudio.fullDuplex = false
         link?.release()
         routes?.stop()
-        stopService(Intent(this, CaptureService::class.java))
+        focus?.abandon()
+        memory?.stop()
+        CaptureService.stop(this)
+        // The download runs in the Flutter engine, which ends with this activity.
+        DownloadService.end(this)
         pendingPermission?.success(false)
         pendingPermission = null
         // A copy that is still running finishes on its own; its reply is dropped.
         pendingImport = null
         super.onDestroy()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        memory?.onTrimMemory(level)
     }
 
     @Suppress("DEPRECATION")
@@ -158,6 +209,7 @@ class MainActivity : FlutterActivity() {
         if (requestCode != PERMISSION_REQUEST_CODE) return
         val micIndex = permissions.indexOf(Manifest.permission.RECORD_AUDIO)
         val granted = micIndex >= 0 && grantResults[micIndex] == PackageManager.PERMISSION_GRANTED
+        micPermission.onAnswer(granted)
         pendingPermission?.success(granted)
         pendingPermission = null
     }
@@ -167,12 +219,25 @@ class MainActivity : FlutterActivity() {
             "ensureMicPermission" -> ensureMicPermission(result)
             "deviceInfo" -> result.success(deviceInfo())
             "isUnmetered" -> result.success(isUnmetered())
+            "freeBytes" -> result.success(freeBytes())
             "startCapture" -> startCapture(result)
             "stopCapture" -> {
                 TradaiAudio.stopCapture()
-                stopService(Intent(this, CaptureService::class.java))
+                CaptureService.stop(this)
                 result.success(null)
             }
+            // The service stays, or the microphone could not go on from the background.
+            "pauseCapture" -> {
+                TradaiAudio.stopCapture()
+                result.success(null)
+            }
+            "requestAudioFocus" -> result.success(focus?.request())
+            "abandonAudioFocus" -> {
+                focus?.abandon()
+                result.success(null)
+            }
+            "microphoneRefusedForGood" -> result.success(micPermission.refusedForGood)
+            "openAppSettings" -> result.success(micPermission.openSettings())
             "play" -> play(call, result)
             "stopPlayback" -> {
                 TradaiAudio.stopPlayback()
@@ -202,7 +267,7 @@ class MainActivity : FlutterActivity() {
                 }
                 result.success(null)
             }
-            else -> result.notImplemented()
+            else -> if (!DownloadService.onMethodCall(this, call, result)) result.notImplemented()
         }
     }
 
@@ -226,6 +291,7 @@ class MainActivity : FlutterActivity() {
                 add(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
+        micPermission.onAsk()
         requestPermissions(permissions.toTypedArray(), PERMISSION_REQUEST_CODE)
     }
 
@@ -261,6 +327,14 @@ class MainActivity : FlutterActivity() {
             null
         }
 
+    /** Free bytes where the language packs are kept, or null when that is not known. */
+    private fun freeBytes(): Long? =
+        try {
+            StatFs((getExternalFilesDir(null) ?: filesDir).path).availableBytes
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+
     private fun linkAdvertise(call: MethodCall, result: MethodChannel.Result) {
         val name = call.argument<String>("name")
         val port = call.argument<Int>("port")
@@ -291,7 +365,7 @@ class MainActivity : FlutterActivity() {
             startActivityForResult(intent, IMPORT_REQUEST_CODE)
         } catch (e: ActivityNotFoundException) {
             pendingImport = null
-            result.error("IMPORT_FAILED", "No folder picker is available on this device", null)
+            result.error("IMPORT_NO_PICKER", "No folder picker is available on this device", null)
         }
     }
 
@@ -311,7 +385,7 @@ class MainActivity : FlutterActivity() {
                 outcome.onSuccess {
                     result.success(mapOf("packs" to it.packs, "files" to it.files, "bytes" to it.bytes))
                 }.onFailure {
-                    result.error("IMPORT_FAILED", it.message ?: it.javaClass.simpleName, null)
+                    result.error(PackImporter.errorCode(it), it.message ?: it.javaClass.simpleName, null)
                 }
             }
         }
@@ -322,17 +396,14 @@ class MainActivity : FlutterActivity() {
             result.error("NO_PERMISSION", "Microphone permission is not granted", null)
             return
         }
-        val service = Intent(this, CaptureService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(service)
-        } else {
-            startService(service)
-        }
         try {
+            // The recorder first: a service that was asked for cannot be taken back at once.
             TradaiAudio.startCapture()
+            CaptureService.start(this)
             result.success(null)
-        } catch (e: IllegalStateException) {
-            stopService(service)
+        } catch (e: RuntimeException) {
+            TradaiAudio.stopCapture()
+            CaptureService.stop(this)
             result.error("CAPTURE_FAILED", e.message, null)
         }
     }

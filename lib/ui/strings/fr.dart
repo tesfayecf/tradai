@@ -72,6 +72,61 @@ class FrenchStrings extends AppStrings {
   @override
   String get couldNotStart => "Tradai n'a pas pu démarrer";
 
+  // What goes wrong in a conversation or a link.
+  @override
+  String get interruptedHint => 'En pause. Cela reprendra tout seul.';
+  @override
+  String get soundTaken =>
+      'Une autre application a pris le son. Réessayez pour continuer.';
+  @override
+  String get micBlocked =>
+      'Tradai a besoin du micro et le téléphone ne le demande plus. Autorisez-le dans les réglages du téléphone.';
+  @override
+  String get openSettings => 'Ouvrir les réglages';
+  @override
+  String get micFailed =>
+      "Le micro ne fonctionne pas. Une autre application l'utilise peut-être.";
+  @override
+  String get listeningFailed => "L'écoute a échoué. Répétez, s'il vous plaît.";
+  @override
+  String get playbackFailed => "La traduction n'a pas pu être lue.";
+  @override
+  String get partnerLanguageUnknown =>
+      "Cette version de Tradai ne connaît pas la langue de l'autre téléphone. Mettez l'application à jour.";
+  @override
+  String get partnerCouldNotTranslate =>
+      "L'autre téléphone n'a pas pu traduire cela.";
+  @override
+  String get partnerLeftBefore =>
+      "L'autre téléphone est parti avant de traduire cela.";
+  @override
+  String get somethingWentWrong => "Une erreur s'est produite. Réessayez.";
+  @override
+  String get linkBusy =>
+      "Ce téléphone est connecté à un autre, ou sur le point de l'être.";
+  @override
+  String get linkVersions =>
+      'Les deux téléphones ont des versions différentes de Tradai. Mettez les deux à jour.';
+  @override
+  String get linkDeclined => "L'autre téléphone a refusé.";
+  @override
+  String get linkNoAnswer => "L'autre téléphone ne répond plus.";
+  @override
+  String get linkBroke => 'La connexion a été coupée. Réessayez.';
+  @override
+  String get linkUnreachable =>
+      "Ce téléphone est injoignable. Les deux doivent être sur le même réseau Wi-Fi ou point d'accès.";
+  @override
+  String get linkNotTradai => "Ce n'est pas un téléphone avec Tradai.";
+  @override
+  String get linkCannotSearch =>
+      'Impossible de chercher des téléphones. Vérifiez que le Wi-Fi est activé.';
+  @override
+  String get linkLost => "La connexion avec l'autre téléphone est perdue.";
+  @override
+  String get linkRestarted =>
+      "L'autre téléphone a redémarré l'application. Reconnectez-vous.";
+
   @override
   String get swapLanguages => 'Inverser les langues';
   @override
@@ -96,6 +151,43 @@ class FrenchStrings extends AppStrings {
   String get micFinish => 'Terminer de parler';
   @override
   String get micStopSpeaking => 'Arrêter la lecture';
+
+  // The two halves, the menu between them and how the app looks.
+  @override
+  String get partnerHears => "L'autre personne entend vos paroles";
+  @override
+  String get menu => 'Menu';
+  @override
+  String get automaticSummary =>
+      "Un seul micro : l'application reconnaît la langue parlée.";
+  @override
+  String get linkSummary => 'Chaque personne utilise son propre téléphone.';
+  @override
+  String get copyText => 'Copier';
+  @override
+  String get copied => 'Copié';
+  @override
+  String get displaySection => 'Affichage';
+  @override
+  String get textSizeTitle => 'Taille du texte de la conversation';
+  @override
+  String get textSizeNormal => 'Normale';
+  @override
+  String get textSizeLarge => 'Grande';
+  @override
+  String get textSizeLargest => 'Très grande';
+  @override
+  String get textSizeExample => 'La traduction a cette taille.';
+  @override
+  String get themeTitle => 'Clair ou sombre';
+  @override
+  String get themeHint => 'Les couleurs claires se lisent mieux au soleil.';
+  @override
+  String get themePhone => 'Comme le téléphone';
+  @override
+  String get themeLight => 'Clair';
+  @override
+  String get themeDark => 'Sombre';
 
   @override
   String get interfaceLanguage => "Langue de l'interface";
@@ -161,25 +253,9 @@ class FrenchStrings extends AppStrings {
   String get addressCopied => 'Adresse copiée';
 
   @override
-  String neededFor(String top, String bottom) =>
-      'Nécessaires pour $top ↔ $bottom';
-  @override
   String get readyOffline => 'Prêt à fonctionner hors connexion.';
   @override
-  String packsToDownload(int missing, int total, String size) =>
-      'À télécharger : $missing packs sur $total ($size au total).';
-  @override
-  String get allInstalled => 'Tout est installé';
-  @override
-  String downloadAll(String size) => 'Tout télécharger ($size)';
-  @override
-  String get allPacks => 'Tous les packs';
-  @override
   String get phonesWithSixGb => 'Téléphones de 6 Go ou plus';
-  @override
-  String get extracting => 'Extraction…';
-  @override
-  String downloading(int percent) => 'Téléchargement… $percent %';
   @override
   String get installed => 'Installé';
   @override
@@ -224,6 +300,98 @@ class FrenchStrings extends AppStrings {
   @override
   String copying(String size) => 'Copie… $size';
 
+  // The download of the languages (packs screen).
+  @override
+  String get downloadOnce =>
+      'Téléchargez ceci une seule fois. Ensuite, Tradai fonctionne sans '
+      'internet.';
+  @override
+  String downloadSize(String size) => 'Télécharger ($size)';
+  @override
+  String continueDownload(String size) => 'Continuer (reste $size)';
+  @override
+  String get pauseDownload => 'Mettre en pause';
+  @override
+  String downloadedOf(String done, String total) => '$done sur $total';
+  @override
+  String minutesLeft(int minutes) => 'Encore $minutes min environ';
+  @override
+  String get underMinuteLeft => "Encore moins d'une minute";
+  @override
+  String get preparingFiles => 'Préparation des fichiers…';
+  @override
+  String get waitingForNetwork =>
+      'Pas de connexion. Le téléchargement reprendra tout seul dès son '
+      'retour.';
+  @override
+  String get waitingForServer =>
+      'Le serveur ne répond pas. Nouvel essai dans un instant.';
+  @override
+  String get waitingDamaged =>
+      'Un fichier est arrivé endommagé ; il est téléchargé à nouveau.';
+  @override
+  String get tryNow => 'Essayer maintenant';
+  @override
+  String get otherAppsMeanwhile =>
+      "Vous pouvez utiliser d'autres applications en attendant.";
+  @override
+  String get failedServer =>
+      'Téléchargement interrompu : le serveur ne répond pas. Vérifiez la '
+      'connexion et réessayez plus tard.';
+  @override
+  String get failedUnavailable =>
+      'Téléchargement interrompu : il manque un fichier sur le serveur. '
+      "Mettez l'application à jour ou réessayez plus tard.";
+  @override
+  String get failedDamaged =>
+      'Téléchargement interrompu : un fichier arrive toujours endommagé. '
+      'Réessayez avec un autre réseau.';
+  @override
+  String get failedNoSpace =>
+      "Le téléphone est plein. Libérez de l'espace, puis continuez.";
+  @override
+  String get failedStorage =>
+      "Les fichiers n'ont pas pu être enregistrés sur ce téléphone. "
+      'Redémarrez-le et réessayez.';
+  @override
+  String get noSpaceTitle => 'Espace insuffisant';
+  @override
+  String noSpaceBody(String needed, String missing) =>
+      "Il faut $needed d'espace libre. Libérez encore $missing, par "
+      'exemple en supprimant des vidéos ou des applications, puis '
+      'réessayez.';
+  @override
+  String get startTalking => 'Commencer à parler';
+  @override
+  String get packListening => 'Écoute';
+  @override
+  String get packVoice => 'Voix';
+  @override
+  String get packTranslation => 'Traduction';
+  @override
+  String get packPunctuation => 'Ponctuation';
+  @override
+  String get packVoiceDetection => 'Détection de la voix';
+  @override
+  String get packLanguageDetection => 'Détection de la langue';
+  @override
+  String get packsForAll => 'Pour toutes les langues';
+  @override
+  String get details => 'Détails';
+  @override
+  String get detailsHint => 'Tailles, autres langues et suppression';
+  @override
+  String onThisPhone(String size) => '$size sur ce téléphone';
+  @override
+  String get notOnThisPhone => 'Pas sur ce téléphone';
+  @override
+  String get downloadingLanguages => 'Téléchargement des langues';
+  @override
+  String get importNoPacks => 'Ce dossier ne contient pas de packs de langue.';
+  @override
+  String get importNoPicker =>
+      "Ce téléphone n'a pas d'application pour choisir un dossier.";
+
   @override
   String get checkNumber => 'Vérifiez le numéro';
   @override
@@ -250,8 +418,9 @@ class FrenchStrings extends AppStrings {
   String get phonesNearby => 'Téléphones à proximité';
   @override
   String get lookingForPhones =>
-      "Recherche de téléphones… Sur l'autre téléphone, ouvrez Tradai et "
-      'touchez le bouton avec deux personnes, entre les deux moitiés.';
+      "Recherche de téléphones… Sur l'autre téléphone, ouvrez Tradai, "
+      'touchez le menu entre les deux moitiés et choisissez '
+      '« $connectToPhone ».';
   @override
   String get calling => 'Appel…';
   @override
@@ -328,8 +497,6 @@ class FrenchStrings extends AppStrings {
   String get translatedInto => 'Traduite en';
   @override
   String get addLanguage => 'Ajouter une langue';
-  @override
-  String get neededForAutomatic => 'Nécessaires pour la traduction automatique';
   @override
   String removeLanguage(String language) => 'Retirer : $language';
   @override

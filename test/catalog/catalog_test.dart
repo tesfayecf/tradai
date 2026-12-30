@@ -999,9 +999,13 @@ void main() {
       expect(Directory('$dir/skipme').existsSync(), isFalse);
       expect(Directory('${work.path}/packs/.downloads').existsSync(), isFalse);
       expect(installer.diskUsage('test-pack'), greaterThan(0));
-      expect(events.map((e) => e.stage).toSet(), {'download', 'extract'});
+      expect(events.map((e) => e.stage).toSet(), {
+        InstallStage.downloading,
+        InstallStage.unpacking,
+      });
       expect(events.every((e) => e.packId == 'test-pack'), isTrue);
       expect(events.last.received, events.last.total);
+      expect(events.last.unpacked, PackInstaller.unpackBytes(pack()));
     });
 
     test('is idempotent', () async {
@@ -1012,7 +1016,10 @@ void main() {
     });
 
     test('a failure leaves no marker and the next install resumes', () async {
-      final installer = PackInstaller('${work.path}/packs');
+      final installer = PackInstaller(
+        '${work.path}/packs',
+        retry: const RetryPolicy(restarts: 0),
+      );
       await expectLater(
         installer.install(pack(helloBytes: 4)),
         throwsA(isA<DownloadException>()),
@@ -1136,8 +1143,8 @@ void main() {
       store.addListener(() => notified++);
       await store.install(good);
       expect(store.isInstalled('good'), isTrue);
-      expect(store.errorOf('good'), isNull);
-      expect(store.progressOf('good'), isNull);
+      expect(store.failure, isNull);
+      expect(store.download, isNull);
       expect(store.busy, isFalse);
       expect(notified, greaterThanOrEqualTo(2));
       expect(store.missing([good]), isEmpty);
@@ -1145,14 +1152,21 @@ void main() {
     });
 
     test('installAll stops at the first error and skips installed', () async {
-      final store = PackStore('${work.path}/packs');
+      final packs = '${work.path}/packs';
+      final store = PackStore(
+        packs,
+        installer: PackInstaller(
+          packs,
+          retry: const RetryPolicy(pauses: [Duration(milliseconds: 1)]),
+        ),
+      );
       await store.load();
       final first = pack('first', 'ok');
       final bad = pack('bad', 'nope');
       final last = pack('last', 'ok');
       await store.install(first);
       await store.installAll([first, bad, last]);
-      expect(store.errorOf('bad'), contains('500'));
+      expect(store.failure, DownloadFailure.server);
       expect(store.isInstalled('bad'), isFalse);
       expect(store.isInstalled('last'), isFalse);
       await store.remove('first');

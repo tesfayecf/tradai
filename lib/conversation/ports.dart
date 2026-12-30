@@ -23,10 +23,33 @@ class AudioRoute {
   final String name;
 }
 
+/// Whose the phone's sound is.
+enum AudioFocus {
+  /// This app's.
+  held,
+
+  /// Somebody else's for a while (a call, an alarm, a navigation voice);
+  /// [held] follows when that is over.
+  paused,
+
+  /// Somebody else's (music, a video). It does not come back by itself.
+  lost,
+}
+
 /// Microphone capture, playback and screen control of the platform.
 abstract interface class AudioPort {
   /// Asks for the microphone permission; true when it is granted.
   Future<bool> ensureMicPermission();
+
+  /// After [ensureMicPermission] was false: whether the phone asks no more,
+  /// so that only its settings can change it.
+  Future<bool> microphoneRefusedForGood();
+
+  /// Opens this app's page in the phone's settings.
+  Future<void> openAppSettings();
+
+  /// The phone runs out of memory: whatever can be loaded again should go.
+  Stream<void> get lowMemory;
 
   /// Frames of 16 kHz mono audio while capture runs.
   ///
@@ -39,6 +62,22 @@ abstract interface class AudioPort {
 
   /// Stops capturing.
   Future<void> stopCapture();
+
+  /// Gives the microphone back for a while. [startCapture] goes on, also
+  /// when the app is in the background by then, where a capture that was
+  /// stopped could not start.
+  Future<void> pauseCapture();
+
+  /// Asks for the phone's sound, for as long as a conversation lasts. Music
+  /// that plays is paused until [abandonFocus].
+  Future<AudioFocus> requestFocus();
+
+  /// Gives the phone's sound back.
+  Future<void> abandonFocus();
+
+  /// Who has the sound, whenever that changes after a request. Listen once;
+  /// every listener starts a new native subscription.
+  Stream<AudioFocus> get focusChanges;
 
   /// Plays [samples] at [sampleRate] hertz; completes when the clip ended.
   /// Returns false when playback was stopped before the end.
@@ -72,8 +111,15 @@ abstract interface class ListenEngine {
   /// which one each utterance is in; completes when ready to listen.
   Future<void> setLanguages(List<String> languages);
 
+  /// Loads the recognizers of [languages] ahead, as far as they fit beside
+  /// the one in use. Audio waits meanwhile.
+  Future<void> loadAhead(List<String> languages);
+
   /// Sets the memory the loaded recognizers may take, from the next load on.
   void setBudget(int bytes);
+
+  /// Frees the recognizers that are not in use; without [listening], all.
+  void freeUnused({required bool listening});
 
   /// Feeds one microphone frame.
   void feed(Float32List frame);
@@ -102,6 +148,10 @@ abstract interface class SpeakEngine {
   /// Sets the memory the loaded translators and voices may take, from the
   /// next load on.
   void setBudget(int bytes);
+
+  /// Frees the translators and voices that are not in use: all but those of
+  /// [keep].
+  void freeUnused({SpeakDirection? keep});
 
   /// Loads what is needed to speak [from] to [to] ahead of the first request;
   /// without [voice] only the translation, for a muted language.

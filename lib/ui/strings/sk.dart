@@ -72,6 +72,60 @@ class SlovakStrings extends AppStrings {
   @override
   String get couldNotStart => 'Tradai sa nepodarilo spustiť';
 
+  // What goes wrong in a conversation or a link.
+  @override
+  String get interruptedHint => 'Pozastavené. Bude pokračovať samo.';
+  @override
+  String get soundTaken =>
+      'Zvuk prevzala iná aplikácia. Ak chcete pokračovať, skúste to znova.';
+  @override
+  String get micBlocked =>
+      'Tradai potrebuje mikrofón a telefón sa naň už nepýta. Povoľte ho v nastaveniach telefónu.';
+  @override
+  String get openSettings => 'Otvoriť nastavenia';
+  @override
+  String get micFailed => 'Mikrofón nefunguje. Možno ho používa iná aplikácia.';
+  @override
+  String get listeningFailed =>
+      'Pri počúvaní sa niečo pokazilo. Zopakujte to, prosím.';
+  @override
+  String get playbackFailed => 'Preklad sa nepodarilo prehrať.';
+  @override
+  String get partnerLanguageUnknown =>
+      'Táto verzia Tradai nepozná jazyk druhého telefónu. Aktualizujte aplikáciu.';
+  @override
+  String get partnerCouldNotTranslate => 'Druhý telefón to nedokázal preložiť.';
+  @override
+  String get partnerLeftBefore =>
+      'Druhý telefón odišiel skôr, než to preložil.';
+  @override
+  String get somethingWentWrong => 'Niečo sa pokazilo. Skúste to znova.';
+  @override
+  String get linkBusy =>
+      'Tento telefón je spojený s iným alebo sa práve spája.';
+  @override
+  String get linkVersions =>
+      'Telefóny majú rôzne verzie Tradai. Aktualizujte obe.';
+  @override
+  String get linkDeclined => 'Druhý telefón spojenie odmietol.';
+  @override
+  String get linkNoAnswer => 'Druhý telefón prestal odpovedať.';
+  @override
+  String get linkBroke => 'Spojenie sa prerušilo. Skúste to znova.';
+  @override
+  String get linkUnreachable =>
+      'Telefón je nedostupný. Oba musia byť v tej istej sieti Wi-Fi alebo na tom istom hotspote.';
+  @override
+  String get linkNotTradai => 'To nie je telefón s Tradai.';
+  @override
+  String get linkCannotSearch =>
+      'Telefóny sa nepodarilo vyhľadať. Skontrolujte, či je zapnutá Wi-Fi.';
+  @override
+  String get linkLost => 'Spojenie s druhým telefónom sa stratilo.';
+  @override
+  String get linkRestarted =>
+      'Druhý telefón začal odznova. Spojte sa ešte raz.';
+
   @override
   String get swapLanguages => 'Vymeniť jazyky';
   @override
@@ -96,6 +150,43 @@ class SlovakStrings extends AppStrings {
   String get micFinish => 'Dokončiť hovorenie';
   @override
   String get micStopSpeaking => 'Zastaviť hlas';
+
+  // The two halves, the menu between them and how the app looks.
+  @override
+  String get partnerHears => 'Druhá osoba počuje vaše slová';
+  @override
+  String get menu => 'Ponuka';
+  @override
+  String get automaticSummary =>
+      'Jeden mikrofón: aplikácia rozpozná, akým jazykom sa hovorí.';
+  @override
+  String get linkSummary => 'Každý používa vlastný telefón.';
+  @override
+  String get copyText => 'Kopírovať';
+  @override
+  String get copied => 'Skopírované';
+  @override
+  String get displaySection => 'Zobrazenie';
+  @override
+  String get textSizeTitle => 'Veľkosť textu rozhovoru';
+  @override
+  String get textSizeNormal => 'Normálna';
+  @override
+  String get textSizeLarge => 'Veľká';
+  @override
+  String get textSizeLargest => 'Veľmi veľká';
+  @override
+  String get textSizeExample => 'Preklad je takto veľký.';
+  @override
+  String get themeTitle => 'Svetlý alebo tmavý vzhľad';
+  @override
+  String get themeHint => 'Svetlé farby sa na slnku čítajú lepšie.';
+  @override
+  String get themePhone => 'Podľa telefónu';
+  @override
+  String get themeLight => 'Svetlý';
+  @override
+  String get themeDark => 'Tmavý';
 
   @override
   String get interfaceLanguage => 'Jazyk rozhrania';
@@ -159,24 +250,9 @@ class SlovakStrings extends AppStrings {
   String get addressCopied => 'Adresa skopírovaná';
 
   @override
-  String neededFor(String top, String bottom) => 'Potrebné: $top ↔ $bottom';
-  @override
   String get readyOffline => 'Pripravené na použitie bez internetu.';
   @override
-  String packsToDownload(int missing, int total, String size) =>
-      'Na stiahnutie: $missing z $total balíkov ($size spolu).';
-  @override
-  String get allInstalled => 'Všetko nainštalované';
-  @override
-  String downloadAll(String size) => 'Stiahnuť všetko ($size)';
-  @override
-  String get allPacks => 'Všetky balíky';
-  @override
   String get phonesWithSixGb => 'Telefóny od 6 GB';
-  @override
-  String get extracting => 'Rozbaľuje sa…';
-  @override
-  String downloading(int percent) => 'Sťahuje sa… $percent %';
   @override
   String get installed => 'Nainštalované';
   @override
@@ -221,6 +297,93 @@ class SlovakStrings extends AppStrings {
   @override
   String copying(String size) => 'Kopíruje sa… $size';
 
+  // The download of the languages (packs screen).
+  @override
+  String get downloadOnce =>
+      'Stiahnite to raz. Potom Tradai funguje bez internetu.';
+  @override
+  String downloadSize(String size) => 'Stiahnuť ($size)';
+  @override
+  String continueDownload(String size) => 'Pokračovať (zostáva $size)';
+  @override
+  String get pauseDownload => 'Pozastaviť';
+  @override
+  String downloadedOf(String done, String total) => '$done z $total';
+  @override
+  String minutesLeft(int minutes) => 'Zostáva asi $minutes min';
+  @override
+  String get underMinuteLeft => 'Zostáva menej ako minúta';
+  @override
+  String get preparingFiles => 'Pripravujú sa súbory…';
+  @override
+  String get waitingForNetwork =>
+      'Bez pripojenia. Sťahovanie bude pokračovať samo, keď sa obnoví.';
+  @override
+  String get waitingForServer =>
+      'Server neodpovedá. O chvíľu sa to skúsi znova.';
+  @override
+  String get waitingDamaged =>
+      'Jeden súbor prišiel poškodený a sťahuje sa znova.';
+  @override
+  String get tryNow => 'Skúsiť teraz';
+  @override
+  String get otherAppsMeanwhile => 'Zatiaľ môžete používať iné aplikácie.';
+  @override
+  String get failedServer =>
+      'Sťahovanie sa zastavilo: server neodpovedá. Skontrolujte pripojenie '
+      'a skúste to neskôr.';
+  @override
+  String get failedUnavailable =>
+      'Sťahovanie sa zastavilo: na serveri chýba súbor. Aktualizujte '
+      'aplikáciu alebo to skúste neskôr.';
+  @override
+  String get failedDamaged =>
+      'Sťahovanie sa zastavilo: jeden súbor prichádza stále poškodený. '
+      'Skúste to v inej sieti.';
+  @override
+  String get failedNoSpace => 'Telefón je plný. Uvoľnite miesto a pokračujte.';
+  @override
+  String get failedStorage =>
+      'Súbory sa nepodarilo uložiť do tohto telefónu. Reštartujte ho a '
+      'skúste to znova.';
+  @override
+  String get noSpaceTitle => 'Nedostatok miesta';
+  @override
+  String noSpaceBody(String needed, String missing) =>
+      'Treba $needed voľného miesta. Uvoľnite ešte $missing, napríklad '
+      'odstránením videí alebo aplikácií, a skúste to znova.';
+  @override
+  String get startTalking => 'Začať rozhovor';
+  @override
+  String get packListening => 'Počúvanie';
+  @override
+  String get packVoice => 'Hlas';
+  @override
+  String get packTranslation => 'Preklad';
+  @override
+  String get packPunctuation => 'Interpunkcia';
+  @override
+  String get packVoiceDetection => 'Rozpoznanie hlasu';
+  @override
+  String get packLanguageDetection => 'Rozpoznanie jazyka';
+  @override
+  String get packsForAll => 'Pre všetky jazyky';
+  @override
+  String get details => 'Podrobnosti';
+  @override
+  String get detailsHint => 'Veľkosti, ďalšie jazyky a odstránenie';
+  @override
+  String onThisPhone(String size) => '$size v tomto telefóne';
+  @override
+  String get notOnThisPhone => 'Nie je v tomto telefóne';
+  @override
+  String get downloadingLanguages => 'Sťahujú sa jazyky';
+  @override
+  String get importNoPacks => 'V tomto priečinku nie sú jazykové balíky.';
+  @override
+  String get importNoPicker =>
+      'Tento telefón nemá aplikáciu na výber priečinka.';
+
   @override
   String get checkNumber => 'Skontrolujte číslo';
   @override
@@ -246,8 +409,8 @@ class SlovakStrings extends AppStrings {
   String get phonesNearby => 'Telefóny v okolí';
   @override
   String get lookingForPhones =>
-      'Hľadám telefóny… Na druhom telefóne otvorte Tradai a ťuknite na '
-      'tlačidlo s dvoma osobami medzi oboma polovicami.';
+      'Hľadám telefóny… Na druhom telefóne otvorte Tradai, ťuknite na '
+      'ponuku medzi oboma polovicami a vyberte „$connectToPhone“.';
   @override
   String get calling => 'Volá sa…';
   @override
@@ -324,8 +487,6 @@ class SlovakStrings extends AppStrings {
   String get translatedInto => 'Preložiť do jazyka';
   @override
   String get addLanguage => 'Pridať jazyk';
-  @override
-  String get neededForAutomatic => 'Potrebné na automatický preklad';
   @override
   String removeLanguage(String language) => 'Odstrániť jazyk: $language';
   @override

@@ -26,7 +26,7 @@ enum MicState {
   speaking,
 }
 
-/// The round microphone button, 80 dp wide.
+/// The round microphone button.
 ///
 /// Listening, a ring around it follows the microphone level, so people see
 /// that they are heard; it breathes slowly while waiting for a voice.
@@ -37,6 +37,8 @@ class MicButton extends StatefulWidget {
     required this.state,
     required this.level,
     required this.onPressed,
+    this.size = largeSize,
+    this.strings,
   });
 
   /// What the button shows.
@@ -48,7 +50,19 @@ class MicButton extends StatefulWidget {
   /// Called on a tap.
   final VoidCallback onPressed;
 
-  /// The button with its largest ring.
+  /// The width of the button without its ring.
+  final double size;
+
+  /// The texts a screen reader hears; those of the interface when null.
+  final AppStrings? strings;
+
+  /// The width of a button that stands alone.
+  static const double largeSize = 80;
+
+  /// The width of the button once people talk and need room for text.
+  static const double smallSize = 64;
+
+  /// The large button with its largest ring.
   static const double outerSize = 102;
 
   @override
@@ -57,8 +71,6 @@ class MicButton extends StatefulWidget {
 
 class _MicButtonState extends State<MicButton>
     with SingleTickerProviderStateMixin {
-  static const double _size = 80;
-
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1400),
@@ -99,7 +111,7 @@ class _MicButtonState extends State<MicButton>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final strings = AppStrings.of(context);
+    final strings = widget.strings ?? AppStrings.of(context);
     final state = widget.state;
     final listening = state == MicState.waiting || state == MicState.hearing;
     final ringColor = state == MicState.speaking
@@ -132,15 +144,21 @@ class _MicButtonState extends State<MicButton>
         MicState.speaking => strings.micStopSpeaking,
       },
       excludeSemantics: true,
-      child: SizedBox(
-        width: _size,
-        height: _size,
+      // Excluding what is below also drops its tap, which a screen reader
+      // needs to press the button.
+      enabled: state != MicState.preparing,
+      onTap: state != MicState.preparing ? widget.onPressed : null,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+        width: widget.size,
+        height: widget.size,
         child: AnimatedBuilder(
           animation: Listenable.merge([_pulse, widget.level]),
           builder: (context, child) {
             final level = listening ? widget.level.value : 0.0;
             final breathe = _animated ? 0.06 * _pulse.value : 0.0;
-            // At most MicButton.outerSize / _size.
+            // At most MicButton.outerSize / MicButton.largeSize.
             final scale = 1 + breathe + 0.2 * level;
             return Stack(
               alignment: Alignment.center,
@@ -154,7 +172,7 @@ class _MicButtonState extends State<MicButton>
                         shape: BoxShape.circle,
                         color: ringColor.withValues(alpha: 0.16 + 0.24 * level),
                       ),
-                      child: const SizedBox.square(dimension: _size),
+                      child: const SizedBox.expand(),
                     ),
                   ),
                 child!,
@@ -163,12 +181,17 @@ class _MicButtonState extends State<MicButton>
           },
           child: Material(
             color: background,
-            shape: const CircleBorder(),
+            shape: CircleBorder(
+              // The pale button of a half that only looks on needs an edge
+              // to be found in the sun.
+              side: listening || state == MicState.speaking
+                  ? BorderSide.none
+                  : BorderSide(color: scheme.primary, width: 2),
+            ),
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: state != MicState.preparing ? widget.onPressed : null,
-              child: SizedBox.square(
-                dimension: _size,
+              child: SizedBox.expand(
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
@@ -179,7 +202,7 @@ class _MicButtonState extends State<MicButton>
                           color: scheme.primary,
                         ),
                       ),
-                    Icon(icon, size: 36, color: foreground),
+                    Icon(icon, size: widget.size * 0.45, color: foreground),
                   ],
                 ),
               ),
