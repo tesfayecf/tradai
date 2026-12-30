@@ -180,7 +180,8 @@ dart run tool/bench/speak_latency.dart models/tradai-packs en es sentences.txt 2
 ```
 
 `first_tap.dart` measures what the first tap on the microphone and the first change of speaker wait for: starting
-the isolates and loading each model of a pair, one line each. It needs the same libraries:
+the isolates and loading each model of a pair, one line each, and the same taps with the recognizers loaded
+ahead. It needs the same libraries:
 
 ```bash
 dart run tool/bench/first_tap.dart models/tradai-packs en es 3   # medians of three runs

@@ -174,6 +174,7 @@ Index and rules: [`README.md`](_agents/decisions/README.md); template: [`TEMPLAT
 | [0049 downloads in the background](_agents/decisions/0049-downloads-go-on-in-the-background.md) | Changing `DownloadService.kt`, a foreground service, its notification or its permission, or `targetSdk` |
 | [0052 the phonemizer's data](_agents/decisions/0052-the-phonemizers-data-copied-by-our-own-code.md) | Upgrading `piper_phonemize`, or changing what the app does before its first screen |
 | [0053 Flutter's own widgets](_agents/decisions/0053-flutters-own-widgets-in-the-languages-of-the-app.md) | Using a widget of Flutter's that shows or speaks a text of its own, or adding a language |
+| [0059 models loaded ahead](_agents/decisions/0059-models-loaded-before-the-first-tap-and-the-answer.md) | Changing when models are loaded, or what the app does while nothing happens |
 
 ### PRDs (`_agents/prds/`, immutable, historical)
 

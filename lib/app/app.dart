@@ -78,6 +78,7 @@ class _TradaiAppState extends State<TradaiApp> {
         return;
       }
       setState(() => _services = services);
+      services.controller.loadModelsAhead();
     } on Object catch (e) {
       if (mounted) setState(() => _error = e);
     }
