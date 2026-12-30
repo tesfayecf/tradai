@@ -64,3 +64,4 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0051](0051-a-failed-isolate-starts-again-and-low-memory.md) | A failed isolate starts again by itself, and unused models go when memory is low | Accepted | 2026-12-27 |
 | [0052](0052-the-phonemizers-data-copied-by-our-own-code.md) | The phonemizer's data is copied by our own code, behind the first screen | Accepted | 2026-12-27 |
 | [0053](0053-flutters-own-widgets-in-the-languages-of-the-app.md) | Flutter's own widgets speak the languages of the app | Accepted | 2026-12-27 |
+| [0059](0059-models-loaded-before-the-first-tap-and-the-answer.md) | Models are loaded before the first tap, and the other person's recognizer before their turn | Accepted | 2026-12-30 |

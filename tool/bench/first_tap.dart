@@ -84,6 +84,20 @@ Future<void> main(List<String> args) async {
     );
     await timed('voice of $b', () => speak.preload(a, b));
     await timed('first turn-over to $b', () => listen.setLanguage(b));
+    // As the app does it: loaded while the translation is spoken.
+    final ahead = await ListenWorker.spawn(
+      ListenConfig(
+        packsDir: packs,
+        budgetBytes: 400 * _mb,
+        sherpaLibPath: sherpa,
+      ),
+    );
+    ahead.events.listen(null);
+    await ahead.loadAhead([a]);
+    await timed('first tap, $a loaded ahead', () => ahead.setLanguage(a));
+    await timed('  loading $b beside $a', () => ahead.loadAhead([b]));
+    await timed('first turn-over, $b loaded ahead', () => ahead.setLanguage(b));
+    await ahead.dispose();
     await timed(
       'translation $b to $a',
       () => speak.preload(b, a, voice: false),

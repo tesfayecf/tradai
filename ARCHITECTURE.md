@@ -247,7 +247,9 @@ offered only on the high tier. The split is a default: `DeviceTier.budgetsFor` g
 isolate what the chosen pair's recognizers and punctuation model need (`Catalog.memoryNeeds`) as long
 as the speak isolate keeps room for the larger of its two directions (`Catalog.directionNeed`: the
 route's translation models and the target's voice), and the controller sends the result with
-`setBudget` to both workers when the pair changes. The recognizers come first because nothing can load
+`setBudget` to both workers when the pair changes. Some models are loaded before they are needed: what the
+person at the bottom needs while nothing happens, and the recognizer of who answers while the app speaks, if
+it fits beside the current one ([decision 0059](_agents/decisions/0059-models-loaded-before-the-first-tap-and-the-answer.md)). The recognizers come first because nothing can load
 one ahead of the speech it must hear, while the speak isolate loads a direction's models while its
 speaker talks ([decision 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)). The
 larger direction always fits, even when that takes the listen isolate below its fixed share: a

@@ -29,6 +29,10 @@ class WorkerListenEngine implements ListenEngine {
       _worker.setLanguages(languages);
 
   @override
+  Future<void> loadAhead(List<String> languages) =>
+      _worker.loadAhead(languages);
+
+  @override
   void setBudget(int bytes) => _worker.setBudget(bytes);
 
   @override

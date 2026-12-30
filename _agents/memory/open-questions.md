@@ -198,6 +198,9 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 
 ## Unverified
 
+- **Models loaded ahead, on a phone (2026-12-30).** How much sooner the microphone and the first answer are
+  ready, what the idle app holds in memory and whether playback stutters while the second recognizer loads
+  ([decision 0059](../decisions/0059-models-loaded-before-the-first-tap-and-the-answer.md)).
 - **The quality pass of decision 0035 on a phone (2026-12-15).** Everything in [decision 0035](../decisions/0035-quality-over-speed-for-recognizers-and-translation.md) was measured on
   the x86 development machine: the word errors and speed of the recognizers with float depthwise
   convolutions, the base translation models (3.6 to 4.7 times slower per sentence than the tiny

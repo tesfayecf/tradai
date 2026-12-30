@@ -211,6 +211,13 @@ class FakeListen implements ListenEngine {
       setLanguage(languages.join('+'));
 
   @override
+  Future<void> loadAhead(List<String> languages) async {
+    log.add('loadAhead:${languages.join('+')}');
+    final error = languageError;
+    if (error != null) throw error;
+  }
+
+  @override
   void setBudget(int bytes) => log.add('setBudget:$bytes');
 
   @override

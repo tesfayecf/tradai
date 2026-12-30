@@ -131,6 +131,7 @@ class ConversationController extends ChangeNotifier {
     this._clock = DateTime.now,
     this.partnerQuietAfter = const Duration(seconds: 4),
     this.partnerAloudFor = const Duration(seconds: 20),
+    this.quietBeforeLoading = const Duration(seconds: 1),
   }) : _settings = settings {
     final value = settings.value;
     _appliedTop = value.topLanguage;
@@ -138,7 +139,7 @@ class ConversationController extends ChangeNotifier {
     _appliedMappings = value.mappings;
     _appliedListen = _listenOptions(value);
     _settings.addListener(_onSettings);
-    _packs.addListener(notifyListeners);
+    _packs.addListener(_onPacks);
     _microphone = Microphone(
       _audio,
       onFrame: _onFrame,
@@ -174,6 +175,10 @@ class ConversationController extends ChangeNotifier {
   /// long after it said it started (a message was lost); each clip renews
   /// it.
   final Duration partnerAloudFor;
+
+  /// How long nothing changes before models are loaded ahead: somebody may
+  /// be choosing languages ([loadModelsAhead]).
+  final Duration quietBeforeLoading;
 
   /// Number of recent turns whose audio is kept for [replay].
   static const int replayTurns = 10;
@@ -1040,7 +1045,8 @@ class ConversationController extends ChangeNotifier {
     _disposed = true;
     _session++;
     _settings.removeListener(_onSettings);
-    _packs.removeListener(notifyListeners);
+    _packs.removeListener(_onPacks);
+    _loadAheadTimer?.cancel();
     unawaited(_wantedLink?.events.cancel());
     _wantedLink = null;
     unawaited(_routeSub?.cancel());
@@ -1064,7 +1070,100 @@ class ConversationController extends ChangeNotifier {
     super.dispose();
   }
 
-  void _onSettings() => unawaited(applySettings());
+  void _onSettings() {
+    unawaited(applySettings());
+    _loadAheadSoon();
+  }
+
+  void _onPacks() {
+    _notify();
+    _loadAheadSoon();
+  }
+
+  bool _loadsAhead = false;
+  Object? _loadedAhead;
+  Timer? _loadAheadTimer;
+
+  /// Loads models before they are needed from now on (decision 0059):
+  ///
+  /// - while nothing happens, the engines and what the person at the bottom
+  ///   needs to talk, who holds the phone and usually starts. Only that: a tap
+  ///   during a load has to wait for its end;
+  /// - while the app speaks, the recognizer of the person who answers.
+  ///
+  /// A failure is only logged: the tap that needs the model tries again and
+  /// says what is wrong.
+  void loadModelsAhead() {
+    _loadsAhead = true;
+    _loadAheadSoon();
+  }
+
+  void _loadAheadSoon() {
+    _loadAheadTimer?.cancel();
+    if (!_loadsAhead || _disposed) return;
+    _loadAheadTimer = Timer(
+      quietBeforeLoading,
+      () => unawaited(_loadForFirstTap()),
+    );
+  }
+
+  Future<void> _loadForFirstTap() async {
+    bool idle() =>
+        !_disposed &&
+        _phase == ConversationPhase.idle &&
+        _partner == null &&
+        !_automatic;
+    if (!idle() || !ready) return;
+    final own = language(Side.bottom);
+    final other = language(Side.top);
+    final gender = _settings.value.voice;
+    final what = (own, other, gender, _listenOptions(_settings.value));
+    if (_loadedAhead == what) return;
+    _loadedAhead = what;
+    try {
+      final listen = await _listenSlot.get();
+      if (!idle()) return;
+      final budgets = _budgets;
+      if (budgets != null) listen.setBudget(budgets.listen);
+      await listen.loadAhead([own]);
+      if (!idle()) return;
+      final speak = await _speakSlot.get();
+      if (!idle()) return;
+      if (budgets != null) speak.setBudget(budgets.speak);
+      await speak.preload(
+        own,
+        other,
+        voice: !isMuted(Side.top),
+        gender: gender,
+      );
+    } on Object catch (e) {
+      _loadedAhead = null;
+      if (!_disposed) logProblem('Not loaded ahead: $e');
+    }
+  }
+
+  /// The app begins to speak and the microphone is off: time to load the
+  /// recognizer of the person who answers.
+  void _loadForAnswer() {
+    final side = _activeSide;
+    final listen = _listen;
+    if (!_loadsAhead ||
+        side == null ||
+        listen == null ||
+        _fullDuplex ||
+        _partner != null ||
+        _automatic) {
+      return;
+    }
+    unawaited(
+      listen
+          .loadAhead([language(side.other)])
+          .then<void>(
+            (_) {},
+            onError: (Object e) => logProblem('Not loaded ahead: $e'),
+          ),
+    );
+  }
 
   static ListenOptions _listenOptions(AppSettings value) => ListenOptions(
     useNemotron: value.useNemotron,
@@ -1955,6 +2054,7 @@ class ConversationController extends ChangeNotifier {
         // playback.
         if (!_fullDuplex) _flush();
         _speaking = true;
+        _loadForAnswer();
       }
       if (!clip.replay) _playingSpeaker = _speakerOfClip(clip);
       _notify();

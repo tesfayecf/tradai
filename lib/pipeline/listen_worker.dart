@@ -247,6 +247,14 @@ class ListenWorker {
   Future<void> setLanguages(List<String> languages) =>
       _request((id) => _SetLanguages(id, languages));
 
+  /// Loads the recognizers of [languages] ahead, so that a later
+  /// [setLanguage] is quick. Who is listened to does not change, and what
+  /// would not fit beside that recognizer is not loaded.
+  ///
+  /// Audio waits meanwhile, so call it when nobody talks.
+  Future<void> loadAhead(List<String> languages) =>
+      _request((id) => _LoadAhead(id, languages));
+
   /// Changes the memory the recognizer cache may use, from the next load on.
   void setBudget(int bytes) {
     if (!_disposed) _commands.send(_SetBudget(bytes));
@@ -314,6 +322,13 @@ class _SetLanguage extends _Command {
 
 class _SetLanguages extends _Command {
   const _SetLanguages(this.id, this.languages);
+
+  final int id;
+  final List<String> languages;
+}
+
+class _LoadAhead extends _Command {
+  const _LoadAhead(this.id, this.languages);
 
   final int id;
   final List<String> languages;
@@ -421,6 +436,14 @@ class _ListenIsolate {
         _load(id, language, () => _setLanguage(language));
       case _SetLanguages(:final id, :final languages):
         _load(id, languages.join(', '), () => _setLanguages(languages));
+      case _LoadAhead(:final id, :final languages):
+        try {
+          _loadAhead(languages);
+          _out.send(_Reply(id));
+        } on Object catch (e) {
+          // Whoever is listened to is not affected.
+          _out.send(_Reply(id, '$e'));
+        }
       case _SetBudget(:final bytes):
         _cache.budgetBytes = bytes;
       case _FreeUnused(:final all):
@@ -547,18 +570,9 @@ class _ListenIsolate {
       _runtime,
       languages: [for (final l in Catalog.languages) l.code],
     );
-    // Those that do not fit are loaded when their language is spoken.
-    final fitting = <String>[];
-    final loaded = <String>{};
-    var bytes = 0;
-    for (final language in languages) {
-      final model = _modelFor(language);
-      if (loaded.add(model.packId)) bytes += _memoryOf(language, model);
-      if (fitting.isNotEmpty && bytes > _cache.budgetBytes) break;
-      fitting.add(language);
-    }
-    // The first language last, so it is the last to be evicted.
-    fitting.reversed.forEach(_recognizerFor);
+    // Those that do not fit are loaded when their language is spoken. The
+    // first language last, so it is the last to be evicted.
+    _fitting(languages).reversed.forEach(_recognizerFor);
     final automatic = AutomaticRecognizer(
       _identifier!,
       _recognizerFor,
@@ -566,6 +580,29 @@ class _ListenIsolate {
     );
     _segmenter = _segment(automatic);
     _automatic = automatic;
+  }
+
+  void _loadAhead(List<String> languages) {
+    if (_automatic != null) return; // It loaded what fits.
+    final current = _language;
+    // The current recognizer counts first and is used first: it stays, and
+    // those loaded after it take the place of any other.
+    _fitting([?current, ...languages]).forEach(_recognizerFor);
+  }
+
+  /// The first of [languages], and those after it whose recognizers fit in
+  /// the cache together with it.
+  List<String> _fitting(List<String> languages) {
+    final fitting = <String>[];
+    final counted = <String>{};
+    var bytes = 0;
+    for (final language in languages) {
+      final model = _modelFor(language);
+      if (counted.add(model.packId)) bytes += _memoryOf(language, model);
+      if (fitting.isNotEmpty && bytes > _cache.budgetBytes) break;
+      fitting.add(language);
+    }
+    return fitting;
   }
 
   AsrModel _modelFor(String language) {

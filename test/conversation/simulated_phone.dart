@@ -303,6 +303,21 @@ class SimulatedListen implements ListenEngine {
       setLanguage(languages.join('+'));
 
   @override
+  Future<void> loadAhead(List<String> languages) {
+    if (disposed) return Future.error(StateError('Worker is disposed'));
+    if (!alive) return Future.error(const WorkerDied('gone'));
+    final reply = Completer<void>();
+    _replies.add(reply);
+    isolate.add(() {
+      if (!alive || !_replies.remove(reply)) return;
+      languageFails
+          ? reply.completeError(StateError('Load model failed'))
+          : reply.complete();
+    });
+    return reply.future;
+  }
+
+  @override
   void setBudget(int bytes) {}
 
   @override
@@ -651,6 +666,8 @@ class SimulatedPhone {
           return engine;
         }),
       )..addListener(_remember);
+      // As the app does when it opens.
+      controller.loadModelsAhead();
     });
   }
 
