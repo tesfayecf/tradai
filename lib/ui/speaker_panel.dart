@@ -15,6 +15,7 @@ import 'fitted_text.dart';
 import 'language_selection.dart';
 import 'mic_button.dart';
 import 'packs_screen.dart' show PacksScreen, megabytes;
+import 'problem_text.dart';
 import 'strings/app_strings.dart';
 
 /// A half this high or lower shows less at a time.
@@ -99,20 +100,17 @@ class _SpeakerPanelState extends State<SpeakerPanel> {
             );
           } else if (problem != null) {
             body = _Notice(
-              icon: problem.kind == ProblemKind.microphone
-                  ? Icons.mic_off_outlined
-                  : Icons.error_outline,
+              icon: problemIcon(problem.kind),
               iconColor: scheme.error,
-              title: switch (problem.kind) {
-                ProblemKind.packs => strings.packsProblem,
-                ProblemKind.microphone => strings.micProblem,
-                _ => problem.message,
-              },
+              title: problemText(strings, problem.kind),
               actions: [
                 if (problem.kind == ProblemKind.packs)
                   _OpenPacksButton(label: strings.openPacks),
+                if (problem.kind == ProblemKind.microphoneBlocked)
+                  OpenSettingsButton(controller: controller, strings: strings),
                 // After the fix (packs reinstalled, permission granted).
-                if (problem.kind == ProblemKind.packs)
+                if (problem.kind == ProblemKind.packs ||
+                    problem.kind == ProblemKind.microphoneBlocked)
                   TextButton(
                     onPressed: () => controller.toggle(_side),
                     child: Text(strings.retry),
@@ -255,13 +253,17 @@ enum _Moment {
   spokenTo,
 
   /// The app speaks this person's words to the other one.
-  spokenFor;
+  spokenFor,
+
+  /// A call, an alarm or another app has the phone's sound.
+  paused;
 
   factory _Moment.of(ConversationController controller, Side side) {
     final mine = controller.activeSide == side;
     if (mine && controller.phase == ConversationPhase.preparing) {
       return preparing;
     }
+    if (controller.interrupted) return paused;
     if (controller.speaking) {
       // A tap interrupts on either half; the one that is spoken to shows it.
       return controller.spokenTo == side.other ? spokenFor : spokenTo;
@@ -296,7 +298,7 @@ enum _Moment {
     waiting || yourTurn || notHeard => MicState.waiting,
     hearsYou => MicState.hearing,
     spokenTo => MicState.speaking,
-    idle || translating || spokenFor => MicState.idle,
+    idle || translating || spokenFor || paused => MicState.idle,
   };
 
   /// The line above the button.
@@ -310,6 +312,7 @@ enum _Moment {
     translating => strings.translating,
     spokenTo => strings.speaking,
     spokenFor => strings.partnerHears,
+    paused => strings.interruptedHint,
   };
 }
 

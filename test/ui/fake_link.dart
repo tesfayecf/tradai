@@ -21,7 +21,7 @@ class FakeLinkService extends LinkService {
   List<NearbyPhone> nearbyValue = [];
   Pairing? pairingValue;
   LinkIdentity? partnerValue;
-  String? problemValue;
+  LinkProblem? problemValue;
   bool dialingValue = false;
   int? portValue = 47862;
   LinkIdentity? meValue;
@@ -35,7 +35,7 @@ class FakeLinkService extends LinkService {
     List<NearbyPhone>? nearby,
     Pairing? pairing,
     LinkIdentity? partner,
-    String? problem,
+    LinkProblem? problem,
     bool? dialing,
     bool clearPairing = false,
   }) {
@@ -70,7 +70,7 @@ class FakeLinkService extends LinkService {
   LinkIdentity? get partner => partnerValue;
 
   @override
-  String? get problem => problemValue;
+  LinkProblem? get problem => problemValue;
 
   @override
   void clearProblem() {

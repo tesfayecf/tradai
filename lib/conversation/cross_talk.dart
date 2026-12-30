@@ -180,6 +180,9 @@ class UtteranceLevel {
   /// Forgets the frames.
   void clear() => _frames.clear();
 
+  /// How many frames were added.
+  int get length => _frames.length;
+
   /// Whether no frame was added.
   bool get isEmpty => _frames.isEmpty;
 

@@ -72,6 +72,62 @@ class ItalianStrings extends AppStrings {
   @override
   String get couldNotStart => 'Impossibile avviare Tradai';
 
+  // What goes wrong in a conversation or a link.
+  @override
+  String get interruptedHint => 'In pausa. Riprenderà da sola.';
+  @override
+  String get soundTaken =>
+      "Un'altra app ha preso l'audio. Riprova per continuare.";
+  @override
+  String get micBlocked =>
+      'Tradai ha bisogno del microfono e il telefono non lo chiede più. Consentilo nelle impostazioni del telefono.';
+  @override
+  String get openSettings => 'Apri impostazioni';
+  @override
+  String get micFailed =>
+      "Il microfono non funziona. Forse lo usa un'altra app.";
+  @override
+  String get listeningFailed =>
+      "Qualcosa è andato storto durante l'ascolto. Ripeti, per favore.";
+  @override
+  String get playbackFailed => 'Impossibile riprodurre la traduzione.';
+  @override
+  String get partnerLanguageUnknown =>
+      "Questa versione di Tradai non conosce la lingua dell'altro telefono. Aggiorna l'app.";
+  @override
+  String get partnerCouldNotTranslate =>
+      "L'altro telefono non è riuscito a tradurlo.";
+  @override
+  String get partnerLeftBefore =>
+      "L'altro telefono è uscito prima di tradurlo.";
+  @override
+  String get somethingWentWrong => 'Qualcosa è andato storto. Riprova.';
+  @override
+  String get linkBusy =>
+      'Quel telefono è collegato a un altro, o sta per esserlo.';
+  @override
+  String get linkVersions =>
+      'I due telefoni hanno versioni diverse di Tradai. Aggiornale entrambe.';
+  @override
+  String get linkDeclined => "L'altro telefono ha rifiutato.";
+  @override
+  String get linkNoAnswer => "L'altro telefono non risponde più.";
+  @override
+  String get linkBroke => 'La connessione si è interrotta. Riprova.';
+  @override
+  String get linkUnreachable =>
+      'Quel telefono non è raggiungibile. Entrambi devono essere sulla stessa rete Wi-Fi o hotspot.';
+  @override
+  String get linkNotTradai => 'Quello non è un telefono con Tradai.';
+  @override
+  String get linkCannotSearch =>
+      'Impossibile cercare telefoni. Controlla che il Wi-Fi sia attivo.';
+  @override
+  String get linkLost => "La connessione con l'altro telefono è andata persa.";
+  @override
+  String get linkRestarted =>
+      "L'altro telefono ha ricominciato. Collegatevi di nuovo.";
+
   @override
   String get swapLanguages => 'Scambia le lingue';
   @override

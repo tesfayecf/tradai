@@ -17,12 +17,16 @@ void main() {
   const importEvents = EventChannel('tradai/import');
   const linkEvents = EventChannel('tradai/link');
   const routeEvents = EventChannel('tradai/route');
+  const focusEvents = EventChannel('tradai/focus');
+  const memoryEvents = EventChannel('tradai/memory');
   final bridge = NativeBridge(
     method: method,
     mic: mic,
     import: importEvents,
     link: linkEvents,
     route: routeEvents,
+    focus: focusEvents,
+    memory: memoryEvents,
   );
 
   final calls = <MethodCall>[];
@@ -42,6 +46,8 @@ void main() {
     messenger.setMockStreamHandler(importEvents, null);
     messenger.setMockStreamHandler(linkEvents, null);
     messenger.setMockStreamHandler(routeEvents, null);
+    messenger.setMockStreamHandler(focusEvents, null);
+    messenger.setMockStreamHandler(memoryEvents, null);
   });
 
   void mockEvents(EventChannel channel, List<Object?> events) {
@@ -63,6 +69,50 @@ void main() {
       mockMethods((_) async => true);
       expect(await bridge.ensureMicPermission(), isTrue);
       expect(calls.single.method, 'ensureMicPermission');
+    });
+
+    test('requestFocus says who has the sound', () async {
+      for (final (answer, expected) in [
+        ('held', AudioFocus.held),
+        ('paused', AudioFocus.paused),
+        ('lost', AudioFocus.lost),
+        // Nothing said against it.
+        (null, AudioFocus.held),
+      ]) {
+        mockMethods((_) async => answer);
+        expect(await bridge.requestFocus(), expected);
+      }
+      expect(calls.first.method, 'requestAudioFocus');
+    });
+
+    test('the sound and the microphone can be given back', () async {
+      mockMethods((_) async => null);
+      await bridge.abandonFocus();
+      await bridge.pauseCapture();
+      expect(calls.map((c) => c.method), ['abandonAudioFocus', 'pauseCapture']);
+    });
+
+    test('lowMemory passes on every warning', () async {
+      mockEvents(memoryEvents, [null, null]);
+      expect(await bridge.lowMemory.length, 2);
+    });
+
+    test('a microphone refused for good is told apart', () async {
+      mockMethods((_) async => true);
+      expect(await bridge.microphoneRefusedForGood(), isTrue);
+      mockMethods((_) async => null);
+      expect(await bridge.microphoneRefusedForGood(), isFalse);
+      await bridge.openAppSettings();
+      expect(calls.last.method, 'openAppSettings');
+    });
+
+    test('focusChanges follow the platform', () async {
+      mockEvents(focusEvents, ['paused', 'held', 'lost']);
+      expect(await bridge.focusChanges.toList(), [
+        AudioFocus.paused,
+        AudioFocus.held,
+        AudioFocus.lost,
+      ]);
     });
 
     test('deviceInfo parses the platform map', () async {

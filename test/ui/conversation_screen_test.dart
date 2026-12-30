@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tradai/app/services.dart';
 import 'package:tradai/catalog/pack_store.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
+import 'package:tradai/conversation/ports.dart' show AudioFocus;
 import 'package:tradai/core/storage/settings_store.dart';
 import 'package:tradai/link/link_service.dart';
 import 'package:tradai/ui/conversation_screen.dart';
@@ -19,6 +20,7 @@ void main() {
   late Directory dir;
   late AppServices services;
   late FakeListen listen;
+  late FakeAudio audio;
   late FakeSpeak speak;
 
   /// Builds the services with fakes; [installed] decides whether the packs
@@ -35,7 +37,7 @@ void main() {
       final controller = ConversationController(
         settings: settings,
         packs: packs,
-        audio: FakeAudio(),
+        audio: audio = FakeAudio(),
         listenFactory: (_) async => listen,
         speakFactory: () async => speak,
       );
@@ -291,6 +293,53 @@ void main() {
     await tester.pump();
     expect(find.text('A language pack is missing or damaged.'), findsNothing);
     expect(find.text('Speak now'), findsOneWidget);
+  });
+
+  testWidgets('a microphone refused for good leads to the settings', (
+    tester,
+  ) async {
+    await setUpServices(tester, installed: true);
+    await pumpScreen(tester);
+    audio
+      ..permission = false
+      ..refusedForGood = true;
+    await tester.runAsync(() => services.controller.toggle(Side.bottom));
+    await tester.pump();
+
+    expect(find.textContaining("Allow it in the phone's settings"), findsOne);
+    expect(find.textContaining('Permítelo en los ajustes'), findsOne);
+    await tester.tap(find.text('Open settings'));
+    expect(audio.settingsOpened, 1);
+  });
+
+  testWidgets('a failure is told in words, not as an exception', (
+    tester,
+  ) async {
+    await setUpServices(tester, installed: true);
+    await pumpScreen(tester);
+    await services.controller.toggle(Side.bottom);
+    listen.controller.add(const ListenError('Bad state: tensor 3 of 7'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('tensor'), findsNothing);
+    expect(find.textContaining('went wrong while listening'), findsOne);
+  });
+
+  testWidgets('both halves say that a call pauses the conversation', (
+    tester,
+  ) async {
+    await setUpServices(tester, installed: true);
+    await pumpScreen(tester);
+    await services.controller.toggle(Side.bottom);
+    audio.focus.add(AudioFocus.paused);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Paused. It goes on by itself.'), findsOne);
+    expect(find.text('En pausa. Seguirá sola.'), findsOne);
+    audio.focus.add(AudioFocus.held);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Speak now'), findsOne);
   });
 
   testWidgets('speech that was not understood is pointed out', (tester) async {

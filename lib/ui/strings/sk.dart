@@ -72,6 +72,60 @@ class SlovakStrings extends AppStrings {
   @override
   String get couldNotStart => 'Tradai sa nepodarilo spustiť';
 
+  // What goes wrong in a conversation or a link.
+  @override
+  String get interruptedHint => 'Pozastavené. Bude pokračovať samo.';
+  @override
+  String get soundTaken =>
+      'Zvuk prevzala iná aplikácia. Ak chcete pokračovať, skúste to znova.';
+  @override
+  String get micBlocked =>
+      'Tradai potrebuje mikrofón a telefón sa naň už nepýta. Povoľte ho v nastaveniach telefónu.';
+  @override
+  String get openSettings => 'Otvoriť nastavenia';
+  @override
+  String get micFailed => 'Mikrofón nefunguje. Možno ho používa iná aplikácia.';
+  @override
+  String get listeningFailed =>
+      'Pri počúvaní sa niečo pokazilo. Zopakujte to, prosím.';
+  @override
+  String get playbackFailed => 'Preklad sa nepodarilo prehrať.';
+  @override
+  String get partnerLanguageUnknown =>
+      'Táto verzia Tradai nepozná jazyk druhého telefónu. Aktualizujte aplikáciu.';
+  @override
+  String get partnerCouldNotTranslate => 'Druhý telefón to nedokázal preložiť.';
+  @override
+  String get partnerLeftBefore =>
+      'Druhý telefón odišiel skôr, než to preložil.';
+  @override
+  String get somethingWentWrong => 'Niečo sa pokazilo. Skúste to znova.';
+  @override
+  String get linkBusy =>
+      'Tento telefón je spojený s iným alebo sa práve spája.';
+  @override
+  String get linkVersions =>
+      'Telefóny majú rôzne verzie Tradai. Aktualizujte obe.';
+  @override
+  String get linkDeclined => 'Druhý telefón spojenie odmietol.';
+  @override
+  String get linkNoAnswer => 'Druhý telefón prestal odpovedať.';
+  @override
+  String get linkBroke => 'Spojenie sa prerušilo. Skúste to znova.';
+  @override
+  String get linkUnreachable =>
+      'Telefón je nedostupný. Oba musia byť v tej istej sieti Wi-Fi alebo na tom istom hotspote.';
+  @override
+  String get linkNotTradai => 'To nie je telefón s Tradai.';
+  @override
+  String get linkCannotSearch =>
+      'Telefóny sa nepodarilo vyhľadať. Skontrolujte, či je zapnutá Wi-Fi.';
+  @override
+  String get linkLost => 'Spojenie s druhým telefónom sa stratilo.';
+  @override
+  String get linkRestarted =>
+      'Druhý telefón začal odznova. Spojte sa ešte raz.';
+
   @override
   String get swapLanguages => 'Vymeniť jazyky';
   @override

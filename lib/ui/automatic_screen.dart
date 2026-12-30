@@ -14,6 +14,7 @@ import 'conversation_view.dart';
 import 'large_text.dart';
 import 'mic_button.dart';
 import 'packs_screen.dart' show PacksScreen, megabytes;
+import 'problem_text.dart';
 import 'strings/app_strings.dart';
 
 /// Replaces the mapping at [index] of [mappings] by one [from] a language
@@ -121,15 +122,15 @@ class _AutomaticScreenState extends State<AutomaticScreen> {
               );
             } else if (problem != null) {
               notice = _Notice(
-                icon: problem.kind == ProblemKind.microphone
-                    ? Icons.mic_off_outlined
-                    : Icons.error_outline,
-                title: switch (problem.kind) {
-                  ProblemKind.packs => strings.packsProblem,
-                  ProblemKind.microphone => strings.micProblem,
-                  _ => problem.message,
-                },
+                icon: problemIcon(problem.kind),
+                title: problemText(strings, problem.kind),
                 openPacks: problem.kind == ProblemKind.packs,
+                action: problem.kind == ProblemKind.microphoneBlocked
+                    ? OpenSettingsButton(
+                        controller: controller,
+                        strings: strings,
+                      )
+                    : null,
                 onRetry: () => controller.toggle(Side.bottom),
               );
             } else {
@@ -369,6 +370,7 @@ class _Notice extends StatelessWidget {
     required this.title,
     required this.openPacks,
     this.detail,
+    this.action,
     this.onRetry,
   });
 
@@ -376,6 +378,9 @@ class _Notice extends StatelessWidget {
   final String title;
   final String? detail;
   final bool openPacks;
+
+  /// What helps with this problem, besides trying again.
+  final Widget? action;
   final VoidCallback? onRetry;
 
   @override
@@ -406,6 +411,7 @@ class _Notice extends StatelessWidget {
                   MaterialPageRoute<void>(builder: (_) => const PacksScreen()),
                 ),
               ),
+            ?action,
             if (onRetry != null)
               TextButton(onPressed: onRetry, child: Text(strings.retry)),
           ],
@@ -433,6 +439,8 @@ class _Mic extends StatelessWidget {
     var warn = false;
     if (controller.phase == ConversationPhase.preparing) {
       (state, hint) = (MicState.preparing, strings.preparing);
+    } else if (controller.interrupted) {
+      (state, hint) = (MicState.idle, strings.interruptedHint);
     } else if (controller.speaking && !controller.fullDuplex) {
       (state, hint) = (MicState.speaking, strings.speaking);
     } else if (listening && controller.hearing) {

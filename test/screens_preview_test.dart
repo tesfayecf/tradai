@@ -2,6 +2,7 @@
 // design without a phone or an emulator. Opt-in: skipped unless SHOTS names
 // an output folder (see DEVELOP.md, "Screenshots without a device"). The
 // screen is a budget phone's, 360 x 740 dp; fonts come from the Flutter SDK.
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -15,6 +16,7 @@ import 'package:tradai/app/licences.dart';
 import 'package:tradai/app/services.dart';
 import 'package:tradai/catalog/pack_store.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
+import 'package:tradai/conversation/ports.dart' show AudioFocus;
 import 'package:tradai/conversation/partner.dart';
 import 'package:tradai/link/handshake.dart';
 import 'package:tradai/link/link_service.dart';
@@ -301,6 +303,29 @@ void main() {
     await tester.runAsync(() => services.controller.toggle(Side.bottom));
     await tester.pump();
     await shot(tester, '05-problem');
+  }, skip: skip);
+
+  testWidgets('microphone refused for good', (tester) async {
+    await setUp(tester);
+    await show(tester, const ConversationScreen());
+    audio
+      ..permission = false
+      ..refusedForGood = true;
+    await tester.runAsync(() => services.controller.toggle(Side.bottom));
+    await tester.pump();
+    await shot(tester, '05b-microphone');
+  }, skip: skip);
+
+  testWidgets('a call', (tester) async {
+    await setUp(tester);
+    await show(tester, const ConversationScreen());
+    unawaited(services.controller.toggle(Side.bottom));
+    await tester.pump();
+    await tester.pump();
+    audio.focus.add(AudioFocus.paused);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await shot(tester, '05c-call');
   }, skip: skip);
 
   testWidgets('missing packs', (tester) async {

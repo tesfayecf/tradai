@@ -37,6 +37,21 @@ class FakeAudio implements AudioPort {
   @override
   Future<bool> ensureMicPermission() async => permission;
 
+  /// Whether the phone asks no more for the microphone.
+  bool refusedForGood = false;
+  int settingsOpened = 0;
+
+  @override
+  Future<bool> microphoneRefusedForGood() async => refusedForGood;
+
+  @override
+  Future<void> openAppSettings() async => settingsOpened++;
+
+  final StreamController<void> memory = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get lowMemory => memory.stream;
+
   @override
   Stream<Float32List> get micFrames => frames.stream;
 
@@ -45,6 +60,22 @@ class FakeAudio implements AudioPort {
 
   @override
   Future<void> stopCapture() async => stopCalls++;
+
+  @override
+  Future<void> pauseCapture() async => pauseCalls++;
+  int pauseCalls = 0;
+
+  @override
+  Future<AudioFocus> requestFocus() async => AudioFocus.held;
+
+  @override
+  Future<void> abandonFocus() async {}
+
+  @override
+  Stream<AudioFocus> get focusChanges => focus.stream;
+
+  final StreamController<AudioFocus> focus =
+      StreamController<AudioFocus>.broadcast();
 
   @override
   Future<bool> play(Float32List samples, int sampleRate) {
@@ -183,6 +214,10 @@ class FakeListen implements ListenEngine {
   void setBudget(int bytes) => log.add('setBudget:$bytes');
 
   @override
+  void freeUnused({required bool listening}) =>
+      log.add(listening ? 'freeUnused' : 'freeAll');
+
+  @override
   void feed(Float32List frame) => fed.add(frame);
 
   @override
@@ -220,6 +255,12 @@ class FakeSpeak implements SpeakEngine {
 
   @override
   void setBudget(int bytes) => budgets.add(bytes);
+
+  /// What was kept each time the unused models were freed.
+  final List<SpeakDirection?> kept = [];
+
+  @override
+  void freeUnused({SpeakDirection? keep}) => kept.add(keep);
 
   @override
   Future<void> preload(

@@ -72,6 +72,62 @@ class SpanishStrings extends AppStrings {
   @override
   String get couldNotStart => 'Tradai no ha podido iniciarse';
 
+  // What goes wrong in a conversation or a link.
+  @override
+  String get interruptedHint => 'En pausa. Seguirá sola.';
+  @override
+  String get soundTaken =>
+      'Otra aplicación ha tomado el sonido. Reinténtalo para seguir.';
+  @override
+  String get micBlocked =>
+      'Tradai necesita el micrófono y el móvil ya no lo pregunta. Permítelo en los ajustes del móvil.';
+  @override
+  String get openSettings => 'Abrir ajustes';
+  @override
+  String get micFailed =>
+      'El micrófono no funciona. Quizá lo use otra aplicación.';
+  @override
+  String get listeningFailed =>
+      'Algo ha fallado al escuchar. Repítelo, por favor.';
+  @override
+  String get playbackFailed => 'No se ha podido reproducir la traducción.';
+  @override
+  String get partnerLanguageUnknown =>
+      'Esta versión de Tradai no conoce el idioma del otro móvil. Actualiza la aplicación.';
+  @override
+  String get partnerCouldNotTranslate =>
+      'El otro móvil no ha podido traducir esto.';
+  @override
+  String get partnerLeftBefore =>
+      'El otro móvil se fue antes de traducir esto.';
+  @override
+  String get somethingWentWrong => 'Algo ha fallado. Inténtalo otra vez.';
+  @override
+  String get linkBusy =>
+      'Ese móvil está conectado a otro, o a punto de estarlo.';
+  @override
+  String get linkVersions =>
+      'Los dos móviles tienen versiones distintas de Tradai. Actualiza las dos.';
+  @override
+  String get linkDeclined => 'El otro móvil lo ha rechazado.';
+  @override
+  String get linkNoAnswer => 'El otro móvil ha dejado de responder.';
+  @override
+  String get linkBroke => 'La conexión se ha cortado. Inténtalo otra vez.';
+  @override
+  String get linkUnreachable =>
+      'No se llega a ese móvil. Los dos deben estar en la misma red Wi-Fi o zona Wi-Fi.';
+  @override
+  String get linkNotTradai => 'Eso no es un móvil con Tradai.';
+  @override
+  String get linkCannotSearch =>
+      'No se han podido buscar móviles. Comprueba que el Wi-Fi está activado.';
+  @override
+  String get linkLost => 'Se ha perdido la conexión con el otro móvil.';
+  @override
+  String get linkRestarted =>
+      'El otro móvil ha vuelto a empezar. Conéctalos otra vez.';
+
   @override
   String get swapLanguages => 'Intercambiar idiomas';
   @override

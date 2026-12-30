@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../conversation/conversation_controller.dart';
 import 'conversation_list.dart';
 import 'fitted_text.dart';
+import 'problem_text.dart';
 import 'strings/app_strings.dart';
 
 /// The size of the newest translation, before the phone's text size.
@@ -310,7 +311,7 @@ class TurnTile extends StatelessWidget {
     final own = turn.speaker == side;
     final failed = turn.status == TurnStatus.failed;
     final translation = failed
-        ? (turn.error ?? strings.translationFailed)
+        ? problemText(strings, turn.problem?.kind ?? ProblemKind.translating)
         : turn.translation.isEmpty
         ? '…'
         : turn.translation;

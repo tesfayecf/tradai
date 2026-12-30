@@ -32,6 +32,10 @@ class WorkerListenEngine implements ListenEngine {
   void setBudget(int bytes) => _worker.setBudget(bytes);
 
   @override
+  void freeUnused({required bool listening}) =>
+      _worker.freeUnused(listening: listening);
+
+  @override
   void feed(Float32List frame) => _worker.feed(frame);
 
   @override
@@ -65,6 +69,9 @@ class WorkerSpeakEngine implements SpeakEngine {
 
   @override
   void setBudget(int bytes) => _worker.setBudget(bytes);
+
+  @override
+  void freeUnused({SpeakDirection? keep}) => _worker.freeUnused(keep: keep);
 
   @override
   Future<void> preload(

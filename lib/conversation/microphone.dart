@@ -7,8 +7,19 @@ import 'dart:typed_data';
 import 'ports.dart';
 import 'problem.dart';
 
-/// Keeps the microphone, and the screen with it, on or off as [want] last
-/// asked.
+/// How the conversation uses the microphone.
+enum MicrophoneUse {
+  /// Not at all.
+  off,
+
+  /// Somebody else needs it for a while; it goes on afterwards.
+  paused,
+
+  /// It listens.
+  on,
+}
+
+/// Keeps the microphone, and the screen with it, as [want] last asked.
 ///
 /// The platform takes a while to start and to stop, and people tap in the
 /// meantime. One change runs at a time and the last wish wins, so the
@@ -28,35 +39,35 @@ class Microphone {
   final void Function(Object error) onBroken;
 
   StreamSubscription<Float32List>? _frames;
-  bool _wanted = false;
-  bool _on = false;
+  MicrophoneUse _wanted = MicrophoneUse.off;
+  MicrophoneUse _is = MicrophoneUse.off;
   bool _broken = false;
   Completer<void>? _change;
 
-  /// Turns the microphone on or off. Completes once it is as last asked;
-  /// fails when it was to be turned on and does not start.
-  Future<void> want(bool on) async {
-    _wanted = on;
+  /// Turns the microphone on, off or to a pause. Completes once it is as last
+  /// asked; fails when it was to be turned on and does not start.
+  Future<void> want(MicrophoneUse use) async {
+    _wanted = use;
     try {
       await _sync();
     } on Object {
       // Turning it off cannot fail; a start that somebody asked for
       // meanwhile can.
-      if (on) rethrow;
+      if (use == MicrophoneUse.on) rethrow;
     }
   }
 
   /// Starts the recorder again, if the microphone is on. Fails when it does
   /// not start.
   Future<void> restart() {
-    _broken = _on;
+    _broken = _is == MicrophoneUse.on;
     return _sync();
   }
 
   Future<void> _sync() {
     final running = _change;
     if (running != null) return running.future;
-    if (_wanted == _on && !_broken) return Future.value();
+    if (_wanted == _is && !_broken) return Future.value();
     final change = _change = Completer<void>();
     unawaited(_run(change));
     return change.future;
@@ -64,25 +75,24 @@ class Microphone {
 
   Future<void> _run(Completer<void> change) async {
     (Object, StackTrace)? failure;
-    while (failure == null && (_wanted != _on || _broken)) {
-      if (_on) {
-        await _stop();
+    while (failure == null && (_wanted != _is || _broken)) {
+      // A recorder that broke is taken away first.
+      if (_broken || _wanted != MicrophoneUse.on) {
+        await _leave(_wanted == MicrophoneUse.off);
         continue;
       }
-      _broken = false;
-      if (!_wanted) break;
       try {
         await _start();
       } on Object catch (e, stack) {
         // Not wanted any more: then it does not matter.
-        if (_wanted) failure = (e, stack);
+        if (_wanted == MicrophoneUse.on) failure = (e, stack);
       }
     }
     _change = null;
     if (failure == null) {
       change.complete();
     } else {
-      _wanted = false;
+      _wanted = _is;
       change.completeError(failure.$1, failure.$2);
     }
   }
@@ -91,7 +101,7 @@ class Microphone {
     final frames = _frames = _audio.micFrames.listen(
       onFrame,
       onError: (Object e) {
-        if (_on && !_broken) onBroken(e);
+        if (_is == MicrophoneUse.on && !_broken) onBroken(e);
       },
     );
     try {
@@ -101,22 +111,29 @@ class Microphone {
       unawaited(frames.cancel());
       rethrow;
     }
-    _on = true;
+    _is = MicrophoneUse.on;
     await _keepScreenOn(true);
   }
 
-  Future<void> _stop() async {
-    _on = false;
+  /// Ends the capture, for good with [off] or for a while.
+  Future<void> _leave(bool off) async {
+    final was = _is;
+    _is = off ? MicrophoneUse.off : MicrophoneUse.paused;
+    _broken = false;
     final frames = _frames;
     _frames = null;
     // The subscription ends at once; nothing here depends on its future.
     unawaited(frames?.cancel());
     try {
-      await _audio.stopCapture();
+      if (off) {
+        await _audio.stopCapture();
+      } else if (was == MicrophoneUse.on) {
+        await _audio.pauseCapture();
+      }
     } on Object catch (e) {
       logProblem('The microphone did not stop: $e');
     }
-    await _keepScreenOn(false);
+    await _keepScreenOn(!off);
   }
 
   Future<void> _keepScreenOn(bool on) async {

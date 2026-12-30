@@ -1,9 +1,9 @@
 // Overlapping taps, slow or failing parts of the phone and changes in the
 // middle of a sentence: what the random events (random_events_test.dart)
 // found, one test each.
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
+import 'package:tradai/conversation/problem.dart';
 import 'package:tradai/core/storage/settings_store.dart';
 
 import 'simulated_phone.dart';
@@ -14,14 +14,13 @@ void main() {
   late SimulatedAudio audio;
 
   setUp(() {
-    debugPrint = (_, {wrapWidth}) {};
+    problemLog = (_) {};
     phone = SimulatedPhone();
     controller = phone.controller;
     audio = phone.audio;
   });
 
   tearDown(() {
-    debugPrint = debugPrintThrottled;
     phone.time.run(controller.dispose);
     expect(phone.time.errors, isEmpty);
   });
@@ -103,6 +102,20 @@ void main() {
       expectListening(Side.top);
       await say([1], end: true);
       expect(texts(), ['word1']);
+    });
+
+    test('when it breaks again at once the person is told', () async {
+      await tap(Side.top);
+      await phone.act(audio.breakCapture);
+      await phone.act(audio.breakCapture);
+      expectStopped(ProblemKind.microphoneFailed);
+      // Once in a while is not a reason to stop.
+      await tap(Side.top);
+      for (var i = 0; i < 3; i++) {
+        await phone.act(audio.breakCapture);
+        await phone.time.advance(const Duration(seconds: 11));
+      }
+      expectListening(Side.top);
     });
 
     test('when the recorder breaks for good the person is told', () async {
@@ -231,6 +244,21 @@ void main() {
   });
 
   group('changing the mode', () {
+    test('when a waiting tap is answered in the middle of it', () async {
+      await phone.act(audio.callBegins);
+      await tap(Side.bottom);
+      audio.platform.hold();
+      await tap(Side.bottom);
+      await phone.act(audio.callEnds);
+      await phone.act(controller.startAutomatic);
+      audio.startFails = true;
+      await phone.act(audio.platform.release);
+      // It used to start before the change was over, which then erased why
+      // the start had failed.
+      expect(controller.automatic, isTrue);
+      expectStopped(ProblemKind.microphoneFailed);
+    });
+
     test('linking twice handles what the partner says once', () async {
       final partner = phone.newPartner();
       audio.platform.hold();
@@ -264,6 +292,20 @@ void main() {
       expect(controller.automatic, isFalse);
       await tap(Side.top);
       expectListening(Side.top);
+    });
+
+    test('a tap meanwhile is meant for the new mode', () async {
+      final partner = phone.newPartner();
+      phone.packs.missingLanguage = 'en';
+      audio.setRoute(const AudioRoute(headphones: true));
+      await phone.act(() => controller.startLinked(partner));
+      audio.platform.hold();
+      await phone.act(controller.endLinked);
+      await tap(Side.bottom);
+      await phone.act(audio.platform.release);
+      // The end of the change used to take the reason away.
+      expect(controller.linked, isFalse);
+      expect(controller.problem?.kind, ProblemKind.packs);
     });
 
     test('the last words of one conversation do not start the next', () async {
@@ -313,6 +355,24 @@ void main() {
       expect(controller.speaking, isTrue);
     });
 
+    test('a replay asks for the sound that was given back', () async {
+      await change((s) => s.copyWith(handsFree: false));
+      await tap(Side.top);
+      await say([1], end: true);
+      await speakSteps(3);
+      await phone.act(audio.finishClip);
+      final turn = controller.turns.single;
+      await phone.act(() => controller.replay(turn));
+      audio.platform.hold();
+      // The clip still plays when everything is stopped and asked for again.
+      await phone.act(controller.stop);
+      await phone.act(controller.stopSpeaking);
+      await phone.act(() => controller.replay(turn));
+      await phone.act(audio.platform.release);
+      expect(audio.clip, isNotNull);
+      expect(audio.focusHeld, isTrue);
+    });
+
     test('muting a language silences a replay too', () async {
       await tap(Side.top);
       await say([1], end: true);
@@ -350,6 +410,165 @@ void main() {
     });
   });
 
+  group('a call or an alarm', () {
+    test('pauses listening, which goes on when it is over', () async {
+      await tap(Side.top);
+      await say([1]);
+      await phone.act(audio.callBegins);
+      expect(controller.interrupted, isTrue);
+      expect(controller.activeSide, Side.top);
+      expect(audio.capturing, isFalse);
+      expect(audio.service, isTrue, reason: 'to go on in the background');
+      expect(texts(), ['word1'], reason: 'what was said is translated');
+
+      await phone.act(audio.callEnds);
+      expect(controller.interrupted, isFalse);
+      expectListening(Side.top);
+      await say([2], end: true);
+      expect(texts(), ['word1', 'word2']);
+    });
+
+    test('pauses the translation, which starts its sentence again', () async {
+      await tap(Side.top);
+      // The first turn has one sentence, the second two.
+      await say([1], end: true);
+      await say([2], end: true);
+      await speakSteps(3);
+      await phone.act(audio.finishClip);
+      await speakSteps(2);
+      expect(audio.clip, isNotNull);
+      await phone.act(audio.callBegins);
+      expect(audio.clip, isNull);
+      // The rest is translated and synthesized meanwhile.
+      await speakSteps(3);
+      expect(audio.clip, isNull);
+      expect(controller.turns.last.translations, hasLength(2));
+
+      await phone.act(audio.callEnds);
+      expect(audio.clip, isNotNull);
+      expect(controller.speaking, isTrue);
+      await phone.act(audio.finishClip);
+      expect(audio.clip, isNotNull, reason: 'both sentences are heard');
+      await phone.act(audio.finishClip);
+      expect(controller.speaking, isFalse);
+      expect(controller.turns.last.status, TurnStatus.done);
+      // And the other person answers, as without the call.
+      expectListening(Side.bottom);
+    });
+
+    test('that is on already: the conversation starts after it', () async {
+      audio.callBegins();
+      await tap(Side.top);
+      expect(controller.interrupted, isTrue);
+      expect(controller.phase, ConversationPhase.listening);
+      expect(audio.capturing, isFalse);
+      await phone.act(audio.callEnds);
+      expectListening(Side.top);
+    });
+
+    test('a tap during a call stops, as nothing can go on', () async {
+      await tap(Side.top);
+      await phone.act(audio.callBegins);
+      await tap(Side.top);
+      expect(controller.phase, ConversationPhase.idle);
+      expect(controller.interrupted, isFalse);
+      expect(audio.focusAwaited, isFalse);
+      await phone.act(audio.callEnds);
+      expect(controller.phase, ConversationPhase.idle);
+      expect(audio.capturing, isFalse);
+    });
+
+    test('a tap during an alarm takes the sound back', () async {
+      await tap(Side.top);
+      await phone.act(audio.alarmBegins);
+      expect(controller.interrupted, isTrue);
+      await tap(Side.top);
+      expect(controller.interrupted, isFalse);
+      expectListening(Side.top);
+    });
+
+    test('that ends when the microphone is gone is a problem', () async {
+      await tap(Side.top);
+      await phone.act(audio.callBegins);
+      audio.startFails = true;
+      await phone.act(audio.callEnds);
+      expectStopped(ProblemKind.microphoneFailed);
+    });
+
+    test('linked: what the partner says waits, at most ten turns', () async {
+      final partner = phone.newPartner();
+      await phone.act(() => controller.startLinked(partner));
+      await phone.act(audio.callBegins);
+      for (var i = 0; i < 14; i++) {
+        await phone.act(() => partner.say('turn $i'));
+      }
+      await speakSteps(200);
+      expect(audio.clip, isNull);
+      expect(partner.heard, hasLength(14), reason: 'the partner is answered');
+      await phone.act(audio.callEnds);
+      var clips = 0;
+      while (audio.clip != null) {
+        clips++;
+        await phone.act(audio.finishClip);
+      }
+      // Turns have one, two or three sentences; the last ten are 4 to 13.
+      expect(
+        clips,
+        [for (var i = 4; i < 14; i++) i % 3 + 1].reduce((a, b) => a + b),
+      );
+      for (final turn in controller.turns) {
+        expect(turn.status, TurnStatus.done);
+      }
+    });
+
+    test('the automatic mode waits and goes on too', () async {
+      await phone.act(controller.startAutomatic);
+      await tap(Side.bottom);
+      await phone.act(audio.callBegins);
+      expect(controller.interrupted, isTrue);
+      await phone.act(audio.callEnds);
+      expectListening(Side.bottom);
+    });
+  });
+
+  group('another app that takes the sound', () {
+    test('stops the conversation, which says so', () async {
+      await tap(Side.top);
+      await say([1]);
+      await phone.act(audio.musicBegins);
+      expectStopped(ProblemKind.interrupted);
+      // What was said is translated, and not spoken into the music.
+      await speakSteps(10);
+      expect(controller.turns.single.translations, isNotEmpty);
+      expect(controller.turns.single.status, TurnStatus.done);
+      expect(audio.clip, isNull);
+      expect(audio.focusHeld, isFalse);
+      // It can still be heard.
+      await phone.act(() => controller.replay(controller.turns.single));
+      expect(audio.clip, isNotNull);
+      expect(audio.focusHeld, isTrue);
+    });
+
+    test('and a tap takes it back', () async {
+      await tap(Side.top);
+      await phone.act(audio.musicBegins);
+      await tap(Side.top);
+      expectListening(Side.top);
+      await say([1], end: true);
+      await speakSteps(2);
+      expect(audio.clip, isNotNull);
+    });
+  });
+
+  test('the sound is given back when the last word was spoken', () async {
+    await tap(Side.top);
+    await say([1], end: true);
+    await phone.act(controller.stop);
+    expect(audio.focusHeld, isTrue, reason: 'the translation is to come');
+    await phone.comeToRest();
+    expect(audio.focusHeld, isFalse);
+  });
+
   group('an isolate that dies', () {
     test('listening goes on with another one, and nobody is told', () async {
       await tap(Side.top);
@@ -362,6 +581,16 @@ void main() {
       // The words that were shown are kept, and the next ones are heard.
       await say([3], end: true);
       expect(texts(), ['word1 word2', 'word3']);
+    });
+
+    test('that owed the last words gives those that were shown', () async {
+      await tap(Side.top);
+      await say([1, 2]);
+      final dying = phone.listen!..isolate.hold();
+      await phone.act(controller.stop);
+      await phone.act(dying.die);
+      expect(texts(), ['word1 word2']);
+      expect(controller.phase, ConversationPhase.idle);
     });
 
     test('while a language loads, it is started again too', () async {

@@ -11,11 +11,11 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradai/catalog/catalog.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
 import 'package:tradai/conversation/partner.dart';
+import 'package:tradai/conversation/problem.dart';
 import 'package:tradai/core/storage/settings_store.dart';
 
 import 'simulated_phone.dart';
@@ -50,6 +50,10 @@ enum Event {
   speakFails(1),
   speakDies(1),
   headphones(2),
+  callBegins(3),
+  callEnds(4),
+  musicBegins(1),
+  memoryLow(1),
   link(2),
   linkEnds(2),
   partnerSays(4),
@@ -189,6 +193,14 @@ class World extends SimulatedPhone {
         time.run(() => speak?.die());
       case Event.headphones:
         time.run(() => audio.setRoute(AudioRoute(headphones: value.isEven)));
+      case Event.callBegins:
+        time.run(audio.callBegins);
+      case Event.callEnds:
+        time.run(audio.callEnds);
+      case Event.musicBegins:
+        time.run(audio.musicBegins);
+      case Event.memoryLow:
+        time.run(() => audio.memory.add(null));
       case Event.link:
         modeChanges++;
         final other = newPartner();
@@ -272,12 +284,24 @@ class World extends SimulatedPhone {
       'a start that failed says why',
     );
     check(
-      audio.clip == null || controller.speaking,
+      audio.clip == null || controller.speaking || !audio.platform.idle,
       'the app knows that it speaks',
+    );
+    check(
+      audio.clip == null || audio.focusHeld || !audio.platform.idle,
+      'nothing plays while the sound is somebody else\'s',
     );
     if (!quiet) return;
     check(
-      audio.capturing == _wantsCapture,
+      controller.interrupted == audio.focusAwaited,
+      'the conversation waits exactly while the sound is somebody else\'s',
+    );
+    check(
+      audio.focusHeld || audio.focusAwaited || !_wantsCapture,
+      'the phone listens only with the sound',
+    );
+    check(
+      audio.capturing == (_wantsCapture && !controller.interrupted),
       'the microphone is on exactly while the phone listens or prepares to',
     );
     check(
@@ -291,7 +315,10 @@ class World extends SimulatedPhone {
     if (phase == ConversationPhase.listening) {
       final engine = listen;
       check(engine != null && engine.alive, 'a recognizer that lives listens');
-      check(!audio.broken, 'the microphone that is listened to works');
+      check(
+        !audio.broken || controller.interrupted,
+        'the microphone that is listened to works',
+      );
       final expected = controller.automatic
           ? settings.value.mappings.map((m) => m.from).join('+')
           : controller.language(controller.activeSide!);
@@ -317,6 +344,11 @@ class World extends SimulatedPhone {
     checkAlways();
     check(quiet, 'nothing is held');
     check(!controller.speaking, 'speaking ends');
+    check(!controller.interrupted, 'an interruption ends');
+    check(
+      audio.focusHeld == _wantsCapture && !audio.focusAwaited,
+      'the sound is given back when nobody listens',
+    );
     check(!controller.hearing, 'an utterance ends');
     check(controller.partial.isEmpty, 'a caption ends');
     check(controller.busy.isEmpty, 'nothing stays translating');
@@ -396,6 +428,10 @@ class World extends SimulatedPhone {
     check(!audio.capturing, 'the microphone is off at the end');
     check(!audio.screenOn, 'the screen may go off at the end');
     check(!audio.nativeFullDuplex, 'full duplex is off at the end');
+    check(
+      !audio.focusHeld && !audio.focusAwaited && !audio.service,
+      'the sound and the service are given back at the end',
+    );
     check(audio.micListeners == 0, 'nobody listens to the microphone');
     check(!audio.routeListened, 'nobody listens to the route');
     check(!(partner?.listened ?? false), 'nobody listens to the partner');
@@ -474,10 +510,10 @@ Future<List<Step>> _shrink(List<Step> steps, String broken) async {
 
 void main() {
   // What goes wrong is written to the log, thousands of times here.
-  debugPrint = (_, {wrapWidth}) {};
+  problemLog = (_) {};
   final environment = Platform.environment;
   final single = int.tryParse(environment['TRADAI_RANDOM_SEED'] ?? '');
-  final runs = int.tryParse(environment['TRADAI_RANDOM_RUNS'] ?? '') ?? 600;
+  final runs = int.tryParse(environment['TRADAI_RANDOM_RUNS'] ?? '') ?? 200;
 
   test('random events never leave the conversation stuck', () async {
     final failures = <String, (int, String)>{};

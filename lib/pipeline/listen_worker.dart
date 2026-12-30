@@ -252,6 +252,13 @@ class ListenWorker {
     if (!_disposed) _commands.send(_SetBudget(bytes));
   }
 
+  /// Frees the models that are not in use, because the phone runs out of
+  /// memory: every recognizer but the one that listens, or everything when
+  /// not [listening]. The next [setLanguage] loads what it needs again.
+  void freeUnused({required bool listening}) {
+    if (!_disposed) _commands.send(_FreeUnused(all: !listening));
+  }
+
   /// Feeds one frame of 16 kHz mono audio. The array is copied, not shared.
   void feed(Float32List frame) {
     if (_disposed) return;
@@ -316,6 +323,12 @@ class _SetBudget extends _Command {
   const _SetBudget(this.bytes);
 
   final int bytes;
+}
+
+class _FreeUnused extends _Command {
+  const _FreeUnused({required this.all});
+
+  final bool all;
 }
 
 class _Feed extends _Command {
@@ -410,6 +423,18 @@ class _ListenIsolate {
         _load(id, languages.join(', '), () => _setLanguages(languages));
       case _SetBudget(:final bytes):
         _cache.budgetBytes = bytes;
+      case _FreeUnused(:final all):
+        if (all) {
+          release();
+          return;
+        }
+        // In the automatic mode, between two utterances, the one that listened
+        // last is the likeliest to be needed next.
+        final language = _language ?? _automatic?.language;
+        final keep = language == null
+            ? _cache.newest
+            : _modelFor(language).packId;
+        _cache.trim({?keep});
       case _Feed(:final data):
         final segmenter = _segmenter;
         if (segmenter == null) return;

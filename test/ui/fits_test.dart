@@ -16,6 +16,7 @@ import 'package:tradai/app/services.dart';
 import 'package:tradai/catalog/catalog.dart';
 import 'package:tradai/catalog/pack_store.dart';
 import 'package:tradai/conversation/conversation_controller.dart';
+import 'package:tradai/conversation/ports.dart' show AudioFocus;
 import 'package:tradai/link/handshake.dart';
 import 'package:tradai/link/link_service.dart';
 import 'package:tradai/pipeline/listen_worker.dart';
@@ -84,6 +85,7 @@ const _pairs = [
 class _Talk {
   final FakeListen listen = FakeListen();
   final FakeSpeak speak = FakeSpeak();
+  final FakeAudio audio = FakeAudio();
   late final ConversationController controller;
 
   /// The person of [side] says something that is then spoken.
@@ -138,6 +140,26 @@ final _conversations = <_Case>[
     drive: (tester, talk) async {
       talk.listen.languageError = StateError('Load model failed');
       await tester.runAsync(() => talk.controller.toggle(Side.bottom));
+      await _settle(tester);
+    },
+  ),
+  _Case(
+    'conversation, the microphone refused for good',
+    _conversation,
+    drive: (tester, talk) async {
+      talk.audio
+        ..permission = false
+        ..refusedForGood = true;
+      await tester.runAsync(() => talk.controller.toggle(Side.bottom));
+      await _settle(tester);
+    },
+  ),
+  _Case(
+    'conversation, a call',
+    _conversation,
+    drive: (tester, talk) async {
+      await talk.say(tester, Side.top);
+      talk.audio.focus.add(AudioFocus.paused);
       await _settle(tester);
     },
   ),
@@ -367,7 +389,7 @@ Future<Set<String>> _show(WidgetTester tester, _Case c, _Check check) async {
       controller: talk.controller = ConversationController(
         settings: settings,
         packs: packs,
-        audio: FakeAudio(),
+        audio: talk.audio,
         listenFactory: (_) async => talk.listen,
         speakFactory: () async => talk.speak,
       ),

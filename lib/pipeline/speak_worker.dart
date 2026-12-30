@@ -91,6 +91,9 @@ class SpeakRequest {
   final int firstSentence;
 }
 
+/// What is translated into what, and with which voice.
+typedef SpeakDirection = ({String from, String to, VoiceGender gender});
+
 /// Something the [SpeakWorker] reports about a request.
 ///
 /// A request ends with exactly one [SpeakDone] or [SpeakError].
@@ -274,6 +277,13 @@ class SpeakWorker {
     if (!_disposed) _commands.send(_SetBudget(bytes));
   }
 
+  /// Frees the models that are not in use, because the phone runs out of
+  /// memory: all but those of [keep], after the requests already made. The
+  /// next request loads what it needs again.
+  void freeUnused({SpeakDirection? keep}) {
+    if (!_disposed) _commands.send(_FreeUnused(keep));
+  }
+
   /// Frees the models and stops the isolate.
   Future<void> dispose() async {
     if (_disposed) return;
@@ -320,6 +330,12 @@ class _SetBudget extends _Command {
   const _SetBudget(this.bytes);
 
   final int bytes;
+}
+
+class _FreeUnused extends _Command {
+  const _FreeUnused(this.keep);
+
+  final SpeakDirection? keep;
 }
 
 class _Preload extends _Command {
@@ -392,7 +408,7 @@ class _SpeakIsolate {
         _enqueue(command);
       case _SetBudget(:final bytes):
         _cache.budgetBytes = bytes;
-      case _Preload():
+      case _Preload() || _FreeUnused():
         _enqueue(command);
       case _Dispose():
         // Abandon what is queued and stop the request in progress.
@@ -432,6 +448,8 @@ class _SpeakIsolate {
             } on Object catch (e) {
               _out.send(_Reply(id, '$e'));
             }
+          case _FreeUnused(:final keep):
+            _cache.trim({if (keep != null) ..._packsOf(keep)});
           case _Dispose(:final id):
             final error = _release();
             _out.send(_Reply(id, error == null ? null : '$error'));
@@ -497,6 +515,12 @@ class _SpeakIsolate {
       (s) => s.free(),
     );
   }
+
+  static Set<String> _packsOf(SpeakDirection direction) => {
+    for (final model in Catalog.translationRoute(direction.from, direction.to))
+      Catalog.translations[translationPackId(model.from, model.to)]!.packId,
+    Catalog.voiceFor(direction.to, direction.gender).packId,
+  };
 
   void _preload(
     String from,

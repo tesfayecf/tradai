@@ -65,6 +65,17 @@ class SimulatedAudio implements AudioPort {
 
   bool permission = true;
 
+  @override
+  Future<bool> microphoneRefusedForGood() async => false;
+
+  @override
+  Future<void> openAppSettings() async {}
+
+  final StreamController<void> memory = StreamController.broadcast();
+
+  @override
+  Stream<void> get lowMemory => memory.stream;
+
   /// Whether the next starts of the capture fail.
   bool startFails = false;
 
@@ -76,6 +87,17 @@ class SimulatedAudio implements AudioPort {
   /// The recorder broke: no frames until the capture is started again.
   bool broken = false;
   bool screenOn = false;
+
+  /// Whether the service that lets the microphone go on in the background
+  /// runs.
+  bool service = false;
+
+  /// Whether the phone's sound is this app's, whether it waits for it, and
+  /// whether a call has it.
+  bool focusHeld = false;
+  bool focusAwaited = false;
+  bool _call = false;
+  final StreamController<AudioFocus> _focus = StreamController.broadcast();
   bool nativeFullDuplex = false;
   Completer<bool>? clip;
   bool _asking = false;
@@ -107,12 +129,59 @@ class SimulatedAudio implements AudioPort {
   Future<void> startCapture() => platform(() {
     if (capturing) return;
     if (startFails) throw StateError('AudioRecord did not start');
-    capturing = true;
+    capturing = service = true;
     broken = false;
   });
 
   @override
-  Future<void> stopCapture() => platform(() => capturing = false);
+  Future<void> stopCapture() => platform(() => capturing = service = false);
+
+  @override
+  Future<void> pauseCapture() => platform(() => capturing = false);
+
+  @override
+  Future<AudioFocus> requestFocus() => platform(() {
+    focusHeld = !_call;
+    focusAwaited = _call;
+    return _call ? AudioFocus.paused : AudioFocus.held;
+  });
+
+  @override
+  Future<void> abandonFocus() =>
+      platform(() => focusHeld = focusAwaited = false);
+
+  @override
+  Stream<AudioFocus> get focusChanges => _focus.stream;
+
+  /// Somebody calls: a call has the sound before every app.
+  void callBegins() {
+    _call = true;
+    if (!focusHeld) return;
+    focusHeld = false;
+    focusAwaited = true;
+    _focus.add(AudioFocus.paused);
+  }
+
+  void callEnds() {
+    _call = false;
+    if (!focusAwaited) return;
+    focusAwaited = false;
+    focusHeld = true;
+    _focus.add(AudioFocus.held);
+  }
+
+  /// An alarm rings: it has the sound until somebody asks again.
+  void alarmBegins() {
+    callBegins();
+    _call = false;
+  }
+
+  /// Another app starts to play something long.
+  void musicBegins() {
+    if (!focusHeld && !focusAwaited) return;
+    focusHeld = focusAwaited = false;
+    _focus.add(AudioFocus.lost);
+  }
 
   /// The microphone hears [frame].
   void hear(Float32List frame) {
@@ -272,6 +341,14 @@ class SimulatedListen implements ListenEngine {
     _utterance = null;
   });
 
+  @override
+  void freeUnused({required bool listening}) => isolate.add(() {
+    if (listening) return;
+    lost.addAll(_utterance ?? const []);
+    _utterance = null;
+    language = null;
+  });
+
   /// Recognition failed once; the isolate goes on.
   void fail() => _emit(const ListenError('Recognition failed: bad tensor'));
 
@@ -347,6 +424,9 @@ class SimulatedSpeak implements SpeakEngine {
 
   @override
   void setBudget(int bytes) {}
+
+  @override
+  void freeUnused({SpeakDirection? keep}) {}
 
   @override
   Future<void> preload(
@@ -644,6 +724,8 @@ class SimulatedPhone {
             ..isolate.release();
         }
       });
+      await time.settle();
+      time.run(audio.callEnds);
       await time.settle();
       final speak = this.speak;
       speak?.fails = false;

@@ -876,6 +876,120 @@ void main() {
   );
 
   test(
+    'SpeakWorker starts at the sentence it is asked for, and speaks on after '
+    'its models were freed',
+    () async {
+      _requirePacks(['mt-es-en-2', Catalog.voiceFor('en').packId]);
+      final worker = await SpeakWorker.spawn(
+        SpeakConfig(
+          packsDir: _env('TRADAI_PACKS_ROOT')!,
+          budgetBytes: 600 * 1024 * 1024,
+          espeakDataDir: _env('TRADAI_ESPEAK_DATA')!,
+          ortLibPath: _env('TRADAI_ORT_LIB'),
+          sherpaLibPath: _folderOf(_env('TRADAI_SHERPA_LIB')!),
+          phonemizeLibPath: _folderOf(_env('TRADAI_PHONEMIZE_LIB')!),
+        ),
+      );
+      final events = <SpeakEvent>[];
+      Completer<void>? done;
+      final subscription = worker.events.listen((event) {
+        events.add(event);
+        if (event is SpeakDone || event is SpeakError) done?.complete();
+      });
+      Future<List<SpeakAudio>> speak(int id, int firstSentence) async {
+        events.clear();
+        done = Completer<void>();
+        worker.request(
+          SpeakRequest(
+            id: id,
+            text: 'Buenos días. ¿Dónde está la estación?',
+            from: 'es',
+            to: 'en',
+            firstSentence: firstSentence,
+          ),
+        );
+        await done!.future.timeout(const Duration(minutes: 1));
+        expect(events.whereType<SpeakError>(), isEmpty, reason: '$events');
+        return events.whereType<SpeakAudio>().toList();
+      }
+
+      try {
+        expect((await speak(1, 0)).map((a) => a.index), [0, 1]);
+        final rest = await speak(2, 1);
+        expect(rest.map((a) => a.index), [1]);
+        expect(events.whereType<SpeakSentence>().single.index, 1);
+        worker.freeUnused(
+          keep: (from: 'es', to: 'en', gender: VoiceGender.female),
+        );
+        expect(await speak(3, 0), hasLength(2));
+        worker.freeUnused();
+        expect(await speak(4, 0), hasLength(2));
+      } finally {
+        await subscription.cancel();
+        await worker.dispose();
+      }
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  test(
+    'ListenWorker listens on after its unused models were freed, and ends '
+    'when nobody listened to it',
+    () async {
+      _requirePacks([
+        vadPackId,
+        englishAsrPackId,
+        spanishAsrPackId,
+        Catalog.voiceFor('en').packId,
+      ]);
+      final spoken = _speak('en', 'Good morning, where is the train station?');
+      final config = ListenConfig(
+        packsDir: _env('TRADAI_PACKS_ROOT')!,
+        budgetBytes: 400 * 1024 * 1024,
+        sherpaLibPath: _folderOf(_env('TRADAI_SHERPA_LIB')!),
+      );
+      final worker = await ListenWorker.spawn(config);
+      Completer<ListenFinal>? heard;
+      final subscription = worker.events.listen((event) {
+        if (event is ListenFinal) heard?.complete(event);
+        if (event is ListenError) heard?.completeError(event.message);
+      });
+      Future<String> hear() async {
+        heard = Completer();
+        for (final frame in _frames(spoken.audio)) {
+          worker.feed(frame);
+        }
+        final result = await heard!.future.timeout(const Duration(minutes: 1));
+        return result.text.toLowerCase();
+      }
+
+      try {
+        await worker.setLanguage('es');
+        await worker.setLanguage('en');
+        worker.freeUnused(listening: true);
+        expect(await hear(), contains('station'));
+        final again = Stopwatch()..start();
+        await worker.setLanguage('es');
+        _report('Spanish loaded again: ${again.elapsedMilliseconds} ms');
+        worker.freeUnused(listening: false);
+        await worker.setLanguage('en');
+        expect(await hear(), contains('station'));
+      } finally {
+        await subscription.cancel();
+        await worker.dispose();
+      }
+
+      final unheard = await ListenWorker.spawn(config);
+      await unheard.setLanguage('en');
+      await unheard.dispose().timeout(const Duration(seconds: 10));
+      await expectLater(unheard.setLanguage('en'), throwsStateError);
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  test(
     'ListenWorker recognizes synthesized English in an isolate',
     () async {
       _requirePacks([

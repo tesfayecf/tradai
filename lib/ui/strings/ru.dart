@@ -72,6 +72,61 @@ class RussianStrings extends AppStrings {
   @override
   String get couldNotStart => 'Не удалось запустить Tradai';
 
+  // What goes wrong in a conversation or a link.
+  @override
+  String get interruptedHint => 'Пауза. Разговор продолжится сам.';
+  @override
+  String get soundTaken =>
+      'Звук заняло другое приложение. Повторите, чтобы продолжить.';
+  @override
+  String get micBlocked =>
+      'Tradai нужен микрофон, а телефон больше не спрашивает. Разрешите доступ в настройках телефона.';
+  @override
+  String get openSettings => 'Открыть настройки';
+  @override
+  String get micFailed =>
+      'Микрофон не работает. Возможно, его использует другое приложение.';
+  @override
+  String get listeningFailed =>
+      'При прослушивании произошла ошибка. Повторите, пожалуйста.';
+  @override
+  String get playbackFailed => 'Не удалось воспроизвести перевод.';
+  @override
+  String get partnerLanguageUnknown =>
+      'Эта версия Tradai не знает языка другого телефона. Обновите приложение.';
+  @override
+  String get partnerCouldNotTranslate =>
+      'Другой телефон не смог это перевести.';
+  @override
+  String get partnerLeftBefore =>
+      'Другой телефон вышел из разговора раньше, чем перевёл это.';
+  @override
+  String get somethingWentWrong => 'Что-то пошло не так. Попробуйте ещё раз.';
+  @override
+  String get linkBusy =>
+      'Этот телефон соединён с другим или как раз соединяется.';
+  @override
+  String get linkVersions => 'На телефонах разные версии Tradai. Обновите обе.';
+  @override
+  String get linkDeclined => 'Другой телефон отказался.';
+  @override
+  String get linkNoAnswer => 'Другой телефон перестал отвечать.';
+  @override
+  String get linkBroke => 'Соединение прервалось. Попробуйте ещё раз.';
+  @override
+  String get linkUnreachable =>
+      'Этот телефон недоступен. Оба должны быть в одной сети Wi-Fi или точке доступа.';
+  @override
+  String get linkNotTradai => 'Это не телефон с Tradai.';
+  @override
+  String get linkCannotSearch =>
+      'Не удалось начать поиск телефонов. Проверьте, включён ли Wi-Fi.';
+  @override
+  String get linkLost => 'Связь с другим телефоном потеряна.';
+  @override
+  String get linkRestarted =>
+      'Другой телефон начал заново. Соединитесь ещё раз.';
+
   @override
   String get swapLanguages => 'Поменять языки местами';
   @override
