@@ -39,6 +39,8 @@ object TradaiAudio {
     private const val HEAD_POLL_MS = 20L
     private const val HEAD_TIMEOUT_SLACK_MS = 2_000L
     private const val BYTES_PER_FLOAT = 4
+    private const val SILENT_RECORDER_MS = 3_000L
+    private const val STOP_TIMEOUT_MS = 1_000L
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -56,6 +58,10 @@ object TradaiAudio {
     /** [SystemClock.elapsedRealtime] before which capture frames are still dropped. */
     @Volatile
     private var mutedUntil = 0L
+
+    /** Whether the microphone is on. */
+    val capturing: Boolean
+        get() = capture != null
 
     /** Keep capturing while a clip plays: only set while the translation goes to headphones. */
     @Volatile
@@ -130,6 +136,25 @@ object TradaiAudio {
         private var running = true
         private var reader: Thread? = null
 
+        /** [SystemClock.uptimeMillis] of the last audio the recorder gave. */
+        @Volatile
+        private var heardAt = 0L
+
+        /**
+         * A recorder whose device failed can leave the reader waiting for ever. The Dart side starts
+         * the capture again when it is told.
+         */
+        private val watch = object : Runnable {
+            override fun run() {
+                if (!running) return
+                if (SystemClock.uptimeMillis() - heardAt > SILENT_RECORDER_MS) {
+                    fail("The microphone gives no sound")
+                } else {
+                    mainHandler.postDelayed(this, SILENT_RECORDER_MS)
+                }
+            }
+        }
+
         init {
             val minBuffer = AudioRecord.getMinBufferSize(
                 CAPTURE_SAMPLE_RATE,
@@ -161,19 +186,37 @@ object TradaiAudio {
                 releaseResources()
                 throw e
             }
+            heardAt = SystemClock.uptimeMillis()
             reader = thread(name = "tradai-capture", isDaemon = true) { readLoop() }
+            mainHandler.postDelayed(watch, SILENT_RECORDER_MS)
         }
 
         fun stop() {
             running = false
-            reader?.join()
+            mainHandler.removeCallbacks(watch)
+            stopRecorder()
+            // Stopping ends the read that is in progress; this waits for the thread, but not for
+            // ever, as it is the main thread that waits.
+            reader?.join(STOP_TIMEOUT_MS)
             releaseResources()
+        }
+
+        private fun stopRecorder() {
+            try {
+                recorder.stop()
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "The recorder was not running", e)
+            }
         }
 
         private fun releaseResources() {
             effects.forEach { it.release() }
-            recorder.stop()
             recorder.release()
+        }
+
+        /** Tells the Dart side that this capture is dead; must run on the main thread. */
+        private fun fail(message: String) {
+            if (running && capture === this) sink?.error("CAPTURE_FAILED", message, null)
         }
 
         private fun attachEffects(sessionId: Int): List<AudioEffect> {
@@ -203,13 +246,13 @@ object TradaiAudio {
                 var filled = 0
                 while (running && filled < FRAME_SAMPLES) {
                     val count = recorder.read(shorts, filled, FRAME_SAMPLES - filled)
+                    if (!running) return
                     if (count < 0) {
                         Log.e(TAG, "AudioRecord.read failed ($count)")
-                        mainHandler.post {
-                            sink?.error("CAPTURE_FAILED", "The microphone stopped ($count)", null)
-                        }
+                        mainHandler.post { fail("The microphone stopped ($count)") }
                         return
                     }
+                    if (count > 0) heardAt = SystemClock.uptimeMillis()
                     filled += count
                 }
                 if (filled < FRAME_SAMPLES || isMuted() || sink == null) continue
