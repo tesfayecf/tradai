@@ -1,7 +1,8 @@
 // Renders the screens in their main states to PNG files, for reviewing the
 // design without a phone or an emulator. Opt-in: skipped unless SHOTS names
 // an output folder (see DEVELOP.md, "Screenshots without a device"). The
-// screen is a budget phone's, 360 x 740 dp; fonts come from the Flutter SDK.
+// screen is a budget phone's, 360 x 740 dp, unless SHOTS_SIZE says otherwise;
+// fonts come from the Flutter SDK.
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -40,9 +41,21 @@ final _out = Platform.environment['SHOTS'];
 /// code); the phone's, which is English in a test, when unset.
 final _language = Platform.environment['SHOTS_LANGUAGE'];
 
-/// The screen in dp (SHOTS_SIZE, such as 320x568; a budget phone's when
-/// unset) and the text size (SHOTS_TEXT, 2 for 200 %).
-final _size = (Platform.environment['SHOTS_SIZE'] ?? '360x740').split('x');
+/// The size of the screen in dp (SHOTS_SIZE, for example 400x860); a budget
+/// phone's when unset.
+final _size = switch ((Platform.environment['SHOTS_SIZE'] ?? '').split('x')) {
+  [final w, final h] => Size(double.parse(w), double.parse(h)),
+  _ => const Size(360, 740),
+};
+
+/// Pixels of the PNG files per dp (SHOTS_SCALE).
+final _scale = double.parse(Platform.environment['SHOTS_SCALE'] ?? '2');
+
+/// A font file (SHOTS_FALLBACK_FONT) for what the SDK's Roboto lacks, such as
+/// arrows, which a phone takes from its system fonts.
+final _fallbackFont = Platform.environment['SHOTS_FALLBACK_FONT'];
+
+/// The text size (SHOTS_TEXT, 2 for 200 %).
 final _textScale = double.parse(Platform.environment['SHOTS_TEXT'] ?? '1');
 
 /// Whether the screenshots have light colours (SHOTS_THEME=light).
@@ -51,9 +64,13 @@ final _light = Platform.environment['SHOTS_THEME'] == 'light';
 /// The texts the screenshots look for.
 final _texts = AppStrings.forLanguage(_language ?? 'en');
 
-const _galaxy = LinkIdentity(
+/// Whether to leave brand names of other companies out (SHOTS_PLAIN_NAMES),
+/// for screenshots that are published.
+final _plainNames = Platform.environment['SHOTS_PLAIN_NAMES'] != null;
+
+final _galaxy = LinkIdentity(
   id: 'fedcba9876543210',
-  name: 'Galaxy A14',
+  name: _plainNames ? 'Android phone' : 'Galaxy A14',
   language: 'es',
 );
 
@@ -91,6 +108,7 @@ void main() {
       '$fonts/Roboto-Italic.ttf',
     ]);
     await _font('MaterialIcons', ['$fonts/MaterialIcons-Regular.otf']);
+    if (_fallbackFont case final file?) await _font('Fallback', [file]);
   });
 
   late Directory dir;
@@ -140,16 +158,22 @@ void main() {
   });
 
   Future<void> show(WidgetTester tester, Widget home) async {
-    tester.view.physicalSize =
-        Size(double.parse(_size[0]), double.parse(_size[1])) * 3;
+    tester.view.physicalSize = _size * 3;
     tester.platformDispatcher.textScaleFactorTestValue = _textScale;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     tester.view.devicePixelRatio = 3;
     tester.view.padding = const FakeViewPadding(top: 72, bottom: 48);
+    final theme = tradaiTheme(_light ? Brightness.light : Brightness.dark);
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: tradaiTheme(_light ? Brightness.light : Brightness.dark),
+        theme: _fallbackFont == null
+            ? theme
+            : theme.copyWith(
+                textTheme: theme.textTheme.apply(
+                  fontFamilyFallback: const ['Fallback'],
+                ),
+              ),
         // Around the navigator, so that dialogs are in the picture.
         builder: (context, child) => StringsScope(
           settings: services.settings,
@@ -170,7 +194,7 @@ void main() {
       find.byKey(const ValueKey('shot')),
     );
     await tester.runAsync(() async {
-      final image = await boundary.toImage(pixelRatio: 2);
+      final image = await boundary.toImage(pixelRatio: _scale);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       File('$_out/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
     });
@@ -433,9 +457,9 @@ void main() {
     await setUp(tester);
     await show(tester, const LinkScreen(addresses: _addresses));
     link.set(
-      nearby: const [
+      nearby: [
         NearbyPhone(identity: _galaxy, host: '192.168.1.41', port: 47862),
-        NearbyPhone(identity: _redmi, host: '192.168.1.57', port: 47862),
+        const NearbyPhone(identity: _redmi, host: '192.168.1.57', port: 47862),
       ],
     );
     await shot(tester, '10-link-search');
@@ -465,7 +489,7 @@ void main() {
     await show(tester, const LinkScreen(addresses: _addresses));
     link.set(
       phase: LinkPhase.pairing,
-      pairing: const Pairing(peer: _galaxy, code: '042917', incoming: true),
+      pairing: Pairing(peer: _galaxy, code: '042917', incoming: true),
     );
     await shot(tester, '12-link-code');
     await leave(tester);
@@ -473,7 +497,12 @@ void main() {
 
   testWidgets('link: conversation in headphones', (tester) async {
     await setUp(tester);
-    audio.setRoute(const AudioRoute(headphones: true, name: 'Pixel Buds Pro'));
+    audio.setRoute(
+      AudioRoute(
+        headphones: true,
+        name: _plainNames ? 'Headphones' : 'Pixel Buds Pro',
+      ),
+    );
     await show(tester, const LinkScreen(addresses: _addresses));
     link.set(phase: LinkPhase.connected, partner: _galaxy, clearPairing: true);
     await settle(tester);

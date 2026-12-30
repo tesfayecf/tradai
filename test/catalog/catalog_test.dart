@@ -306,33 +306,14 @@ void main() {
           '${path == 'encoder.int8.onnx' ? 'asr-4' : 'asr-2'}/asr-fr.$path',
         );
       }
-      // Spanish and German are sherpa-onnx's int8 archives.
-      for (final (id, archive) in const [
-        (
-          spanishAsrPackId,
-          'sherpa-onnx-nemo-fast-conformer-transducer-es-1424-int8',
-        ),
-        (
-          germanAsrPackId,
-          'sherpa-onnx-nemo-transducer-stt_de_fastconformer_hybrid_large_pc-int8',
-        ),
-      ]) {
-        final source = Catalog.pack(id).sources.single as ArchiveSource;
-        expect(source.topDir, archive);
-        expect(
-          source.url,
-          'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
-          '$archive.tar.bz2',
-        );
-      }
     });
 
     test('Italian, Dutch, Russian and Ukrainian use NVIDIA\'s FastConformer, '
         'exported by this project (decision 0033)', () {
-      expect(fastConformerLanguages, ['it', 'nl', 'ru', 'uk']);
+      expect(fastConformerLanguages, ['de', 'es', 'it', 'nl', 'ru', 'uk']);
       for (final code in fastConformerLanguages) {
         // Italian, Dutch and Ukrainian: twice (decisions 0041 and 0044).
-        final round = {'it': 3, 'nl': 3, 'uk': 3}[code];
+        final round = {'de': 3, 'es': 3, 'it': 3, 'nl': 3, 'uk': 3}[code];
         final retrained = round != null;
         final id = retrained ? 'asr-$code-$round' : 'asr-$code';
         expect(fastConformerPackId(code), id);
@@ -361,7 +342,11 @@ void main() {
         }
         for (final source in pack.sources) {
           final path = (source as FileSource).path;
-          final release = retrained ? 'asr-6' : 'asr-3';
+          final release = code == 'de' || code == 'es'
+              ? 'asr-7'
+              : retrained
+              ? 'asr-6'
+              : 'asr-3';
           expect(
             source.url,
             'https://github.com/tesfayecf/tradai/releases/download/$release/'
@@ -796,7 +781,7 @@ void main() {
           expect(source.bytes, greaterThan(0));
         }
       }
-      expect(archives, greaterThan(5));
+      expect(archives, greaterThan(4));
     });
 
     test('every voice states where its licence comes from (decision 0026)', () {

@@ -159,3 +159,14 @@ Pitfalls that already cost time. Each entry is dated and says where the fix live
 - **Check that a random test can fail (2026-12-27).** Run it against the code before the fix. The link's found the restart that a late stop undid in
   every seed, which hid the lost messages: those needed a test of their own. A simulated phone is only as good as its order of events: replies
   and events of an isolate or of Android reach Dart one by one, never several in one turn.
+- **A word on its own is not a sentence to a translation model (2026-12-27).** Base Opus-MT models answered bare
+  lower-case words with memorized scraps of tables: Slovak "no" → "4." in Spanish, "neho" → "< 0.001" in English. The Catalan
+  models wrote "Ò" as `<0xC3><0x92>` in one sentence in a hundred. Neither showed in chrF or BLEU, which hide one odd
+  answer in a hundred. Test a model on the thousand most frequent words too, as the recognizer writes them, and look in
+  every output for figures, signs and codes the source lacks ([decision 0054](../decisions/0054-every-model-gets-a-written-sentence.md)).
+- **A dictionary is a poor judge of single words (2026-12-27).** Against a bilingual dictionary the sentence form looked 3.5
+  points worse ("right" → "Bien." instead of "derecho", "entre" → "Come in." instead of "between"); against what people
+  meant when they wrote one word as a whole sentence (Tatoeba) it was 7 chrF points better.
+- **A size does not tell a spliced file from a whole one (2026-12-27).** A partial download of an older version was continued
+  with the bytes of the new one and passed the size check. Every download is now checked against its SHA-256
+  ([decision 0048](../decisions/0048-downloads-that-check-themselves-and-go-on.md)).

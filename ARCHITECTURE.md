@@ -74,7 +74,9 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
   newest token plus the previous step's key/value cache (`use_cache_branch`). The pairs in
   `Catalog.directPairs` have direct models; other pairs without English pivot through English. Decoding
   stops when the output starts repeating a phrase, a known failure of greedy decoding on short
-  inputs. English, Spanish, Catalan, French, German, Italian, Dutch and Russian use the tiny Opus-MT
+  inputs. Every model gets its text in the form of a written sentence, with a capital letter and a final
+  mark (`asSentence`): given a bare word, some answer with figures they learnt by heart
+  ([decision 0054](_agents/decisions/0054-every-model-gets-a-written-sentence.md)). English, Spanish, Catalan, French, German, Italian, Dutch and Russian use the tiny Opus-MT
   models (35 MB per direction), Slovak, Ukrainian and the direct pairs other than Catalan ↔ Spanish
   the base ones (about 100 MB), and so do Spanish → English and English ↔ German, which translate
   2.3 to 3.2 chrF points better with them; English → Ukrainian, Spanish → English, the tiny English → Spanish and, with half of the decoder's layers, English ↔ German are trained further by us; all are exported by us and hosted as GitHub release assets
@@ -343,4 +345,5 @@ and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tes
 0040 base translation models without the words they never use, 0041 Dutch, Ukrainian and Italian recognizers trained further,
 0042 translation models trained further, 0043 Spanish ↔ English trained further at the same size,
 0044 recognizers trained with people talking behind the speaker, 0045 German ↔ English with three of the six decoder layers,
-0050 audio focus and interruptions, 0051 a failed isolate starts again and unused models go when memory is low.
+0050 audio focus and interruptions, 0051 a failed isolate starts again and unused models go when memory is low,
+0055 a German recognizer that rehearses what it knew, 0056 a Spanish recognizer from the version under CC BY 4.0.

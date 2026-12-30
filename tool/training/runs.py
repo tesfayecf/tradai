@@ -29,7 +29,7 @@ BY_HAND = ("model", "trained_on", "outcome", "decision", "packs")
 # Lines of a log that say how much a run was trained on, and which mix of the weights its development sets chose.
 AMOUNTS = re.compile(
     r"^((\w\w )?(fleurs|cv|rehearsal|parliament|vox)[- ]?train.* clips .* h$|(\S+ )?\d+ pairs ready$|\S+ \d+ human translations.*"
-    r"|COLLECTING-DONE.*|\S+ \d+ pairs turned round, \d+ kept|\S+ \S+ \d+ of \d+ pairs dropped.*|(\w\w )?best on dev \S+)")
+    r"|(COLLECTING|TEACHING)-DONE.*|talk-train-\S+ \d+ clips.*|\S+ \d+ pairs turned round, \d+ kept|\S+ \S+ \d+ of \d+ pairs dropped.*|(\w\w )?best on dev \S+)")
 WEIGHTS = ("*.nemo", "*.pt", "*.safetensors", "*.tsv.gz", "*.tar")
 
 
@@ -66,10 +66,12 @@ def kind(script, settings):
     name = Path(script).name
     if "LIMIT" in settings:
         return "trial"
+    if name == "finetune_kaggle.py" and settings.get("STAGE") == "data":
+        return "data"
     if name in ("train_kaggle.py", "slovak_train_kaggle.py") or name == "finetune_kaggle.py" and "EVALUATE" not in settings \
             or name == "distill_kaggle.py" and "train" in settings.get("STAGE", "teach"):
         return "training"
-    if name in ("distill_kaggle.py", "slovak_data_kaggle.py", "used_pieces_kaggle.py"):
+    if name in ("distill_kaggle.py", "slovak_data_kaggle.py", "used_pieces_kaggle.py", "label_kaggle.py"):
         return "data"
     return "export" if "export" in name else "measuring"
 

@@ -22,6 +22,21 @@ void main() {
     expect(splitSentences('Version 1.2.3 is out'), ['Version 1.2.3 is out']);
   });
 
+  test('keeps the ordinals of Slovak and German inside their sentence', () {
+    for (final text in [
+      'Výskum v 20. storočí ukázal nové druhy.',
+      'Prídem 15. augusta.',
+      '21. januára máme voľno',
+    ]) {
+      expect(splitSentences(text), [text]);
+    }
+    expect(splitSentences('Stojí to 20. Zoberiem si ho. Prídem o 5.'), [
+      'Stojí to 20.',
+      'Zoberiem si ho.',
+      'Prídem o 5.',
+    ]);
+  });
+
   test('splits Spanish with inverted marks', () {
     expect(splitSentences('Hola, ¿cómo estás? Me llamo Ana.'), [
       'Hola, ¿cómo estás?',

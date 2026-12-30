@@ -11,7 +11,8 @@
 # ACCELERATOR= (empty) asks for a GPU without naming one, which is two T4s as well. A TPU (ACCELERATOR=TpuV5E8) was silently given a
 # machine without one on 2026-12-26: print the devices before relying on another accelerator.
 # It writes a line with STUCK when Kaggle leaves a run in its queue for 30 minutes.
-# WATCH=1 only waits for a run that was already pushed. CPU=1 runs without a GPU, to try a script out.
+# WATCH=1 only waits for a run that was already pushed. CPU=1 runs without a GPU, to try a script out. TIMEOUT=9000 lets Kaggle stop it after that
+# many seconds; it then counts as failed, so a script should end by itself before.
 # SOURCE_RUN=RUN[,RUN] mounts the output of earlier runs under /kaggle/input. Kaggle does not mount that of a
 # run that failed: DATASET=NAME mounts one of the user's own datasets instead.
 # Every run is recorded in tool/training/runs/RUN.json, and downloads only the versions in tool/training/sources.json (decision 0046).
@@ -26,6 +27,7 @@ gpu=true; accelerator=(--accelerator "${ACCELERATOR-NvidiaTeslaT4}")
 [ -n "${ACCELERATOR-x}" ] || accelerator=()
 [[ ${ACCELERATOR:-} != Tpu* ]] || gpu=false
 [ -z "${CPU:-}" ] || { gpu=false; accelerator=(); }
+[ -z "${TIMEOUT:-}" ] || accelerator+=(--timeout "$TIMEOUT")
 { echo "import os"; for pair in "$@"; do echo "os.environ['${pair%%=*}'] = '${pair#*=}'"; done; python3 tool/training/runs.py prelude; cat "$script"; } > "$work/kernel/train.py"
 cat > "$work/kernel/kernel-metadata.json" <<J
 {"id":"$user/$slug","title":"$slug","code_file":"train.py","language":"python","kernel_type":"script",

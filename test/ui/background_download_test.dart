@@ -64,8 +64,8 @@ void main() {
     await tester.pump();
     expect(shown(), {
       'title': 'Downloading languages',
-      'text': '212 MB of 485 MB · About 3 min left',
-      'percent': 43,
+      'text': '212 MB of 515 MB · About 3 min left',
+      'percent': 41,
       'active': true,
     });
     expect(bridge.downloadInBackground.value, isTrue);

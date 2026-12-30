@@ -237,7 +237,7 @@ class MarianTranslator implements Translator {
       }
       pieces.add(piece);
     }
-    return SentencePiece.decodePieces(pieces);
+    return restoreByteCodes(SentencePiece.decodePieces(pieces));
   }
 
   static bool _isLanguageToken(String piece) =>
@@ -277,3 +277,25 @@ String? trimRepeatedTail(String text, {int minUnit = 4}) {
   }
   return trimmed ? current.trim() : null;
 }
+
+/// [text] with the letters that stand in it as codes of their UTF-8 bytes
+/// written as letters: `<0xC3><0x92>bviament` is `Òbviament` and `Bras0xC30xADlia`
+/// is `Brasília`.
+///
+/// The published Catalan models learnt from text in which another program had
+/// left such codes, and spell letters they have no word piece for that way
+/// (decision 0054). Bytes that make no letter, as when the answer was cut in
+/// the middle of one, are dropped.
+String restoreByteCodes(String text) => text.replaceAllMapped(
+  _byteCodes,
+  (run) => utf8
+      .decode([
+        for (final byte in _byteCode.allMatches(run[0]!))
+          int.parse(byte[1]!, radix: 16),
+      ], allowMalformed: true)
+      .replaceAll('\uFFFD', ''),
+);
+
+/// One byte code; those of letters outside ASCII begin at 0x80.
+final RegExp _byteCode = RegExp('<?0x([89A-F][0-9A-F])>?');
+final RegExp _byteCodes = RegExp('(?:<?0x[89A-F][0-9A-F]>?)+(?:<?0x\$)?');

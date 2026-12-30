@@ -39,7 +39,7 @@ class FakePackStore extends PackStore {
   void retryNow() => calls.add('retryNow');
 }
 
-/// A download of what Spanish and English need, at [received] of 485 MB.
+/// A download of what Spanish and English need, at [received] of 515 MB.
 PackDownload spanishDownload({
   int received = 212000000,
   InstallStage stage = InstallStage.downloading,

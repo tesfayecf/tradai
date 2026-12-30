@@ -1,0 +1,22 @@
+{
+ "run": "es-original-export",
+ "kind": "export",
+ "script": "tool/nemo/export_kaggle.py",
+ "commit": "4dc9a93",
+ "settings": {
+  "LANGUAGE_CODE": "es",
+  "MODEL_FILE": "original",
+  "COMMIT": "c018fd0e41607fd01d6014c931ad839e87550353"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-27T16:39+01:00",
+ "ended": "2026-12-27T16:42+01:00",
+ "result": "complete",
+ "hours": 0.03,
+ "amounts": [],
+ "sources": {
+  "nvidia/stt_es_fastconformer_hybrid_large_pc": "d3fcff82e2ddec13517256402aa5da86400c5893"
+ },
+ "files": {}
+}

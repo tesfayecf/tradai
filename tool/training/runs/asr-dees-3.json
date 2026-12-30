@@ -19,7 +19,24 @@
   "nvidia/stt_de_fastconformer_hybrid_large_pc": "f4df00ef37d9b044cb19d824dde17cc65f68630e",
   "nvidia/stt_es_fastconformer_hybrid_large_pc": "d3fcff82e2ddec13517256402aa5da86400c5893"
  },
- "model": "German and Spanish recognizers",
- "trained_on": "As asr-itde-2, and 4,000 clips a language of VoxPopuli with what the original model writes for them",
- "written": "2026-12-27, from the pushed script and the log"
+ "model": "German and Spanish recognizers (NVIDIA's FastConformers)",
+ "trained_on": "FLEURS and Common Voice 17, as asr-itde-2, with noise and three to six people talking behind in four clips of ten; and 3,134 German and 3,244 Spanish clips of VoxPopuli with what the original model writes for them",
+ "written": "2026-12-27, from the pushed script and the log",
+ "ended": "2026-12-27T12:13+01:00",
+ "result": "complete",
+ "hours": 2.72,
+ "amounts": [
+  "es fleurs train 2796 of 2796 clips 8.81 h",
+  "de fleurs train 2987 of 2987 clips 9.0 h",
+  "es cv train 16000 of 16000 clips 25.42 h",
+  "de cv train 16000 of 16000 clips 25.52 h",
+  "de best on dev 1.0 {0.3: 11.597149250913864, 0.5: 9.92776344410998, 0.7: 9.156260120194352, 1.0: 8.01338755845808}",
+  "es best on dev 0.3 {0.3: 4.893604690281933, 0.5: 4.841958316594633, 0.7: 4.893056066293059, 1.0: 4.841270576246285}"
+ ],
+ "files": {
+  "de/tuned-1.0.nemo": "4f7cdfbaf5e6b070f862ddf446d6de0db705fac88ff7be3a4fa45015198001c8",
+  "es/tuned-0.3.nemo": "36b6dc30245a20a3e4f0131c5b6f52dbc5e518c2c2afd42a8d5f0a5077dd8868"
+ },
+ "outcome": "Spanish, 0.3 of the new weights, loses on no development set: test clips among people 8.06 to 6.38 %, FLEURS 4.76 to 4.28, the rest level; in the app's pipeline next. German loses a little with every mix (all new weights: read books 3.34 to 4.03 %, Common Voice 5.84 to 6.38, VoxPopuli 9.65 to 9.96), against 36.38 to 11.86 among people: not released, a question for the owner",
+ "decision": "0044"
 }

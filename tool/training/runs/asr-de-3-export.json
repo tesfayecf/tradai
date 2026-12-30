@@ -1,0 +1,37 @@
+{
+ "run": "asr-de-3-export",
+ "kind": "export",
+ "script": "tool/nemo/export_kaggle.py",
+ "commit": "bfb110e",
+ "settings": {
+  "LANGUAGE_CODE": "de",
+  "COMMIT": "661841c76989bc53c5a446545f11f0951f2e639a"
+ },
+ "uses": [
+  "asr-dees-3"
+ ],
+ "machine": "CPU",
+ "pushed": "2026-12-27T12:21+01:00",
+ "earlier": [
+  {
+   "run": "asr-de-3-export",
+   "kind": "export",
+   "script": "tool/nemo/export_kaggle.py",
+   "commit": "bfb110e",
+   "settings": {
+    "LANGUAGE_CODE": "de",
+    "COMMIT": "661841c76989bc53c5a446545f11f0951f2e639a"
+   },
+   "uses": [
+    "asr-dees-3"
+   ],
+   "machine": "CPU",
+   "pushed": "2026-12-27T12:13+01:00"
+  }
+ ],
+ "ended": "2026-12-27T12:24+01:00",
+ "result": "complete",
+ "hours": 0.03,
+ "amounts": [],
+ "files": {}
+}

@@ -1,0 +1,30 @@
+{
+ "run": "try-sk-talk-3",
+ "kind": "trial",
+ "script": "tool/nemo/label_kaggle.py",
+ "commit": "c5a6966",
+ "settings": {
+  "SHARD": "3",
+  "LIMIT": "25",
+  "MINUTES": "1.5",
+  "LIMIT_WER": "0.5",
+  "SECOND": "nvidia/parakeet-tdt-0.6b-v3"
+ },
+ "uses": [],
+ "machine": "CPU",
+ "pushed": "2026-12-27T12:20+01:00",
+ "ended": "2026-12-27T12:46+01:00",
+ "result": "complete",
+ "hours": 0.41,
+ "amounts": [
+  "talk-train-3 192 clips 0.5 h of 0.6 h; 25 videos"
+ ],
+ "sources": {
+  "datasets/espnet/yodas3.1": "0f84863482334602de47c4bfe2ff8f0b1dd25a46",
+  "kinit/parakeet-tdt-0.6b-v3-sk": "cd1ee3b325b9140abcba7b83048f20ebcfffffad",
+  "nvidia/parakeet-tdt-0.6b-v3": "541d1f99c6b0c3cd0b11a95167540bb8edefd82b"
+ },
+ "files": {
+  "talk-train-3.tar": "e43c14b129d75c1b381208dc9862e2ac2805cd3123c8748d4868dea20f057347"
+ }
+}

@@ -18,12 +18,6 @@ UnpackedSize unpackedSizeOf(ArchiveSource source) =>
 /// `bzip2 -dc` writes, `files` the sum of the files less the ones the catalog
 /// skips (`ArchiveSource.skipPrefixes`).
 const Map<String, UnpackedSize> unpackedSizes = {
-  'sherpa-onnx-nemo-fast-conformer-transducer-es-1424-int8.tar.bz2': (
-    tar: 136573440,
-    files: 136566771,
-  ),
-  'sherpa-onnx-nemo-transducer-stt_de_fastconformer_hybrid_large_pc-int8.tar.bz2':
-      (tar: 136616448, files: 136610134),
   'sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11.tar.bz2': (
     tar: 684589056,
     files: 682215570,

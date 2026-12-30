@@ -132,7 +132,7 @@ void main() {
       expect(find.text('Listening · Voice'), findsNWidgets(2));
       expect(find.text('Translation'), findsOneWidget);
       expect(find.byIcon(Icons.check_circle), findsNothing);
-      expect(find.text('Download (485 MB)'), findsOneWidget);
+      expect(find.text('Download (515 MB)'), findsOneWidget);
       expect(find.textContaining('Silero'), findsNothing);
       expect(find.textContaining('asr-'), findsNothing);
       // The way without internet stays in sight, its help one tap away.
@@ -196,7 +196,7 @@ void main() {
       mockPhone(tester, {'isUnmetered': true, 'freeBytes': 5000000000});
       await pumpScreen(tester, PacksScreen(bridge: NativeBridge()));
 
-      await tester.tap(find.text('Download (485 MB)'));
+      await tester.tap(find.text('Download (515 MB)'));
       await tester.pumpAndSettle();
       expect(packs.calls, ['installAll 7']);
       expect(find.byType(AlertDialog), findsNothing);
@@ -207,12 +207,12 @@ void main() {
       final packs = await setUpMissing(tester);
       mockPhone(tester, {'isUnmetered': true, 'freeBytes': 400000000});
       await pumpScreen(tester, PacksScreen(bridge: NativeBridge()));
-      // 485 MB, some files twice while they are unpacked, and the reserve.
+      // 515 MB, some files twice while they are unpacked, and the reserve.
       final needed =
           packs.needs(services.controller.requiredPacks()).space +
           spaceReserveBytes;
 
-      await tester.tap(find.text('Download (485 MB)'));
+      await tester.tap(find.text('Download (515 MB)'));
       await tester.pumpAndSettle();
       expect(find.text('Not enough space'), findsOneWidget);
       expect(
@@ -233,7 +233,7 @@ void main() {
       final packs = await setUpMissing(tester);
       mockPhone(tester, {'isUnmetered': true});
       await pumpScreen(tester, PacksScreen(bridge: NativeBridge()));
-      await tester.tap(find.text('Download (485 MB)'));
+      await tester.tap(find.text('Download (515 MB)'));
       await tester.pumpAndSettle();
       expect(packs.calls, ['installAll 7']);
     });
@@ -247,7 +247,7 @@ void main() {
       await tester.pump();
 
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
-      expect(find.text('212 MB of 485 MB'), findsOneWidget);
+      expect(find.text('212 MB of 515 MB'), findsOneWidget);
       expect(find.text('About 3 min left'), findsOneWidget);
       expect(find.textContaining('Download ('), findsNothing);
 
@@ -309,7 +309,7 @@ void main() {
         packs.show(failure: failure);
         await tester.pump();
         expect(find.text(failureText(strings, failure)), findsOneWidget);
-        expect(find.text('Download (485 MB)'), findsOneWidget);
+        expect(find.text('Download (515 MB)'), findsOneWidget);
       }
     });
 
@@ -318,16 +318,17 @@ void main() {
     ) async {
       final packs = await setUpMissing(tester);
       final pack = services.controller.requiredPacks().firstWhere(
-        (p) => p.id == 'asr-es-2',
+        (p) => p.id == spanishAsrPackId,
       );
+      final encoder = pack.sources.first as FileSource;
       await tester.runAsync(() async {
-        // An archive of which 100 MB arrived.
-        File('${dir.path}/packs/.downloads/${pack.id}-0.tar.bz2.part')
+        // A file of which 100 MB arrived.
+        File('${dir.path}/packs/${pack.id}/${encoder.path}.part')
           ..createSync(recursive: true)
           ..openSync(mode: FileMode.write).truncateSync(100000000);
       });
       await pumpScreen(tester, const PacksScreen());
-      expect(find.text('Continue (385 MB left)'), findsOneWidget);
+      expect(find.text('Continue (415 MB left)'), findsOneWidget);
       expect(packs.diskUsage(pack.id), 100000000);
     });
 
@@ -652,12 +653,18 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tester.tap(find.byTooltip('Delete').first);
+      final listeningDelete = find.descendant(
+        of: find.widgetWithText(ListTile, 'Listening'),
+        matching: find.byTooltip('Delete'),
+      );
+      await tester.ensureVisible(listeningDelete);
+      await tester.pumpAndSettle();
+      await tester.tap(listeningDelete);
       await tester.pumpAndSettle();
       expect(find.text('Delete Spanish: Listening?'), findsOneWidget);
       await tester.tap(find.text('Delete'));
-      await settle(() => !services.packs.isInstalled('asr-es-2'));
-      expect(services.packs.isInstalled('asr-es-2'), isFalse);
+      await settle(() => !services.packs.isInstalled(spanishAsrPackId));
+      expect(services.packs.isInstalled(spanishAsrPackId), isFalse);
       expect(services.packs.isInstalled('voice-es-3'), isTrue);
 
       await tester.tap(find.textContaining('Remove all (frees '));

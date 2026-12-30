@@ -24,10 +24,6 @@ const Map<String, Map<String, String>> _digests = {
   'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models': {
     'silero_vad_v5.onnx':
         '6b99cbfd39246b6706f98ec13c7c50c6b299181f2474fa05cbc8046acc274396',
-    'sherpa-onnx-nemo-fast-conformer-transducer-es-1424-int8.tar.bz2':
-        'd6d29ffd560c366da1b177b71e79d8733a9a9910dd1ace282d9bfae94e056210',
-    'sherpa-onnx-nemo-transducer-stt_de_fastconformer_hybrid_large_pc-int8.tar.bz2':
-        '73b3cce9f94a19fc04bc54b55abd576b622e3925a84ddd554a95e5984bc11677',
     'sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11.tar.bz2':
         'c6bf5e0df765f9d5b43bc9e0536d4b4b3e7d40bdf5ecf13e45f134c51c05ae3a',
   },
@@ -143,6 +139,24 @@ const Map<String, Map<String, String>> _digests = {
         'a7c9d3049a300251e537de93ffa2a8d3448a0f3e462731e590ce5c88ac8e86f2',
     'voice-sk-lili.MODEL_CARD':
         '5a6e65bfc1e98c5fa1b3d5879da3add6e750991a1de405a0230014a78811919e',
+  },
+  'https://github.com/tesfayecf/tradai/releases/download/asr-7': {
+    'asr-de.encoder.int8.onnx':
+        '2ae3d6be869bd898748c8cbdff7682d5db0c9e6b4606c6279520e94251e6cb5c',
+    'asr-de.decoder.int8.onnx':
+        '4ee4f64be17f8752ffa5bc865ad75780153cefff5f803098a2ee7fdca922c5c0',
+    'asr-de.joiner.int8.onnx':
+        'd74457693cc0ae08a281d999419ab8765b66df10487fbe979b1b3e04e6f4d24b',
+    'asr-de.tokens.txt':
+        'abb1136142604d6d1766ad5060bd4f4b1048d7a096cd094b2d40eec3e666be9f',
+    'asr-es.encoder.int8.onnx':
+        'dcd8b30c2fa358ade921b8a6cffe8d5b212b72eeabc05ecfc639085c94e04517',
+    'asr-es.decoder.int8.onnx':
+        '5afff5e389d2f3fb0993e627e44b8ddcab7875577d093e4f0c1650e2e9351ab4',
+    'asr-es.joiner.int8.onnx':
+        'b2c97dfe7c0df2ff4040cd576b6e6c973f9cbd982ac94dfe2463c3317de0d500',
+    'asr-es.tokens.txt':
+        '556118db7946e6636018ef59c9e0537b05660b0398e995d60825081e77625e6a',
   },
   'https://github.com/tesfayecf/tradai/releases/download/asr-6': {
     'asr-it.encoder.int8.onnx':
