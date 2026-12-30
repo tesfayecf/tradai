@@ -163,65 +163,75 @@ class _SpeakerPanelState extends State<SpeakerPanel> {
               ? null
               : _MuteButton(
                   code: code,
+                  strings: strings,
                   muted: muted,
                   onPressed: () => controller.setMuted(_side, !muted),
                 );
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeOut,
-            width: double.infinity,
-            margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            decoration: BoxDecoration(
-              color: halfColor(scheme, accent),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: accent ?? Colors.transparent, width: 3),
+          // A screen reader reads a half with the voice of its language.
+          return Semantics(
+            container: true,
+            explicitChildNodes: true,
+            localeForSubtree: Locale(code),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOut,
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              decoration: BoxDecoration(
+                color: halfColor(scheme, accent),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: accent ?? Colors.transparent,
+                  width: 3,
+                ),
+              ),
+              child: _picking || notice
+                  // The choice takes the place of the conversation while open.
+                  ? Column(
+                      children: [
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(child: language),
+                            ?mute,
+                          ],
+                        ),
+                        Expanded(
+                          child: _picking
+                              ? _LanguagePicker(
+                                  selected: code,
+                                  onSelected: (c) {
+                                    setState(() => _picking = false);
+                                    selectLanguage(services.settings, _side, c);
+                                  },
+                                )
+                              : body,
+                        ),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        Expanded(
+                          // Nothing was said yet: the language is what tells
+                          // people which half is theirs.
+                          child: conversation ? body : Center(child: language),
+                        ),
+                        _Controls(
+                          moment: moment,
+                          level: controller.inputLevel,
+                          onTap: () => controller.tap(_side),
+                          strings: strings,
+                          words: small && moment.hearing
+                              ? controller.partial
+                              : '',
+                          large: !talking,
+                          start: conversation ? language : null,
+                          end: mute,
+                        ),
+                      ],
+                    ),
             ),
-            child: _picking || notice
-                // The choice takes the place of the conversation while open.
-                ? Column(
-                    children: [
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(child: language),
-                          ?mute,
-                        ],
-                      ),
-                      Expanded(
-                        child: _picking
-                            ? _LanguagePicker(
-                                selected: code,
-                                onSelected: (c) {
-                                  setState(() => _picking = false);
-                                  selectLanguage(services.settings, _side, c);
-                                },
-                              )
-                            : body,
-                      ),
-                    ],
-                  )
-                : Column(
-                    children: [
-                      Expanded(
-                        // Nothing was said yet: the language is what tells
-                        // people which half is theirs.
-                        child: conversation ? body : Center(child: language),
-                      ),
-                      _Controls(
-                        moment: moment,
-                        level: controller.inputLevel,
-                        onTap: () => controller.tap(_side),
-                        strings: strings,
-                        words: small && moment.hearing
-                            ? controller.partial
-                            : '',
-                        large: !talking,
-                        start: conversation ? language : null,
-                        end: mute,
-                      ),
-                    ],
-                  ),
           );
         },
       ),
@@ -379,18 +389,19 @@ class _LanguagePill extends StatelessWidget {
 class _MuteButton extends StatelessWidget {
   const _MuteButton({
     required this.code,
+    required this.strings,
     required this.muted,
     required this.onPressed,
   });
 
   final String code;
+  final AppStrings strings;
   final bool muted;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final strings = AppStrings.of(context);
     final name = Catalog.language(code).nativeName;
     return IconButton(
       icon: Icon(muted ? Icons.volume_off : Icons.volume_up_outlined),
@@ -469,47 +480,59 @@ class _Notice extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final detail = this.detail;
-    // Compact, so it fits a half screen of a small phone.
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 28,
-                  color: iconColor ?? theme.colorScheme.primary,
-                ),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    // The icon makes room for the words when those are large.
+    final large = hasLargeText(context);
+    // Compact, so it fits a half screen of a small phone: the text grows less
+    // than elsewhere, and scrolls above the actions, which stay in sight.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.5,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(title, style: theme.textTheme.titleMedium),
-                      if (detail != null)
-                        Text(
-                          detail,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
+                      if (!large) ...[
+                        Icon(
+                          icon,
+                          size: 28,
+                          color: iconColor ?? theme.colorScheme.primary,
                         ),
+                        const SizedBox(width: 12),
+                      ],
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: theme.textTheme.titleMedium),
+                            if (detail != null)
+                              Text(
+                                detail,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: actions,
-            ),
-          ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: actions,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -572,6 +595,7 @@ class _Controls extends StatelessWidget {
                 const SizedBox(width: 8),
                 MicButton(
                   state: moment.button,
+                  strings: strings,
                   level: level,
                   size: size,
                   onPressed: onTap,

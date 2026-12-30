@@ -271,9 +271,11 @@ class _PartRow extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Semantics(
-              label: state == _PartState.ready
-                  ? strings.installed
-                  : strings.notOnThisPhone,
+              label: switch (state) {
+                _PartState.ready => strings.installed,
+                _PartState.arriving => strings.downloadingLanguages,
+                _PartState.missing => strings.notOnThisPhone,
+              },
               child: SizedBox.square(
                 dimension: 24,
                 child: switch (state) {
@@ -321,6 +323,7 @@ class _Progress extends StatelessWidget {
       children: [
         LinearProgressIndicator(
           value: download.fraction,
+          semanticsLabel: strings.downloadingLanguages,
           minHeight: 8,
           borderRadius: BorderRadius.circular(4),
         ),

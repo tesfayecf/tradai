@@ -133,7 +133,7 @@ void main() {
     await tester.pump();
     expect(find.text('Escuchando…'), findsOneWidget);
     expect(find.text('…'), findsOneWidget);
-    expect(find.bySemanticsLabel('Finish speaking'), findsOneWidget);
+    expect(find.bySemanticsLabel('Terminar de hablar'), findsOneWidget);
   });
 
   testWidgets('the bar has two buttons; the menu names the other screens', (
@@ -237,6 +237,40 @@ void main() {
     await tester.pump();
     expect(services.settings.value.bottomLanguage, 'fr');
     expect(find.text('Deutsch'), findsNothing);
+  });
+
+  testWidgets('with large text on a small phone the way on is in sight', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568) * 3;
+    tester.view.devicePixelRatio = 3;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await setUpServices(tester, installed: false);
+    await pumpScreen(tester);
+
+    // Both halves' buttons can be hit where they are, without scrolling.
+    expect(find.byType(FilledButton).hitTestable(), findsNWidgets(2));
+  });
+
+  testWidgets('a screen reader gets each half in its own language', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await setUpServices(tester, installed: true);
+    await pumpScreen(tester);
+
+    for (final (label, language) in [
+      ('Empezar a escuchar', 'es'),
+      ('Start listening', 'en'),
+    ]) {
+      final mic = tester.getSemantics(find.bySemanticsLabel(label));
+      expect(mic, isSemantics(isButton: true, hasTapAction: true));
+      expect(mic.getSemanticsData().locale, Locale(language));
+    }
+    expect(find.byTooltip('Silenciar Español'), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets('each half has a mute button for its language', (tester) async {

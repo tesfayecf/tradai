@@ -68,13 +68,19 @@ turns_after() {
     sort -t'|' -k1,1n | awk -F'|' -v after="$1" '$1 > after' || true
 }
 
+# The names of the microphone button, which are in the language of its half:
+# Spanish, English, Catalan and Slovak, the languages of this test.
+mic_start="Empezar a escuchar|Start listening|Comença a escoltar|Začať počúvať"
+mic_stop="Dejar de escuchar|Stop listening|Deixa d(&apos;|')escoltar|Prestať počúvať"
+mic_finish="Terminar de hablar|Finish speaking|Acaba de parlar|Dokončiť hovorenie"
+
 # listening_side: prints first (top) or last (bottom) for the side that listens
 # now, or nothing. The top half is rotated, so its button is higher on screen.
 listening_side() {
   local screen on off
   screen=$(ui)
-  on=$(grep -E '^(Stop listening|Finish speaking)\|' <<<"$screen" | head -1 | cut -d'|' -f3)
-  off=$(grep -E '^Start listening\|' <<<"$screen" | head -1 | cut -d'|' -f3)
+  on=$(grep -E "^($mic_stop|$mic_finish)\|" <<<"$screen" | head -1 | cut -d'|' -f3)
+  off=$(grep -E "^($mic_start)\|" <<<"$screen" | head -1 | cut -d'|' -f3)
   [ -n "$on" ] && [ -n "$off" ] || return 0
   if [ "$on" -lt "$off" ]; then echo first; else echo last; fi
 }
@@ -96,7 +102,7 @@ turn() {
   [ "$side" = first ] && other=last || other=first
   before=$(turns_after -1 | tail -1 | cut -d'|' -f1)
   before=${before:--1}
-  if [ "$(listening_side)" != "$side" ]; then tap "Start listening" "$side"; fi
+  if [ "$(listening_side)" != "$side" ]; then tap "$mic_start" "$side"; fi
   wait_listening "$side" 60 || fail "the $side half does not listen"
   sleep 1
   "$emu" record 30 "$out/$name.wav" &
@@ -151,7 +157,7 @@ turn en-es last "$speech/en.wav" 'estaci[oó]n'
 turn es-en first "$speech/es.wav" 'station'
 
 echo "Switching to Catalan (top) and Slovak (bottom)"
-tap 'Stop listening' "$(listening_side)"
+tap "$mic_stop" "$(listening_side)"
 sleep 1
 tap 'Español' first
 tap 'Català' first

@@ -38,6 +38,7 @@ class MicButton extends StatefulWidget {
     required this.level,
     required this.onPressed,
     this.size = largeSize,
+    this.strings,
   });
 
   /// What the button shows.
@@ -51,6 +52,9 @@ class MicButton extends StatefulWidget {
 
   /// The width of the button without its ring.
   final double size;
+
+  /// The texts a screen reader hears; those of the interface when null.
+  final AppStrings? strings;
 
   /// The width of a button that stands alone.
   static const double largeSize = 80;
@@ -107,7 +111,7 @@ class _MicButtonState extends State<MicButton>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final strings = AppStrings.of(context);
+    final strings = widget.strings ?? AppStrings.of(context);
     final state = widget.state;
     final listening = state == MicState.waiting || state == MicState.hearing;
     final ringColor = state == MicState.speaking
@@ -140,6 +144,10 @@ class _MicButtonState extends State<MicButton>
         MicState.speaking => strings.micStopSpeaking,
       },
       excludeSemantics: true,
+      // Excluding what is below also drops its tap, which a screen reader
+      // needs to press the button.
+      enabled: state != MicState.preparing,
+      onTap: state != MicState.preparing ? widget.onPressed : null,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeOut,

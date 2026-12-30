@@ -201,11 +201,14 @@ class _PackTile extends StatelessWidget {
         onPressed: onDelete,
       );
     } else if (store.download?.current == pack.id) {
-      action = const SizedBox.square(
+      action = SizedBox.square(
         dimension: 48,
         child: Padding(
-          padding: EdgeInsets.all(14),
-          child: CircularProgressIndicator(strokeWidth: 2),
+          padding: const EdgeInsets.all(14),
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            semanticsLabel: strings.downloadingLanguages,
+          ),
         ),
       );
     } else if (enabled) {
