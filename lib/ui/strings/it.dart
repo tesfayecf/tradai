@@ -100,6 +100,39 @@ class ItalianStrings extends AppStrings {
   // The two halves, the menu between them and how the app looks.
   @override
   String get partnerHears => "L'altra persona sente le tue parole";
+  @override
+  String get menu => 'Menu';
+  @override
+  String get automaticSummary =>
+      "Un solo microfono: l'app riconosce la lingua parlata.";
+  @override
+  String get linkSummary => 'Ognuno usa il proprio telefono.';
+  @override
+  String get copyText => 'Copia';
+  @override
+  String get copied => 'Copiato';
+  @override
+  String get displaySection => 'Schermo';
+  @override
+  String get textSizeTitle => 'Dimensione del testo della conversazione';
+  @override
+  String get textSizeNormal => 'Normale';
+  @override
+  String get textSizeLarge => 'Grande';
+  @override
+  String get textSizeLargest => 'Molto grande';
+  @override
+  String get textSizeExample => 'La traduzione è grande così.';
+  @override
+  String get themeTitle => 'Chiaro o scuro';
+  @override
+  String get themeHint => 'I colori chiari si leggono meglio al sole.';
+  @override
+  String get themePhone => 'Come il telefono';
+  @override
+  String get themeLight => 'Chiaro';
+  @override
+  String get themeDark => 'Scuro';
 
   @override
   String get interfaceLanguage => "Lingua dell'interfaccia";
@@ -326,8 +359,8 @@ class ItalianStrings extends AppStrings {
   String get phonesNearby => 'Telefoni vicini';
   @override
   String get lookingForPhones =>
-      "Cerco telefoni… Sull'altro telefono, apri Tradai e tocca il pulsante "
-      'con due persone, tra le due metà.';
+      "Cerco telefoni… Sull'altro telefono, apri Tradai, tocca il menu tra "
+      'le due metà e scegli «$connectToPhone».';
   @override
   String get calling => 'Chiamata…';
   @override

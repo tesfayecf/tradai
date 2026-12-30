@@ -100,6 +100,39 @@ class SpanishStrings extends AppStrings {
   // The two halves, the menu between them and how the app looks.
   @override
   String get partnerHears => 'La otra persona oye tus palabras';
+  @override
+  String get menu => 'Menú';
+  @override
+  String get automaticSummary =>
+      'Un solo micrófono: la app reconoce qué idioma se habla.';
+  @override
+  String get linkSummary => 'Cada persona usa su propio móvil.';
+  @override
+  String get copyText => 'Copiar';
+  @override
+  String get copied => 'Copiado';
+  @override
+  String get displaySection => 'Pantalla';
+  @override
+  String get textSizeTitle => 'Tamaño del texto de la conversación';
+  @override
+  String get textSizeNormal => 'Normal';
+  @override
+  String get textSizeLarge => 'Grande';
+  @override
+  String get textSizeLargest => 'Muy grande';
+  @override
+  String get textSizeExample => 'La traducción se ve así.';
+  @override
+  String get themeTitle => 'Claro u oscuro';
+  @override
+  String get themeHint => 'Los colores claros se leen mejor al sol.';
+  @override
+  String get themePhone => 'Como el móvil';
+  @override
+  String get themeLight => 'Claro';
+  @override
+  String get themeDark => 'Oscuro';
 
   @override
   String get interfaceLanguage => 'Idioma de la interfaz';
@@ -321,8 +354,8 @@ class SpanishStrings extends AppStrings {
   String get phonesNearby => 'Móviles cercanos';
   @override
   String get lookingForPhones =>
-      'Buscando móviles… En el otro móvil, abre Tradai y toca el botón con '
-      'dos personas, entre las dos mitades.';
+      'Buscando móviles… En el otro móvil, abre Tradai, toca el menú entre '
+      'las dos mitades y elige «$connectToPhone».';
   @override
   String get calling => 'Llamando…';
   @override

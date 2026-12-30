@@ -63,4 +63,13 @@ void main() => checkFits([
       await settleScreen(tester);
     },
   ),
+  FitCase(
+    'menu',
+    _conversation,
+    installed: false,
+    drive: (tester, _) async {
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+    },
+  ),
 ]);

@@ -101,6 +101,39 @@ class DutchStrings extends AppStrings {
   // The two halves, the menu between them and how the app looks.
   @override
   String get partnerHears => 'De ander hoort je woorden';
+  @override
+  String get menu => 'Menu';
+  @override
+  String get automaticSummary =>
+      'Eén microfoon: de app herkent welke taal er gesproken wordt.';
+  @override
+  String get linkSummary => 'Ieder gebruikt een eigen telefoon.';
+  @override
+  String get copyText => 'Kopiëren';
+  @override
+  String get copied => 'Gekopieerd';
+  @override
+  String get displaySection => 'Weergave';
+  @override
+  String get textSizeTitle => 'Tekstgrootte van het gesprek';
+  @override
+  String get textSizeNormal => 'Normaal';
+  @override
+  String get textSizeLarge => 'Groot';
+  @override
+  String get textSizeLargest => 'Heel groot';
+  @override
+  String get textSizeExample => 'Zo groot is de vertaling.';
+  @override
+  String get themeTitle => 'Licht of donker';
+  @override
+  String get themeHint => 'Lichte kleuren zijn in de zon beter leesbaar.';
+  @override
+  String get themePhone => 'Zoals de telefoon';
+  @override
+  String get themeLight => 'Licht';
+  @override
+  String get themeDark => 'Donker';
 
   @override
   String get interfaceLanguage => 'Taal van de app';
@@ -330,8 +363,8 @@ class DutchStrings extends AppStrings {
   String get phonesNearby => 'Telefoons in de buurt';
   @override
   String get lookingForPhones =>
-      'Telefoons zoeken… Open op de andere telefoon Tradai en tik op de knop '
-      'met twee mensen, tussen de twee helften.';
+      'Telefoons zoeken… Open op de andere telefoon Tradai, tik op het menu '
+      'tussen de twee helften en kies "$connectToPhone".';
   @override
   String get calling => 'Bellen…';
   @override

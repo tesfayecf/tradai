@@ -100,6 +100,39 @@ class EnglishStrings extends AppStrings {
   // The two halves, the menu between them and how the app looks.
   @override
   String get partnerHears => 'The other person hears your words';
+  @override
+  String get menu => 'Menu';
+  @override
+  String get automaticSummary =>
+      'One microphone: the app finds out which language is spoken.';
+  @override
+  String get linkSummary => 'Each person uses their own phone.';
+  @override
+  String get copyText => 'Copy';
+  @override
+  String get copied => 'Copied';
+  @override
+  String get displaySection => 'Display';
+  @override
+  String get textSizeTitle => 'Text size of the conversation';
+  @override
+  String get textSizeNormal => 'Normal';
+  @override
+  String get textSizeLarge => 'Large';
+  @override
+  String get textSizeLargest => 'Very large';
+  @override
+  String get textSizeExample => 'The translation is this large.';
+  @override
+  String get themeTitle => 'Light or dark';
+  @override
+  String get themeHint => 'Light colours are easier to read in the sun.';
+  @override
+  String get themePhone => 'Same as the phone';
+  @override
+  String get themeLight => 'Light';
+  @override
+  String get themeDark => 'Dark';
 
   @override
   String get interfaceLanguage => 'Interface language';
@@ -324,8 +357,8 @@ class EnglishStrings extends AppStrings {
   String get phonesNearby => 'Phones nearby';
   @override
   String get lookingForPhones =>
-      'Looking for phones… On the other phone, open Tradai and tap the '
-      'button with two people, between the two halves.';
+      'Looking for phones… On the other phone, open Tradai, tap the menu '
+      'between the two halves and choose "$connectToPhone".';
   @override
   String get calling => 'Calling…';
   @override

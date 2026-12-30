@@ -100,6 +100,39 @@ class RussianStrings extends AppStrings {
   // The two halves, the menu between them and how the app looks.
   @override
   String get partnerHears => 'Собеседник слышит ваши слова';
+  @override
+  String get menu => 'Меню';
+  @override
+  String get automaticSummary =>
+      'Один микрофон: приложение само определяет язык.';
+  @override
+  String get linkSummary => 'Каждый пользуется своим телефоном.';
+  @override
+  String get copyText => 'Копировать';
+  @override
+  String get copied => 'Скопировано';
+  @override
+  String get displaySection => 'Экран';
+  @override
+  String get textSizeTitle => 'Размер текста разговора';
+  @override
+  String get textSizeNormal => 'Обычный';
+  @override
+  String get textSizeLarge => 'Крупный';
+  @override
+  String get textSizeLargest => 'Очень крупный';
+  @override
+  String get textSizeExample => 'Перевод будет такого размера.';
+  @override
+  String get themeTitle => 'Светлое или тёмное оформление';
+  @override
+  String get themeHint => 'Светлое легче читать на солнце.';
+  @override
+  String get themePhone => 'Как на телефоне';
+  @override
+  String get themeLight => 'Светлое';
+  @override
+  String get themeDark => 'Тёмное';
 
   @override
   String get interfaceLanguage => 'Язык интерфейса';
@@ -323,8 +356,8 @@ class RussianStrings extends AppStrings {
   String get phonesNearby => 'Телефоны рядом';
   @override
   String get lookingForPhones =>
-      'Ищу телефоны… На другом телефоне откройте Tradai и нажмите кнопку с '
-      'двумя людьми между двумя половинами экрана.';
+      'Ищу телефоны… На другом телефоне откройте Tradai, нажмите меню '
+      'между двумя половинами экрана и выберите «$connectToPhone».';
   @override
   String get calling => 'Вызов…';
   @override

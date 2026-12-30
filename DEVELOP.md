@@ -32,7 +32,7 @@ flutter build apk --release --split-per-abi   # build/app/outputs/flutter-apk/ap
 Install packs from the app's packs screen, or import them from a folder (see [`README.md`](README.md#language-packs)).
 
 To try two linked phones, install the app on two phones on the same Wi-Fi network (or one on the
-other's hotspot) and tap the button with two people on both. Each phone needs the packs for its
+other's hotspot) and choose "Connect to another phone" in the menu of both. Each phone needs the packs for its
 own person's language and the translation from the other person's; the link screen offers them.
 
 With one phone, a computer on the same network can play the other phone, without models: it sends
@@ -495,7 +495,7 @@ SHOTS=build/shots flutter test test/screens_preview_test.dart   # the folder mus
 ```
 
 `SHOTS_LANGUAGE=de` (or another language code) renders the interface in that language,
-`SHOTS_SIZE=320x568` on a small phone and `SHOTS_TEXT=2` with text at 200 %. `test/ui/fits*_test.dart`
+`SHOTS_SIZE=320x568` on a small phone, `SHOTS_TEXT=2` with text at 200 % and `SHOTS_THEME=light` in light colours. `test/ui/fits*_test.dart`
 checks on every run that nothing overflows on that small phone in any language, at 100 and 200 %, and
 that whatever can be tapped has a name and 48 dp; the pictures show what a test cannot judge.
 

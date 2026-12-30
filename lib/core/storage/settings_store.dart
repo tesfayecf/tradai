@@ -13,7 +13,8 @@ const String phoneInterfaceLanguage = 'phone';
 class AppSettings {
   /// Creates settings; the defaults are Spanish on top, English at the
   /// bottom, the standard recognizers, normal speech speed, hands-free
-  /// turn-taking and the normal pause.
+  /// turn-taking, the normal pause, the normal text size and the colours of
+  /// the phone.
   const AppSettings({
     this.topLanguage = 'es',
     this.bottomLanguage = 'en',
@@ -24,6 +25,8 @@ class AppSettings {
     this.voice = VoiceGender.female,
     this.interfaceLanguage = phoneInterfaceLanguage,
     this.mappings = defaultMappings,
+    this.textSize = TextSize.normal,
+    this.theme = ThemeChoice.phone,
   });
 
   /// The settings of a new installation on a phone whose language is
@@ -80,6 +83,14 @@ class AppSettings {
           ? phoneInterfaceLanguage
           : language(json['interfaceLanguage'], defaults.interfaceLanguage),
       mappings: _mappings(json['mappings']),
+      textSize: TextSize.values.firstWhere(
+        (t) => t.name == json['textSize'],
+        orElse: () => defaults.textSize,
+      ),
+      theme: ThemeChoice.values.firstWhere(
+        (t) => t.name == json['theme'],
+        orElse: () => defaults.theme,
+      ),
     );
   }
 
@@ -147,6 +158,12 @@ class AppSettings {
   /// [LanguageMapping.max] mappings, each from a different language.
   final List<LanguageMapping> mappings;
 
+  /// The size of the newest text of a conversation.
+  final TextSize textSize;
+
+  /// Light or dark colours.
+  final ThemeChoice theme;
+
   /// A copy with the given fields replaced.
   AppSettings copyWith({
     String? topLanguage,
@@ -158,6 +175,8 @@ class AppSettings {
     VoiceGender? voice,
     String? interfaceLanguage,
     List<LanguageMapping>? mappings,
+    TextSize? textSize,
+    ThemeChoice? theme,
   }) => AppSettings(
     topLanguage: topLanguage ?? this.topLanguage,
     bottomLanguage: bottomLanguage ?? this.bottomLanguage,
@@ -168,6 +187,8 @@ class AppSettings {
     voice: voice ?? this.voice,
     interfaceLanguage: interfaceLanguage ?? this.interfaceLanguage,
     mappings: mappings ?? this.mappings,
+    textSize: textSize ?? this.textSize,
+    theme: theme ?? this.theme,
   );
 
   /// JSON representation.
@@ -183,6 +204,8 @@ class AppSettings {
     'mappings': [
       for (final m in mappings) [m.from, m.to],
     ],
+    'textSize': textSize.name,
+    'theme': theme.name,
   };
 
   @override
@@ -196,7 +219,9 @@ class AppSettings {
       other.pause == pause &&
       other.voice == voice &&
       other.interfaceLanguage == interfaceLanguage &&
-      listEquals(other.mappings, mappings);
+      listEquals(other.mappings, mappings) &&
+      other.textSize == textSize &&
+      other.theme == theme;
 
   @override
   int get hashCode => Object.hash(
@@ -209,6 +234,8 @@ class AppSettings {
     voice,
     interfaceLanguage,
     Object.hashAll(mappings),
+    textSize,
+    theme,
   );
 
   @override
@@ -233,6 +260,36 @@ enum PauseLength {
 
   /// The silence, in seconds, that ends an utterance.
   final double seconds;
+}
+
+/// The size of the newest text of a conversation, on top of the text size of
+/// the phone.
+enum TextSize {
+  /// For a phone in the hand.
+  normal(1),
+
+  /// Between the two.
+  large(1.35),
+
+  /// To read across a table.
+  largest(1.8);
+
+  const TextSize(this.factor);
+
+  /// How many times larger than the normal size.
+  final double factor;
+}
+
+/// Which colours the app has.
+enum ThemeChoice {
+  /// Those of the phone's setting.
+  phone,
+
+  /// Light, which is easier to read in the sun.
+  light,
+
+  /// Dark.
+  dark,
 }
 
 /// Holds the [AppSettings] and saves them to `<supportDir>/settings.json`.

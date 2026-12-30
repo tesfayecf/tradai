@@ -99,6 +99,38 @@ class UkrainianStrings extends AppStrings {
   // The two halves, the menu between them and how the app looks.
   @override
   String get partnerHears => 'Співрозмовник чує ваші слова';
+  @override
+  String get menu => 'Меню';
+  @override
+  String get automaticSummary => 'Один мікрофон: застосунок сам визначає мову.';
+  @override
+  String get linkSummary => 'Кожен користується своїм телефоном.';
+  @override
+  String get copyText => 'Копіювати';
+  @override
+  String get copied => 'Скопійовано';
+  @override
+  String get displaySection => 'Екран';
+  @override
+  String get textSizeTitle => 'Розмір тексту розмови';
+  @override
+  String get textSizeNormal => 'Звичайний';
+  @override
+  String get textSizeLarge => 'Великий';
+  @override
+  String get textSizeLargest => 'Дуже великий';
+  @override
+  String get textSizeExample => 'Переклад буде такого розміру.';
+  @override
+  String get themeTitle => 'Світле чи темне оформлення';
+  @override
+  String get themeHint => 'Світле легше читати на сонці.';
+  @override
+  String get themePhone => 'Як на телефоні';
+  @override
+  String get themeLight => 'Світле';
+  @override
+  String get themeDark => 'Темне';
 
   @override
   String get interfaceLanguage => 'Мова інтерфейсу';
@@ -324,8 +356,8 @@ class UkrainianStrings extends AppStrings {
   String get phonesNearby => 'Телефони поруч';
   @override
   String get lookingForPhones =>
-      'Шукаю телефони… На іншому телефоні відкрийте Tradai і торкніться '
-      'кнопки з двома людьми між двома половинами екрана.';
+      'Шукаю телефони… На іншому телефоні відкрийте Tradai, торкніться меню '
+      'між двома половинами екрана і виберіть «$connectToPhone».';
   @override
   String get calling => 'Виклик…';
   @override

@@ -100,6 +100,39 @@ class SlovakStrings extends AppStrings {
   // The two halves, the menu between them and how the app looks.
   @override
   String get partnerHears => 'Druhá osoba počuje vaše slová';
+  @override
+  String get menu => 'Ponuka';
+  @override
+  String get automaticSummary =>
+      'Jeden mikrofón: aplikácia rozpozná, akým jazykom sa hovorí.';
+  @override
+  String get linkSummary => 'Každý používa vlastný telefón.';
+  @override
+  String get copyText => 'Kopírovať';
+  @override
+  String get copied => 'Skopírované';
+  @override
+  String get displaySection => 'Zobrazenie';
+  @override
+  String get textSizeTitle => 'Veľkosť textu rozhovoru';
+  @override
+  String get textSizeNormal => 'Normálna';
+  @override
+  String get textSizeLarge => 'Veľká';
+  @override
+  String get textSizeLargest => 'Veľmi veľká';
+  @override
+  String get textSizeExample => 'Preklad je takto veľký.';
+  @override
+  String get themeTitle => 'Svetlý alebo tmavý vzhľad';
+  @override
+  String get themeHint => 'Svetlé farby sa na slnku čítajú lepšie.';
+  @override
+  String get themePhone => 'Podľa telefónu';
+  @override
+  String get themeLight => 'Svetlý';
+  @override
+  String get themeDark => 'Tmavý';
 
   @override
   String get interfaceLanguage => 'Jazyk rozhrania';
@@ -322,8 +355,8 @@ class SlovakStrings extends AppStrings {
   String get phonesNearby => 'Telefóny v okolí';
   @override
   String get lookingForPhones =>
-      'Hľadám telefóny… Na druhom telefóne otvorte Tradai a ťuknite na '
-      'tlačidlo s dvoma osobami medzi oboma polovicami.';
+      'Hľadám telefóny… Na druhom telefóne otvorte Tradai, ťuknite na '
+      'ponuku medzi oboma polovicami a vyberte „$connectToPhone“.';
   @override
   String get calling => 'Volá sa…';
   @override

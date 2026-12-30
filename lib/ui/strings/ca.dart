@@ -100,6 +100,39 @@ class CatalanStrings extends AppStrings {
   // The two halves, the menu between them and how the app looks.
   @override
   String get partnerHears => "L'altra persona sent les teves paraules";
+  @override
+  String get menu => 'Menú';
+  @override
+  String get automaticSummary =>
+      "Un sol micròfon: l'app reconeix quin idioma es parla.";
+  @override
+  String get linkSummary => 'Cada persona fa servir el seu mòbil.';
+  @override
+  String get copyText => 'Copia';
+  @override
+  String get copied => 'Copiat';
+  @override
+  String get displaySection => 'Pantalla';
+  @override
+  String get textSizeTitle => 'Mida del text de la conversa';
+  @override
+  String get textSizeNormal => 'Normal';
+  @override
+  String get textSizeLarge => 'Gran';
+  @override
+  String get textSizeLargest => 'Molt gran';
+  @override
+  String get textSizeExample => 'La traducció es veu així.';
+  @override
+  String get themeTitle => 'Clar o fosc';
+  @override
+  String get themeHint => 'Els colors clars es llegeixen millor al sol.';
+  @override
+  String get themePhone => 'Com el mòbil';
+  @override
+  String get themeLight => 'Clar';
+  @override
+  String get themeDark => 'Fosc';
 
   @override
   String get interfaceLanguage => 'Idioma de la interfície';
@@ -322,8 +355,8 @@ class CatalanStrings extends AppStrings {
   String get phonesNearby => 'Mòbils a prop';
   @override
   String get lookingForPhones =>
-      "Cercant mòbils… A l'altre mòbil, obre Tradai i toca el botó amb dues "
-      'persones, entre les dues meitats.';
+      "Cercant mòbils… A l'altre mòbil, obre Tradai, toca el menú entre les "
+      'dues meitats i tria «$connectToPhone».';
   @override
   String get calling => 'Trucant…';
   @override
