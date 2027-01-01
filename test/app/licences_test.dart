@@ -84,6 +84,20 @@ void main() {
     }
   });
 
+  test('TinyASR has the notices of the version that is built', () {
+    final tiny = entries
+        .where((e) => e.packages.contains(tinyAsrPackageName))
+        .map(text)
+        .join('\n');
+    final build = File('tool/tinyasr/build.sh').readAsStringSync();
+    String pinned(String name) =>
+        RegExp('^$name=(.+)\$', multiLine: true).firstMatch(build)!.group(1)!;
+    expect(tiny, contains('tinyasr/tree/${pinned('COMMIT')}'));
+    expect(tiny, contains('Rust Standard Library ${pinned('RUST')} '));
+    expect(tiny, contains('Apache License 2.0'));
+    expect(tiny, contains('UNICODE LICENSE V3'));
+  });
+
   test('the notices were written for the sherpa_onnx version in use', () {
     // sherpa-onnx 2.0.3 ships ONNX Runtime 1.28.2 and links the libraries named
     // in sherpa_onnx_notices.dart. A new version needs the notices redone from

@@ -24,7 +24,8 @@
 // that the recognizer gets too (the app's by default). Besides the wait it prints the compute per
 // second of speech (everything the listen isolate does, detector included) and how the captions
 // behave: the delay of the first one after the detector reports speech, and the median gap between
-// caption changes. The native libraries come from TRADAI_SHERPA_LIB.
+// caption changes. The native libraries come from TRADAI_SHERPA_LIB and, for the languages TinyASR
+// recognizes, TRADAI_TINYASR_LIB (tool/tinyasr/build.sh --linux).
 //
 // With TRADAI_DECODE_COST, for example 0.03, an offline recognizer is told that each decode took that
 // many seconds per second of audio (times [slowdown]) instead of timing it. Its captions and windows,
@@ -33,6 +34,8 @@
 //
 // With TRADAI_EDGE_SILENCE, for example 0, an offline recognizer decodes the audio with that many
 // seconds of digital silence before and after it, instead of the app's (decision 0039).
+//
+// With TRADAI_NEMOTRON=1 the recognizer is Nemotron, for the languages it is offered for.
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -75,7 +78,10 @@ void main(List<String> args) {
   final lib = Platform.environment['TRADAI_SHERPA_LIB']!;
   sherpa.initBindings(lib.endsWith('.so') ? File(lib).parent.path : lib);
 
-  final model = Catalog.recognizerFor(language, useNemotron: false);
+  final model = Catalog.recognizerFor(
+    language,
+    useNemotron: Platform.environment['TRADAI_NEMOTRON'] == '1',
+  );
   final fixedCost = Platform.environment['TRADAI_DECODE_COST'];
   var simulatedMicros = 0;
   final edge = Platform.environment['TRADAI_EDGE_SILENCE'];
@@ -98,9 +104,10 @@ void main(List<String> args) {
         : double.parse(edge),
     wrapDecoder: wrap,
     microseconds: fixedCost == null ? null : () => simulatedMicros,
+    tinyAsrLibPath: Platform.environment['TRADAI_TINYASR_LIB'],
   )..setLanguage(language);
   // An offline decode already took [slow] times as long; the rest is scaled here.
-  final scale = model.kind == AsrKind.offlineNemoTransducer ? 1.0 : slow;
+  final scale = model.kind == AsrKind.streamingTransducer ? slow : 1.0;
   final vad = SileroSpeechDetector.fromPack(
     Catalog.vad,
     '$packs/${Catalog.vad.packId}',

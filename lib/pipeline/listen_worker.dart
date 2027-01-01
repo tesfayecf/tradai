@@ -28,6 +28,7 @@ class ListenConfig {
     this.preRollSeconds = defaultPreRollSeconds,
     this.sherpaLibPath,
     this.ortLibPath,
+    this.tinyAsrLibPath,
   });
 
   /// Folder holding the installed packs, one subfolder per pack id.
@@ -82,6 +83,10 @@ class ListenConfig {
   /// Path of the ONNX Runtime library file, which runs the punctuation
   /// model; null on Android and iOS.
   final String? ortLibPath;
+
+  /// Path of TinyASR's library file; null on Android, where it is part of the
+  /// app.
+  final String? tinyAsrLibPath;
 }
 
 /// Something the [ListenWorker] reports.
@@ -587,7 +592,12 @@ class _ListenIsolate {
     final current = _language;
     // The current recognizer counts first and is used first: it stays, and
     // those loaded after it take the place of any other.
-    _fitting([?current, ...languages]).forEach(_recognizerFor);
+    final inUse = current == null ? null : _modelFor(current).packId;
+    for (final language in _fitting([?current, ...languages])) {
+      // One model may serve several languages: the one in use keeps its own.
+      if (language != current && _modelFor(language).packId == inUse) continue;
+      _recognizerFor(language);
+    }
   }
 
   /// The first of [languages], and those after it whose recognizers fit in
@@ -661,6 +671,7 @@ class _ListenIsolate {
           language: language,
           paddingSeconds: _config.streamingPaddingSeconds,
           decodeBudgetSeconds: _config.decodeBudgetSeconds,
+          tinyAsrLibPath: _config.tinyAsrLibPath,
         );
         if (punctuation == null) return recognizer;
         try {

@@ -8,7 +8,8 @@ How to set up, test and change the app. What it is: [`README.md`](README.md); ho
 Everything the build needs lives in the project's git-ignored `.sdk/` folder, nothing in the home
 folder: Flutter 3.50.2 (Dart 3.14.2) in `.sdk/flutter`, the Android SDK (platform 36, build-tools
 36.0.0, NDK 28.2) in `.sdk/android`, Temurin JDK 21 in `.sdk/jdk`, and the pub cache, Gradle home,
-Android user folder and the Python environment of `tool/opus_mt` beside them.
+Android user folder and the Python environment of `tool/opus_mt` beside them. Rust, in `.sdk/rust`, builds TinyASR's
+library from its source (`tool/tinyasr/build.sh`, [decision 0061](_agents/decisions/0061-tinyasr-is-a-sixth-library.md)); without it the Android build stops.
 `tool/setup_sdk.sh` installs whatever is missing (pinned versions, checksums verified);
 `tool/env.sh` points every tool at it and must be sourced in each shell.
 
@@ -64,7 +65,7 @@ the helper, which sets the `TRADAI_*` environment variables the tests read:
 ```bash
 dart run tool/fetch_packs.dart models/tradai-packs vad-silero-v5 asr-en-2 asr-es-3 asr-fr-2 asr-de-3 voice-en-3 voice-en-male-2 voice-es-3 voice-fr-2 voice-fr-male-2 voice-de-2 voice-de-female-2 voice-ca-male \
   mt-en-es-2 mt-es-en-2 mt-en-fr mt-fr-en mt-en-de-2 mt-de-en-2 \
-  asr-ca asr-sk punct-romance voice-ca-3 voice-sk-2 mt-en-ca mt-ca-en mt-es-ca mt-ca-es mt-en-sk mt-sk-en mt-sk-es
+  asr-ca asr-tiny-sk asr-tiny-ru-uk punct-romance voice-ca-3 voice-sk-2 mt-en-ca mt-ca-en mt-es-ca mt-ca-es mt-en-sk mt-sk-en mt-sk-es
 dart run tool/fetch_packs.dart models/tradai-packs asr-nemotron-3.5-streaming   # optional, 475 MB
 tool/model_tests.sh models/tradai-packs                                         # all tests
 tool/model_tests.sh models/tradai-packs test/translation                        # one folder
@@ -76,7 +77,7 @@ What they check:
   ONNX Runtime greedy decode produce, for all ten directions.
 - Speech: a sentence synthesized by a Piper voice is recognized again (English, Spanish, French and
   German through their offline NeMo models, Nemotron, Catalan through its offline Conformer, Slovak
-  through its streaming Zipformer), and a
+  through TinyASR), and a
   Spanish → French request
   goes through translation and synthesis in the speak isolate.
 
@@ -98,7 +99,7 @@ VIRTUAL_ENV=.sdk/bench-venv uv pip install -r tool/bench/requirements.txt
 ```
 
 `noise_wer.py` (a denoiser or a level normalizer in front of the Slovak recognizer, on speech with
-noise) and `sk_punct_prep.py` with `punct_translate.dart` (what punctuation does to a translation)
+noise; the streaming one, `asr-sk`, which the catalog had until app 0.7.0) and `sk_punct_prep.py` with `punct_translate.dart` (what punctuation does to a translation)
 take the same FLEURS folder as `models/fleurs-sk` ([decision 0025](_agents/decisions/0025-slovak-and-catalan-without-training-what-worked.md));
 `noise_wer.py` also needs the denoisers of the sherpa-onnx `speech-enhancement-models` release in
 `models/denoise`.

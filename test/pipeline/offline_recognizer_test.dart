@@ -187,6 +187,17 @@ void main() {
     recognizer.setLanguage('anything');
   });
 
+  test('setLanguage tells the decoder, and only a language it has', () {
+    final told = <String>[];
+    final shared = OfflineBufferedRecognizer(
+      decoder,
+      languages: {'ru', 'uk'},
+      onLanguage: told.add,
+    )..setLanguage('uk');
+    expect(() => shared.setLanguage('en'), throwsArgumentError);
+    expect(told, ['uk']);
+  });
+
   test('free releases the decoder', () {
     recognizer.accept(_seconds(1));
     recognizer.free();

@@ -1,13 +1,10 @@
 # Workflow: add a language
 
 A language is offered only when it has a recognizer, a voice and translation models in both
-directions with English. The recognizer is a streaming transducer where one exists; otherwise an
-offline NeMo transducer serves the language (Catalan:
-[decision 0016](../decisions/0016-a-faster-recognizer-for-catalan.md)).
+directions with English.
 
-1. Find the packs: a streaming transducer in the sherpa-onnx `asr-models` release or, in the same
-   layout, on Hugging Face (pin the revision in the URL, as `asr-sk` does: decision 0014; compare it
-   with `tool/bench/asr_bench.py`), or an offline NeMo model exported with
+1. Find the packs: a recognizer of TinyASR (`AsrModel.tinyAsr`; pin the commit in the URL, decision 0060), a transducer in the sherpa-onnx `asr-models` release or, in the same
+   layout, on Hugging Face (pin the revision in the URL, a commit hash, not `main`), or an offline NeMo model exported with
    `tool/nemo/export_transducer.py` (NVIDIA's FastConformers: decisions 0032 and 0033); a Piper
    voice, exported with `tool/piper/export_voice.py` when sherpa-onnx's archive is an old
    Lessac-based version (decision 0026); and Opus-MT models to and from English. List each archive
@@ -30,8 +27,8 @@ offline NeMo transducer serves the language (Catalan:
    target-language token support that
    [decision 0013](../decisions/0013-chinese-and-russian-are-no-longer-offered.md) removed. Add the
    language to Nemotron's `languages` and `languageOptions` only if its prompt dictionary has it
-   and it makes fewer word errors than the language's own recognizer (Slovak and Russian do not:
-   decisions 0014 and 0033).
+   and it makes fewer word errors than the language's own recognizer (Slovak, Russian and Ukrainian do not:
+   decisions 0014, 0033 and 0060).
    A language may have a female voice, a male voice or both; with one, it speaks with that one
    whatever the setting says. Add the language's texts as a class of `AppStrings` in
    `lib/ui/strings/` (the panel hints and the whole interface; the tests in

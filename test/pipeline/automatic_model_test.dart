@@ -65,6 +65,7 @@ void main() {
           budgetBytes: budgets.listen,
           sherpaLibPath: _env['TRADAI_SHERPA_LIB'],
           ortLibPath: _env['TRADAI_ORT_LIB'],
+          tinyAsrLibPath: _env['TRADAI_TINYASR_LIB'],
         ),
       );
       addTearDown(worker.dispose);

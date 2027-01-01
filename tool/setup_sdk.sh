@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs the whole toolchain into the project's .sdk/ folder: Flutter, a JDK, the
-# Android SDK packages the build needs, the Dart packages and the Python environment
-# for tool/opus_mt. Parts already present are kept. Then: . tool/env.sh
+# Android SDK packages the build needs, TinyASR's library with the Rust that builds
+# it, the Dart packages and the Python environment for tool/opus_mt. Parts already present are kept. Then: . tool/env.sh
 #
 #   tool/setup_sdk.sh [--with-python]
 set -euo pipefail
@@ -45,6 +45,10 @@ fi
 echo "Installing Android SDK packages"
 yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "${ANDROID_PACKAGES[@]}" >/dev/null
+
+echo "Building TinyASR"
+"$root/tool/tinyasr/build.sh"
+"$root/tool/tinyasr/build.sh" --linux
 
 echo "Fetching Dart packages"
 flutter config --no-analytics >/dev/null

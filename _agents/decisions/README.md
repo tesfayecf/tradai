@@ -13,7 +13,7 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | --- | --- | --- | --- |
 | [0001](0001-context-system-agents-docs-and-prds.md) | One context system: `AGENTS.md`, `_agents/`, `DEVELOP.md`, `ARCHITECTURE.md` | Accepted | 2026-12-06 |
 | [0002](0002-flutter-for-android-and-ios.md) | Flutter for one Android and iOS code base | Accepted | 2026-12-06 |
-| [0003](0003-minimal-dependencies-own-platform-code.md) | Minimal dependencies; platform code is our own | Accepted | 2026-12-06 |
+| [0003](0003-minimal-dependencies-own-platform-code.md) | Minimal dependencies; platform code is our own | Superseded by 0061 | 2026-12-06 |
 | [0004](0004-android-first-ios-later.md) | Android first; iOS later | Accepted | 2026-12-06 |
 | [0005](0005-speech-models-and-tiers.md) | Speech models and device tiers | Accepted; languages superseded by 0013 | 2026-12-06 |
 | [0006](0006-opus-mt-onnx-through-our-own-ffi.md) | Translation with Opus-MT ONNX models through our own ONNX Runtime FFI | Accepted; decoder and pivot superseded by 0015 | 2026-12-06 |
@@ -69,3 +69,5 @@ documented" and the item is listed in [`../memory/open-questions.md`](../memory/
 | [0056](0056-a-spanish-recognizer-from-the-version-under-cc-by.md) | A Spanish recognizer from the version under CC BY 4.0 | Accepted | 2026-12-29 |
 | [0058](0058-the-icon-is-one-voice-across-the-line.md) | The icon is one voice across the line | Accepted | 2026-12-29 |
 | [0059](0059-models-loaded-before-the-first-tap-and-the-answer.md) | Models are loaded before the first tap, and the other person's recognizer before their turn | Accepted | 2026-12-30 |
+| [0060](0060-tinyasr-recognizes-ukrainian-russian-and-slovak.md) | TinyASR recognizes Ukrainian, Russian and Slovak | Accepted | 2026-12-31 |
+| [0061](0061-tinyasr-is-a-sixth-library.md) | TinyASR is a sixth library, built from its source | Accepted | 2026-12-31 |

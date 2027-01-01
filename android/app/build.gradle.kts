@@ -38,6 +38,18 @@ android {
     }
 }
 
+// TinyASR's library is built from source and not in git: an app without it installs, and then fails
+// to recognize Russian, Ukrainian and Slovak. So the build fails instead.
+tasks.named("preBuild") {
+    val libraries = listOf("arm64-v8a", "armeabi-v7a", "x86_64").map { file("src/main/jniLibs/$it/libtinyasr.so") }
+    doFirst {
+        val missing = libraries.filterNot { it.exists() }
+        if (missing.isNotEmpty()) {
+            throw GradleException("Missing: ${missing.joinToString()}. Run tool/tinyasr/build.sh first.")
+        }
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

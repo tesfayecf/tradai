@@ -25,12 +25,12 @@ phone finds out which of up to three languages is spoken and translates it into 
 
 - First version, Android only. Languages: English, Spanish, Catalan and Slovak, which must work
   reliably, plus French, German, Italian, Dutch, Russian and Ukrainian, which are nice to have
-  ([decision 0033](../decisions/0033-italian-dutch-russian-and-ukrainian.md): Dutch and Ukrainian
-  recognize less accurately). Every translation model is our own Opus-MT export; Catalan uses an offline recognizer
-  ([decision 0016](../decisions/0016-a-faster-recognizer-for-catalan.md)), Slovak a
-  streaming one ([decision 0014](../decisions/0014-a-streaming-recognizer-for-slovak.md)). English
-  uses the offline Parakeet and Catalan text is punctuated by a small model
-  ([decisions 0017 and 0018](../decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)). The voices are those whose whole licence chain allows commercial use
+  ([decision 0033](../decisions/0033-italian-dutch-russian-and-ukrainian.md): Dutch
+  recognizes less accurately). Every translation model is our own Opus-MT export; Catalan uses an offline recognizer
+  ([decision 0016](../decisions/0016-a-faster-recognizer-for-catalan.md)), Slovak, Russian and Ukrainian
+  TinyASR ([decision 0060](../decisions/0060-tinyasr-recognizes-ukrainian-russian-and-slovak.md)).
+  English uses the offline Parakeet ([decision 0017](../decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)). Catalan text is punctuated by a small model
+  ([decision 0018](../decisions/0018-punctuation-for-catalan.md)). The voices are those whose whole licence chain allows commercial use
   ([decision 0026](../decisions/0026-voices-whose-whole-licence-chain-allows-commercial-use.md)). Chinese was
   dropped ([decision 0013](../decisions/0013-chinese-and-russian-are-no-longer-offered.md));
   Russian came back with a tiny single-target model (decision 0033).

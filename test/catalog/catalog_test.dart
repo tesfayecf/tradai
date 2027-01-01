@@ -149,7 +149,7 @@ void main() {
     test('Catalan and Slovak have their own recognizers', () {
       for (final (code, native, asr) in [
         ('ca', 'Català', catalanAsrPackId),
-        ('sk', 'Slovenčina', 'asr-sk'),
+        ('sk', 'Slovenčina', slovakAsrPackId),
       ]) {
         final language = Catalog.language(code);
         expect(language.nativeName, native);
@@ -230,7 +230,7 @@ void main() {
       );
     });
 
-    test('English uses the offline Parakeet, Slovak streams', () {
+    test('English uses the offline Parakeet', () {
       final english = Catalog.recognizers[englishAsrPackId]!;
       expect(english.kind, AsrKind.offlineNemoTransducer);
       expect(english.languages, {'en'});
@@ -253,10 +253,62 @@ void main() {
         Catalog.recognizerFor('en', useNemotron: false).packId,
         englishAsrPackId,
       );
+    });
+
+    test('Russian, Ukrainian and Slovak use TinyASR (decision 0060)', () {
+      const ids = {
+        'ru': russianUkrainianAsrPackId,
+        'uk': russianUkrainianAsrPackId,
+        'sk': slovakAsrPackId,
+      };
+      for (final MapEntry(key: code, value: id) in ids.entries) {
+        expect(Catalog.language(code).asrPackId, id);
+        final model = Catalog.recognizerFor(code, useNemotron: false);
+        expect(model.packId, id);
+        expect(model.kind, AsrKind.tinyAsr);
+        expect(model.languages, contains(code));
+        expect(model.windowed, isTrue);
+        expect(model.files, [model.encoder, model.detector]);
+        final pack = Catalog.pack(id);
+        expect(pack.kind, PackKind.asr);
+        expect(pack.highTierOnly, isFalse);
+        expect(pack.licence, contains('Apache-2.0'));
+        expect(pack.licence, contains('CC BY 3.0'));
+        expect(pack.downloadBytes, lessThan(45 * 1000 * 1000));
+        // The model is unpacked in memory: more than its file.
+        expect(pack.memoryBytes, greaterThan(pack.downloadBytes));
+        expect([
+          for (final s in pack.sources) (s as FileSource).path,
+        ], model.files);
+      }
+      // The models are for the commit whose source is built.
+      final build = File('tool/tinyasr/build.sh').readAsStringSync();
+      final commit = RegExp(
+        '^COMMIT=(.+)\$',
+        multiLine: true,
+      ).firstMatch(build)!.group(1)!;
+      for (final id in ids.values.toSet()) {
+        for (final source in Catalog.pack(id).sources) {
+          expect(
+            source.url,
+            startsWith(
+              'https://raw.githubusercontent.com/dkaraush/tinyasr/$commit/',
+            ),
+          );
+        }
+      }
+      // One model for both languages: downloaded and loaded once.
       expect(
-        Catalog.recognizerFor('sk', useNemotron: false).kind,
-        AsrKind.streamingTransducer,
+        Catalog.requiredPacks(
+          'ru',
+          'uk',
+          useNemotron: false,
+        ).where((p) => p.kind == PackKind.asr).map((p) => p.id),
+        [russianUkrainianAsrPackId],
       );
+      for (final gone in ['asr-ru', 'asr-uk-3', 'asr-sk']) {
+        expect(Catalog.packs, isNot(contains(gone)));
+      }
     });
 
     test('Spanish, French and German use NVIDIA\'s FastConformer offline '
@@ -308,14 +360,11 @@ void main() {
       }
     });
 
-    test('Italian, Dutch, Russian and Ukrainian use NVIDIA\'s FastConformer, '
-        'exported by this project (decision 0033)', () {
-      expect(fastConformerLanguages, ['de', 'es', 'it', 'nl', 'ru', 'uk']);
+    test('German, Spanish, Italian and Dutch use NVIDIA\'s FastConformer, exported '
+        'and trained further by this project (decision 0044)', () {
+      expect(fastConformerLanguages, ['de', 'es', 'it', 'nl']);
       for (final code in fastConformerLanguages) {
-        // Italian, Dutch and Ukrainian: twice (decisions 0041 and 0044).
-        final round = {'de': 3, 'es': 3, 'it': 3, 'nl': 3, 'uk': 3}[code];
-        final retrained = round != null;
-        final id = retrained ? 'asr-$code-$round' : 'asr-$code';
+        final id = 'asr-$code-3';
         expect(fastConformerPackId(code), id);
         expect(Catalog.language(code).asrPackId, id);
         final model = Catalog.recognizerFor(code, useNemotron: false);
@@ -331,22 +380,14 @@ void main() {
         expect([
           for (final s in pack.sources) (s as FileSource).path,
         ], model.files);
-        // All but Russian were trained further (decision 0041): their old
-        // packs are gone, and the licence names what they were trained on.
-        expect(pack.licence.contains('trained further on FLEURS'), retrained);
-        if (retrained) {
-          expect(Catalog.packs, isNot(contains('asr-$code')));
-          // The files of a round have the sizes of the last one's: only a new
-          // id makes a phone download them.
-          expect(Catalog.packs, isNot(contains('asr-$code-${round - 1}')));
-        }
+        expect(pack.licence, contains('trained further on FLEURS'));
+        // The files of a round have the sizes of the last one's: only a new
+        // id makes a phone download them.
+        expect(Catalog.packs, isNot(contains('asr-$code')));
+        expect(Catalog.packs, isNot(contains('asr-$code-2')));
         for (final source in pack.sources) {
           final path = (source as FileSource).path;
-          final release = code == 'de' || code == 'es'
-              ? 'asr-7'
-              : retrained
-              ? 'asr-6'
-              : 'asr-3';
+          final release = code == 'it' || code == 'nl' ? 'asr-6' : 'asr-7';
           expect(
             source.url,
             'https://github.com/tesfayecf/tradai/releases/download/$release/'
@@ -366,7 +407,7 @@ void main() {
     test('only the offline recognizers have a caption share, and all but '
         'Catalan decode in windows', () {
       for (final model in Catalog.recognizers.values) {
-        if (model.kind == AsrKind.offlineNemoTransducer) {
+        if (model.kind != AsrKind.streamingTransducer) {
           expect(model.captionShare, isNotNull, reason: model.packId);
           expect(model.captionShare, inExclusiveRange(0, 1));
         } else {
@@ -382,6 +423,8 @@ void main() {
         frenchAsrPackId,
         germanAsrPackId,
         for (final code in fastConformerLanguages) fastConformerPackId(code),
+        russianUkrainianAsrPackId,
+        slovakAsrPackId,
       ]) {
         expect(Catalog.recognizers[id]!.windowed, isTrue, reason: id);
       }
@@ -407,23 +450,25 @@ void main() {
       }
     });
 
-    test('Slovak always uses its own Zipformer, even with Nemotron on', () {
+    test('Slovak, Russian and Ukrainian never use Nemotron, even when it '
+        'is on', () {
       for (final nemotron in [false, true]) {
-        final model = Catalog.recognizerFor('sk', useNemotron: nemotron);
-        expect(model.packId, 'asr-sk');
-        expect(model.kind, AsrKind.streamingTransducer);
-        expect(model.isMultilingual, isFalse);
+        for (final (code, id) in [
+          ('sk', slovakAsrPackId),
+          ('ru', russianUkrainianAsrPackId),
+          ('uk', russianUkrainianAsrPackId),
+        ]) {
+          expect(Catalog.recognizerFor(code, useNemotron: nemotron).packId, id);
+        }
       }
       expect(
         Catalog.recognizers[nemotronPackId]!.languages,
         isNot(contains('sk')),
       );
-      // Nor Russian, whose FastConformer makes fewer errors (decision 0033).
-      expect(Catalog.recognizerFor('ru', useNemotron: true).packId, 'asr-ru');
     });
 
     test('Nemotron still serves the languages with their own recognizers', () {
-      for (final code in ['en', 'es', 'fr', 'de', 'it', 'nl', 'uk']) {
+      for (final code in ['en', 'es', 'fr', 'de', 'it', 'nl']) {
         expect(
           Catalog.recognizerFor(code, useNemotron: true).packId,
           nemotronPackId,
@@ -477,7 +522,7 @@ void main() {
           vadPackId,
           catalanAsrPackId,
           punctuationPackId,
-          'asr-sk',
+          slovakAsrPackId,
           'voice-ca-3',
           'voice-sk-2',
           'mt-ca-en',
@@ -498,7 +543,7 @@ void main() {
         ).map((p) => p.id);
         expect(ids.where((id) => id.startsWith('asr-')), [
           catalanAsrPackId,
-          'asr-sk',
+          slovakAsrPackId,
         ]);
       },
     );
@@ -637,26 +682,6 @@ void main() {
         Catalog.pack('mt-en-uk').licence,
         allOf(contains('Apache-2.0'), contains('opus-mt-tc-big-en-zle')),
       );
-    });
-
-    test('the Slovak recognizer comes from a fixed Hugging Face revision', () {
-      final pack = Catalog.pack('asr-sk');
-      final model = Catalog.recognizers['asr-sk']!;
-      expect(pack.kind, PackKind.asr);
-      expect(pack.highTierOnly, isFalse);
-      expect([
-        for (final s in pack.sources) (s as FileSource).path,
-      ], model.files);
-      for (final source in pack.sources) {
-        expect(
-          source.url,
-          'https://huggingface.co/neurlang/zipformer2-66m-streaming-sk/'
-          'resolve/724357ffb7c7fa1c7137ac05b5fb3699b175c71a/sherpa-onnx/'
-          '${(source as FileSource).path}',
-        );
-      }
-      expect(pack.memoryBytes, 70478964 + 1044051 + 766711);
-      expect(pack.licence, contains('CC BY 4.0'));
     });
 
     test('every pack referenced by a model exists', () {
@@ -859,8 +884,8 @@ void main() {
         'https://huggingface.co/Helsinki-NLP/opus-mt-uk-en',
       );
       expect(
-        source('asr-uk-3'),
-        'https://huggingface.co/nvidia/stt_ua_fastconformer_hybrid_large_pc',
+        source(russianUkrainianAsrPackId),
+        'https://github.com/dkaraush/tinyasr',
       );
     });
 
