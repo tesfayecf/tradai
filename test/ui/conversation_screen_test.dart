@@ -223,6 +223,22 @@ void main() {
     expect(services.controller.phase, ConversationPhase.idle);
   });
 
+  testWidgets('the mute button does not push the language aside', (
+    tester,
+  ) async {
+    // Without the packs the language is above the notice, beside the button.
+    await setUpServices(tester, installed: false);
+    await pumpScreen(tester);
+
+    for (final name in ['Español', 'English']) {
+      final pill = find.ancestor(
+        of: find.text(name),
+        matching: find.byType(InkWell),
+      );
+      expect(tester.getCenter(pill).dx, moreOrLessEquals(180), reason: name);
+    }
+  });
+
   testWidgets('the language pill opens the choice in place of the turns', (
     tester,
   ) async {
