@@ -8,7 +8,8 @@
 // A digest is never typed by hand or guessed. It comes from what the
 // publisher says of the published file (the `digest` of a GitHub release
 // asset, the SHA-256 of a large file on Hugging Face); where neither says
-// one, from the bytes the exact URL serves. For a release that is not
+// one, or for a file in a repository at a fixed commit, from the bytes the
+// exact URL serves. For a release that is not
 // published yet, `--staged models/release/asr-6.sha256` takes the
 // `sha256sum` list of the files about to be uploaded; run `--check` once it is
 // published. Only the names of our own releases go out, without a login.
@@ -159,7 +160,22 @@ Future<Map<String, ({int bytes, String? sha256})>?> _published(
         ),
     };
   }
-  throw FormatException('Neither a GitHub release nor Hugging Face: $base');
+  final source = RegExp(
+    r'^https://raw\.githubusercontent\.com/([^/]+/[^/]+)/([0-9a-f]{40})/(.+)$',
+  ).firstMatch(base);
+  if (source != null) {
+    final files = await _json(
+      'https://api.github.com/repos/${source[1]}/contents/${source[3]}'
+      '?ref=${source[2]}',
+    ) as List?;
+    if (files == null) return null;
+    // GitHub gives a hash of its own kind: the SHA-256 is computed.
+    return {
+      for (final file in files.cast<Map>())
+        file['name'] as String: (bytes: file['size'] as int, sha256: null),
+    };
+  }
+  throw FormatException('No known publisher: $base');
 }
 
 Future<Object?> _json(String url) async {

@@ -47,11 +47,17 @@ String? languageOfPack(ModelPack pack) {
 TranslationModel _translation(String packId) =>
     Catalog.translations.values.firstWhere((m) => m.packId == packId);
 
-/// What [pack] does, such as "Listening" or "Spanish → English".
+/// What [pack] does, such as "Listening" or "Spanish → English". A recognizer
+/// shared by two or three languages (decision 0060) stands under none of them,
+/// so its name says which.
 String packName(AppStrings strings, ModelPack pack) {
   switch (pack.kind) {
     case PackKind.asr:
-      return strings.packListening;
+      final languages = Catalog.recognizers[pack.id]!.languages;
+      return languages.length == 1 || languages.length > 3
+          ? strings.packListening
+          : '${strings.packListening}: '
+                '${languages.map((l) => languageTitle(strings, l)).join(', ')}';
     case PackKind.voice:
       final language = Catalog.language(Catalog.voices[pack.id]!.language);
       final female = language.femaleVoicePackId == pack.id;

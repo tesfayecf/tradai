@@ -123,11 +123,11 @@ void main() {
       }
     });
 
-    test('keeps three recognizers on the high tier only', () {
+    test('keeps three of NVIDIA\'s recognizers on the high tier only', () {
       const mappings = [
-        LanguageMapping('es', 'en'),
-        LanguageMapping('en', 'es'),
-        LanguageMapping('fr', 'en'),
+        LanguageMapping('es', 'de'),
+        LanguageMapping('de', 'es'),
+        LanguageMapping('fr', 'de'),
       ];
       final need = Catalog.automaticListenNeed(mappings, useNemotron: false);
       int listen(DeviceTier tier) =>
@@ -170,6 +170,21 @@ void main() {
         expect(p.speak, greaterThanOrEqualTo(need.speak), reason: '$a $b');
         expect(p.listen + p.speak, standard.budgetBytes);
       }
+    });
+
+    test('has room for three recognizers in most sets with a smaller one '
+        '(decision 0060)', () {
+      const mappings = [
+        LanguageMapping('es', 'en'),
+        LanguageMapping('en', 'es'),
+        LanguageMapping('uk', 'en'),
+      ];
+      expect(
+        standard.automaticBudgets(mappings, useNemotron: false).listen,
+        greaterThanOrEqualTo(
+          Catalog.automaticListenNeed(mappings, useNemotron: false),
+        ),
+      );
     });
 
     test('keeps both recognizers loaded when the speak side can hold its '

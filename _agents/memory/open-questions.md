@@ -76,11 +76,14 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   English–German too. A short turn ("Sí.") can end before the load does. The 520 MiB figure was
   never measured on a phone; 526 MiB would keep English–Spanish whole. Measure the memory of the
   app on a 4 GB phone with the pair loaded before raising it.
-- **Training data of the Slovak recognizer, unverified (2026-12-12).** The owner accepted a
-  publisher's model licence as enough ([decision 0031](../decisions/0031-a-publishers-model-licence-is-enough.md)),
-  but the licence of the scraped Greenie audiobooks is still not stated, the variant of the TEDxSK
-  licence is not given, and nobody has asked the author of the Slovak model. No legal review of the
+- **Training data of TinyASR (2026-12-31).** Its author names YODAS v3 (CC BY 3.0) as the main source, not the others. The owner accepted a
+  publisher's model licence as enough ([decision 0031](../decisions/0031-a-publishers-model-licence-is-enough.md)). No legal review of the
   models was decided before a first paid release.
+- **Copies of TinyASR's files (2026-12-31).** The app downloads them from its author's repository ([decision 0060](../decisions/0060-tinyasr-recognizes-ukrainian-russian-and-slovak.md)). Publishing them in a release of
+  ours, with a `NOTICE.md`, would keep the languages if it goes away; it needs the owner.
+- **English, Dutch and Italian have recognizers that are better but for a flaw (2026-12-31).** Peel Listen 1 drops words of speakers with a foreign accent, TinyASR's Dutch is worse on parliament speech
+  and among loud people, its Italian on short speech; all win on most other recordings ([decision 0060](../decisions/0060-tinyasr-recognizes-ukrainian-russian-and-slovak.md)). The owner may weigh them differently; a newer version of either is worth the same tests.
+- **TinyASR's empty answers (2026-12-31).** A voice detector of its own looks for speech first, and a few short or loud-background clips come back empty ([decision 0060](../decisions/0060-tinyasr-recognizes-ukrainian-russian-and-slovak.md)). Not tried: other thresholds.
 - **Licence files in our own releases: uploaded (2026-12-12).** The licence text and a `NOTICE.md`
   are attached to `models-2`, `asr-1` and `punct-1` (`tool/upload_release_licences.sh`; DEVELOP.md,
   "Licence files of our releases"). Future releases must carry them too.
@@ -228,8 +231,8 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   the default network, the whole process is bound to Wi-Fi, so a download started then goes through
   Wi-Fi, and fails if that network has no internet.
 
-- **Slovak recognizer on a phone (2026-12-07).** The streaming Zipformer was measured on FLEURS
-  recordings on the development machine, not with a phone's microphone or on an ARM CPU.
+- **TinyASR on a phone (2026-12-31).** Its time was measured on x86 only, where it takes about twice the processor time of the FastConformers and seven times that of the old Slovak recognizer
+  ([decision 0060](../decisions/0060-tinyasr-recognizes-ukrainian-russian-and-slovak.md)); the library was built for the three processors but not run on ARM.
 
 - **Behaviour on a physical phone (2026-12-06, updated 2026-12-14).** The owner ran the app on
   their own 4 GB phone and it works correctly (2026-12-14, roadmap step 4); no figures were
@@ -283,11 +286,11 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
   The other languages' recognizers were not measured with and without restoration (the
   FastConformers write punctuation themselves); the model's languages include Spanish, French, Italian, Portuguese, Romanian and
   Catalan, not Slovak.
-- **Dutch and Ukrainian recognize less accurately (2026-12-12, improved 2026-12-25).** Trained further
-  ([decision 0041](../decisions/0041-dutch-ukrainian-and-italian-recognizers-trained-further.md)), they make 17.7 and
-  22.3 % word errors on FLEURS through the pipeline, against 6 to 13 % for the other languages. Most of the gain
-  is on speech like the training data; on parliament speech Dutch gained 0.5 points. Everyday conversation is not
-  measured, and Ukrainian lost 0.9 points on Common Voice. A larger teacher for pseudo-labels was not tried.
+- **Dutch recognizes less accurately (2026-12-12, improved 2026-12-25).** Trained further
+  ([decision 0041](../decisions/0041-dutch-ukrainian-and-italian-recognizers-trained-further.md)), it makes 17.7 % word
+  errors on FLEURS through the pipeline, against 6 to 13 % for the other languages. Most of the gain
+  is on speech like the training data; on parliament speech it gained 0.5 points. Everyday conversation is not
+  measured. A larger teacher for pseudo-labels was not tried.
 - **People talking nearby are written down (2026-12-26).** In the app's pipeline (`tool/bench/conditions_kaggle.py`, 200 FLEURS clips a
   condition, word errors in %), four people talking 10 dB below the speaker cost every recognizer far more than street noise or a quiet voice:
 
@@ -306,19 +309,13 @@ work is deferred, or when you find debt. Remove an entry when it is resolved.
 
   `asr-nl-2`, released with app 0.6.0, was worse among people than the model it replaced (+17.4 points), and `asr-it-2` slightly (+5.4). Trained
   with people talking behind the speaker, Dutch, Ukrainian, Italian and German got far better, and Spanish better ([decision 0044](../decisions/0044-recognizers-trained-with-people-talking-behind.md)); the other
-  recognizers have not had that training yet.
+  recognizers have not had that training yet. Ukrainian, Russian and Slovak have used TinyASR since; its figures, on the first 100 of these clips, are in [decision 0060](../decisions/0060-tinyasr-recognizes-ukrainian-russian-and-slovak.md).
 - **The tiny models lose accented capitals (2026-12-27).** Their word lists have no piece for most of them, nor for "€": English → Spanish lacks
   Á, É, Í, Ó, Ú and Ñ, those to Catalan À, È, Í, Ò, Ú and Ç, and French, Italian, Dutch and Russian some too. The model answers with the unknown
   word, which the app drops: "África" can come out as "frica" (5 of the 1,012 FLORES sentences from English to Spanish, 5 to Catalan, about 14 from Spanish to
   Catalan). The Catalan models often spell the letter in byte codes instead, which the app now reads
   ([decision 0054](../decisions/0054-every-model-gets-a-written-sentence.md)). Not tried: forbidding the unknown word in the decoder, as Marian itself
   does by default, or sentences with such letters when a tiny model is trained further.
-- **The Slovak recognizer makes up figures when people talk behind the speaker (2026-12-27).** 8 and 10 of 200 clips at 10 and 5 dB had a figure
-  nobody said ("Každý rok napríklad 4."), 0 of 1,000 clean, quiet, noisy or single-word clips and none of 19 noises. It is also the only recognizer that writes figures at all.
-- **Slovak needs another kind of recognizer (2026-12-27).** The streaming one writes down people nearby more than those that hear the whole
-  utterance (38 % word errors at −10 dB). A small FastConformer taught Slovak from NVIDIA's Croatian one, 6 hours on a T4 with 88 hours of
-  speech (`tool/nemo/slovak_train_kaggle.py`), makes 19.9 % on FLEURS and 15.9 % on VoxPopuli, against 10.2 and 9.2 % for today's: not used.
-  Its loss was still falling. A good teacher exists, `kinit/parakeet-tdt-0.6b-v3-sk` (CC BY 4.0): 6.3 and 7.4 %.
 - **English → Ukrainian writes "??" now and then (2026-12-26).** Trained further
   ([decision 0042](../decisions/0042-translation-models-trained-further.md)), it no longer answers in Russian (a detector flagged 48 of 1,292
   everyday sentences before, 2 now, both false alarms), but in 2 of 1,012 written sentences it writes "??" for a dash or a quotation

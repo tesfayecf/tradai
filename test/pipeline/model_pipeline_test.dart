@@ -7,6 +7,7 @@
 //   TRADAI_ESPEAK_DATA     the espeak-ng-data folder
 //   TRADAI_ORT_LIB         the libonnxruntime.so file (use the one that sits
 //                          next to the sherpa-onnx library)
+//   TRADAI_TINYASR_LIB     the libtinyasr.so file (tool/tinyasr/build.sh --linux)
 //   TRADAI_PACKS_ROOT      folder with the installed packs
 // A path to a library file is accepted where a folder is expected.
 import 'dart:async';
@@ -31,6 +32,7 @@ const _variables = [
   'TRADAI_PHONEMIZE_LIB',
   'TRADAI_ESPEAK_DATA',
   'TRADAI_ORT_LIB',
+  'TRADAI_TINYASR_LIB',
   'TRADAI_PACKS_ROOT',
 ];
 
@@ -247,6 +249,7 @@ void main() {
       asrModel,
       _packDir(asrModel.packId),
       language: language,
+      tinyAsrLibPath: _env('TRADAI_TINYASR_LIB'),
     );
     try {
       // The app's pre-roll: the detector reports speech a few tenths of a
@@ -376,7 +379,7 @@ void main() {
         roundTrip(
           language: 'ru',
           text: 'Где находится железнодорожный вокзал?',
-          asrModel: Catalog.recognizers['asr-ru']!,
+          asrModel: Catalog.recognizers[russianUkrainianAsrPackId]!,
           expected: ['вокзал'],
         );
       },
@@ -390,7 +393,7 @@ void main() {
         roundTrip(
           language: 'uk',
           text: 'Де знаходиться залізничний вокзал?',
-          asrModel: Catalog.recognizers['asr-uk-3']!,
+          asrModel: Catalog.recognizers[russianUkrainianAsrPackId]!,
           // The Ukrainian voice is the hardest to understand (decision 0033):
           // the last word comes back as "вокзо" or "вобзол" from run to run.
           expected: ['залізничн'],
@@ -632,11 +635,12 @@ void main() {
           catalanAsrPackId,
           punctuationPackId,
           englishAsrPackId,
-          'asr-sk',
+          slovakAsrPackId,
         ]);
         final spoken = _speak('ca', sentences['ca']!.$1, take: catalanTake++);
         final worker = await ListenWorker.spawn(
           ListenConfig(
+            tinyAsrLibPath: _env('TRADAI_TINYASR_LIB'),
             packsDir: _env('TRADAI_PACKS_ROOT')!,
             // The standard-tier listen budget (45 % of 520 MB).
             budgetBytes: 234 * 1000 * 1000,
@@ -690,6 +694,63 @@ void main() {
       timeout: const Timeout(Duration(minutes: 5)),
     );
   });
+
+  test(
+    'Russian and Ukrainian share a model, and loading one ahead does not '
+    'change who is listened to',
+    () async {
+      _requirePacks([vadPackId, russianUkrainianAsrPackId]);
+      final spoken = _speak('uk', 'Де знаходиться залізничний вокзал?');
+      final worker = await ListenWorker.spawn(
+        ListenConfig(
+          packsDir: _env('TRADAI_PACKS_ROOT')!,
+          budgetBytes: 234 * 1000 * 1000,
+          sherpaLibPath: _folderOf(_env('TRADAI_SHERPA_LIB')!),
+          tinyAsrLibPath: _env('TRADAI_TINYASR_LIB'),
+        ),
+      );
+      final events = <ListenEvent>[];
+      final subscription = worker.events.listen(events.add);
+      Future<ListenFinal> hear() async {
+        events.clear();
+        for (final frame in _frames(spoken.audio)) {
+          worker.feed(frame);
+        }
+        worker.flush();
+        for (
+          var i = 0;
+          i < 600 && events.whereType<ListenFinal>().isEmpty;
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+        return events.whereType<ListenFinal>().single;
+      }
+
+      try {
+        await worker.setLanguage('uk');
+        final before = await hear();
+        await worker.loadAhead(['ru']);
+        final after = await hear();
+        _report('uk: "${before.text}", after loading ru: "${after.text}"');
+        expect(before.language, 'uk');
+        // Ukrainian letters and words, not what a Russian ear makes of them.
+        expect(before.text.toLowerCase(), contains('залізничн'));
+        expect(after.text, before.text);
+        // And the same model does listen to Russian when it is asked to.
+        await worker.setLanguage('ru');
+        final russian = await hear();
+        _report('the same audio as Russian: "${russian.text}"');
+        expect(russian.text, isNot(before.text));
+        expect(events.whereType<ListenError>(), isEmpty, reason: '$events');
+      } finally {
+        await subscription.cancel();
+        await worker.dispose();
+      }
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 
   test(
     'SpeakWorker translates es to fr through English and speaks',
@@ -945,6 +1006,7 @@ void main() {
       ]);
       final spoken = _speak('en', 'Good morning, where is the train station?');
       final config = ListenConfig(
+        tinyAsrLibPath: _env('TRADAI_TINYASR_LIB'),
         packsDir: _env('TRADAI_PACKS_ROOT')!,
         budgetBytes: 400 * 1024 * 1024,
         sherpaLibPath: _folderOf(_env('TRADAI_SHERPA_LIB')!),
@@ -1000,6 +1062,7 @@ void main() {
       final spoken = _speak('en', 'Good morning, where is the train station?');
       final worker = await ListenWorker.spawn(
         ListenConfig(
+          tinyAsrLibPath: _env('TRADAI_TINYASR_LIB'),
           packsDir: _env('TRADAI_PACKS_ROOT')!,
           budgetBytes: 400 * 1024 * 1024,
           sherpaLibPath: _folderOf(_env('TRADAI_SHERPA_LIB')!),

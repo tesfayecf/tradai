@@ -9,8 +9,10 @@ import 'package:flutter/services.dart';
 
 import '../catalog/catalog.dart';
 import 'sherpa_onnx_notices.dart';
+import 'tinyasr_notices.dart';
 
 export 'sherpa_onnx_notices.dart' show sherpaOnnxPackageName;
+export 'tinyasr_notices.dart' show tinyAsrPackageName;
 
 /// Where the source code of every released version is: each release's tag
 /// holds the source of its build (GPL-3.0, section 6).
@@ -64,7 +66,7 @@ const modelsPackageName = 'Language models';
 /// The entries for the licences screen that need no file: one per model pack
 /// (title, licence, source), one with the address of each licence the packs
 /// name, the notice of ONNX Runtime itself, and the notices of the code
-/// sherpa-onnx links statically.
+/// sherpa-onnx links statically and of TinyASR.
 List<LicenseEntry> appLicenceEntries() => [
   for (final pack in Catalog.packs.values)
     LicenseEntryWithLineBreaks([
@@ -80,6 +82,8 @@ List<LicenseEntry> appLicenceEntries() => [
   const LicenseEntryWithLineBreaks([onnxRuntimePackageName], onnxRuntimeNotice),
   for (final notice in sherpaOnnxNotices)
     LicenseEntryWithLineBreaks([sherpaOnnxPackageName], notice),
+  for (final notice in tinyAsrNotices)
+    LicenseEntryWithLineBreaks([tinyAsrPackageName], notice),
 ];
 
 /// One entry for each component in the third-party notices of ONNX Runtime

@@ -6,7 +6,7 @@ Current as of 2026-12-06. Commands are in [`DEVELOP.md`](../../DEVELOP.md).
 
 - Dart 3.14 / Flutter 3.50.2, `flutter_lints`, `dart format` (80 columns).
 - State with `ChangeNotifier` and `ListenableBuilder`; no state-management package
-  ([decision 0003](../decisions/0003-minimal-dependencies-own-platform-code.md)).
+  ([decision 0061](../decisions/0061-tinyasr-is-a-sixth-library.md)).
 - Heavy work (models) never runs on the main isolate. Isolate messages are plain Dart objects of
   classes defined next to the worker.
 - Native memory from `package:ffi` is freed in `finally` blocks; every model wrapper has `dispose()`.

@@ -10,7 +10,7 @@ iOS can follow ([decision 0004](_agents/decisions/0004-android-first-ios-later.m
 A cascade of small specialist models, one stage after another:
 
 ```
-mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer and Conformer, streaming Zipformer / Nemotron)
+mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline: TinyASR, FastConformer, Conformer; or streaming Nemotron)
         ▲                                            │ partial text ─► live caption
         │ muted while speaking                       ▼ final text at end of utterance
                                                      (Catalan: + punctuation and capitals)
@@ -23,31 +23,32 @@ mic (16 kHz mono float) ─► VAD (Silero) ─► ASR (offline FastConformer an
   [decision 0036](_agents/decisions/0036-a-second-of-audio-before-speech-measured-on-whole-test-sets.md)) and when the utterance
   ends (0.8 s of silence by default; 0.5 or 1.3 s in the settings). A streaming recognizer then gets 0.8 s of silence padding (1.1 s with the
   0.5 s pause) so the last syllables are decoded, and a fresh stream is created for the next utterance.
-- **Speech recognition:** English, Spanish, French, German, Italian, Dutch, Russian and Ukrainian use
-  offline NeMo FastConformer transducers of about 110 M parameters, which write capitals and
-  punctuation: Parakeet-TDT 110M for English
-  ([decision 0017](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)) and
-  NVIDIA's `stt_<language>_fastconformer_hybrid_large_pc` for the others, of which only the
-  transducer branch is used ([decisions 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)
-  and [0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md)).
-  They run through the same buffered path as Catalan. Their weights are 8-bit; in the encoders of
-  English, French, Dutch and Catalan the depthwise convolutions stay in float, which removes up to
-  1.7 points of word errors and decodes faster
-  ([decision 0035](_agents/decisions/0035-quality-over-speed-for-recognizers-and-translation.md)). Streaming transducers (sherpa-onnx
-  `OnlineRecognizer`) are decoded with `modified_beam_search` (8 active paths; Nemotron, which the
-  beam hurt, uses greedy search). On devices with at least 6 GB of RAM, the multilingual Nemotron 3.5 streaming model can
-  replace them (not for Catalan, which Nemotron lacks, nor Slovak and Russian, where it is less accurate); the language is set per stream with the
-  `language` option ([decision 0005](_agents/decisions/0005-speech-models-and-tiers.md)).
-  Slovak has its own streaming Zipformer2 from Hugging Face
-  ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
+- **Speech recognition:** every recognizer but Nemotron is offline and hears a whole buffer at a time:
+  - **Russian, Ukrainian and Slovak** use TinyASR ([decision 0060](_agents/decisions/0060-tinyasr-recognizes-ukrainian-russian-and-slovak.md)), models of about 55 MB in memory that run in
+    the library of the same name (`TinyAsrModel`, `lib/core/tinyasr/`; `TinyAsrDecoder`). Russian and Ukrainian share one model, told the language of
+    each utterance. A pack holds the published `.gz` files, which are unpacked into native memory when the model loads. TinyASR looks for speech with a detector
+    of its own and may answer with nothing.
+  - **English, Spanish, French, German, Italian and Dutch** use offline NeMo FastConformer transducers of about 110 M parameters, which
+    write capitals and punctuation: Parakeet-TDT 110M for English
+    ([decision 0017](_agents/decisions/0017-quality-pass-recognizers-voices-and-memory-plan.md)) and NVIDIA's
+    `stt_<language>_fastconformer_hybrid_large_pc` for the others, of which only the transducer branch is used
+    ([decisions 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)
+    and [0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md)). Their weights are 8-bit; in the encoders of
+    English, French, Dutch and Catalan the depthwise convolutions stay in float, which removes up to
+    1.7 points of word errors and decodes faster
+    ([decision 0035](_agents/decisions/0035-quality-over-speed-for-recognizers-and-translation.md)).
+  - **Nemotron 3.5**, a streaming multilingual model (sherpa-onnx `OnlineRecognizer`, greedy search, as a beam hurt it), can replace them on devices
+    with at least 6 GB of RAM (not for Catalan, which it lacks, nor Slovak, Russian and Ukrainian, where it is less accurate); the language is
+    set per stream with the `language` option ([decision 0005](_agents/decisions/0005-speech-models-and-tiers.md)).
+
   Catalan uses an **offline** NeMo Conformer-Transducer (`OfflineRecognizer`, model type
   `nemo_transducer`, [decision 0016](_agents/decisions/0016-a-faster-recognizer-for-catalan.md)): `OfflineBufferedRecognizer` implements the same `StreamingRecognizer`
   interface by buffering the utterance's audio, re-decoding the buffer for a live caption at
   most once per 0.75 s of new audio and only while captions have taken less than a share of the time
-  heard so far (a sixth for the FastConformers, a tenth for Catalan), and decoding it
-  once more at the end (or earlier, see below). The FastConformers decode an
-  utterance longer than 8 s in windows (English loses no words with them, the others a few tenths of a
-  point, Catalan too many to use them): the tokens with 4 s of audio after them are committed, the
+  heard so far (a sixth, for Catalan a tenth), and decoding it
+  once more at the end (or earlier, see below). All but Catalan decode an
+  utterance longer than 8 s in windows (English loses no words with them, the other FastConformers a few tenths of a
+  point, Catalan too much to use them): the tokens with 4 s of audio after them are committed, the
   buffer is cut 3 s before the first token that is not, and later decodes cover only that window;
   on a device that decodes such a window in more than 1.2 s (the 0.6 s the pause leaves and 0.6 s
   after it), the three numbers shrink in proportion, to half at the most
@@ -231,7 +232,7 @@ caches, and a recognizer that does not fit is loaded when its language is spoken
 | Android `AudioRoutes` (Kotlin) | Whether headphones are connected; stops the clip when they go away |
 | Android `AudioFocus`, `MemoryWatch`, `MicPermission` (Kotlin) | Who has the phone's sound; whether memory runs low; whether the microphone was refused for good, and the way to the phone's settings |
 | Main isolate (Dart) | UI, `ConversationController`, `LinkService` and its sockets, the platform bridge, downloads, espeak-ng data extraction |
-| Listen isolate (Dart) | VAD + ASR, streaming or offline (sherpa-onnx); language identification in the automatic mode (ONNX Runtime via FFI) |
+| Listen isolate (Dart) | VAD + ASR, streaming or offline (sherpa-onnx, TinyASR via FFI); language identification in the automatic mode (ONNX Runtime via FFI) |
 | Speak isolate (Dart) | Translation (ONNX Runtime via FFI) + phonemizer + TTS (sherpa-onnx) |
 
 The isolates talk through `SendPort` messages (one channel per stage). Audio frames go
@@ -258,21 +259,20 @@ larger direction always fits, even when that takes the listen isolate below its 
 direction that did not fit would load its models for every sentence
 ([decision 0035](_agents/decisions/0035-quality-over-speed-for-recognizers-and-translation.md)).
 Example: two FastConformers (136 MB each) exceed the 245 MB share, and a Catalan pair adds the 36 MB
-punctuation model to the 142 MB recognizer. On the standard tier six pairs cannot keep both
-recognizers and load one at a change of speaker, because their larger direction needs two base
-models, or a base model and a large voice: Catalan–Ukrainian, Spanish–German, Spanish–Slovak,
-German–Catalan, German–Slovak and Slovak–Ukrainian. 29 of the 45 pairs, English–Spanish and
-English–German among them, keep one translation direction at a time.
+punctuation model to the 142 MB recognizer. On the standard tier every pair keeps both recognizers and its larger
+direction loaded; 28 of the 45 pairs, English–Spanish and English–German among them, stay loaded whole, and 17, such as Spanish–German
+and Slovak–Ukrainian, keep one translation direction at a time.
 
 ## Code layout
 
 | Path | Contents |
 | --- | --- |
-| `lib/main.dart`, `lib/app/` | Entry point, `MaterialApp`, theme, startup, `AppServices` (device tier, budgets, stores), what the licences screen adds to the Dart packages (`licences.dart`; `sherpa_onnx_notices.dart` for the code inside sherpa-onnx; ONNX Runtime's notices are the asset `assets/licences/onnxruntime-third-party-notices.txt`) |
+| `lib/main.dart`, `lib/app/` | Entry point, `MaterialApp`, theme, startup, `AppServices` (device tier, budgets, stores), what the licences screen adds to the Dart packages (`licences.dart`; `sherpa_onnx_notices.dart` for the code inside sherpa-onnx, `tinyasr_notices.dart` for TinyASR's; ONNX Runtime's notices are the asset `assets/licences/onnxruntime-third-party-notices.txt`) |
 | `lib/conversation/` | `ConversationController`, turns, and the ports it depends on (`AudioPort`, `ListenEngine`, `SpeakEngine`, `PartnerLink` for the other phone) with adapters to the workers; the cross-talk guard |
 | `lib/link/` | The link between two phones: `LinkService`, `LinkConnection`, handshake, frames, session messages, the discovery port, addresses, and `crypto/` (SHA-256, HKDF, X25519, ChaCha20-Poly1305) |
 | `lib/core/platform/` | `NativeBridge`: method channel `tradai/native`, event channels `tradai/mic`, `tradai/import`, `tradai/link`, `tradai/route`, `tradai/focus` and `tradai/memory` |
 | `lib/core/ort/` | Minimal ONNX Runtime C API bindings (`dart:ffi`) and a `OrtSessionRunner` |
+| `lib/core/tinyasr/` | TinyASR's C API (`dart:ffi`): loads a model from its `.gz` files and recognizes a buffer |
 | `lib/core/storage/` | Settings as a JSON file; app directories |
 | `lib/core/download/` | HTTP download (`dart:io`) that resumes, retries and checks the SHA-256, and `.tar.bz2` extraction |
 | `lib/catalog/` | Languages, model packs (URLs, sizes, files, SHA-256), installer, store of installed packs and the running download |
@@ -282,7 +282,7 @@ English–German among them, keep one translation direction at a time.
 | `lib/ui/` | Conversation screen, speaker panel (the language choice opens inside the panel so it rotates with it), the conversation view, its list (`conversation_list.dart`: the newest turn whole, no line cut in half; [decision 0047](_agents/decisions/0047-a-conversation-screen-read-from-across-the-table.md)) and the microphone button they share with the link and automatic screens, link screen, packs screen, settings and licences. `lib/ui/strings/`: the interface texts in each language ([decision 0030](_agents/decisions/0030-the-interface-in-the-languages-of-the-app.md)) |
 | `android/app/src/main/kotlin/com/tradai/tradai/` | `MainActivity`, `TradaiAudio`, `CaptureService`, `DownloadService`, `PackImporter`, `LocalLink`, `AudioRoutes`, `AudioFocus`, `MemoryWatch`, `MicPermission` |
 | `test/` | Unit tests (pure Dart) and opt-in model tests that need downloaded models |
-| `tool/` | `fetch_packs.dart` (install packs on a computer, then copy them to the phone), `model_tests.sh`, `opus_mt/` (export of our Opus-MT models and the Python reference of the translation tests) |
+| `tool/` | `fetch_packs.dart` (install packs on a computer, then copy them to the phone), `model_tests.sh`, `tinyasr/build.sh` (TinyASR's library from its source), `opus_mt/` (export of our Opus-MT models and the Python reference of the translation tests) |
 
 ## Language packs
 
@@ -331,7 +331,7 @@ channel `tradai/import` (`NativeBridge.importProgress`).
 
 ## Decisions
 
-See [`_agents/decisions/`](_agents/decisions/README.md): 0002 Flutter, 0003 minimal dependencies,
+See [`_agents/decisions/`](_agents/decisions/README.md): 0002 Flutter, 0061 minimal dependencies (0003 before it),
 0004 Android first, 0005 speech models and tiers, 0006 Opus-MT through our own FFI, 0007 Piper voices
 and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tests, 0010 offline recognizer and our own Opus-MT exports,
 0011 hands-free turn-taking, 0012 public repository, 0013 Chinese and Russian no longer offered,
@@ -346,4 +346,5 @@ and the GPL licence, 0008 pack delivery, 0009 Docker emulator for end-to-end tes
 0042 translation models trained further, 0043 Spanish ↔ English trained further at the same size,
 0044 recognizers trained with people talking behind the speaker, 0045 German ↔ English with three of the six decoder layers,
 0050 audio focus and interruptions, 0051 a failed isolate starts again and unused models go when memory is low,
-0055 a German recognizer that rehearses what it knew, 0056 a Spanish recognizer from the version under CC BY 4.0.
+0055 a German recognizer that rehearses what it knew, 0056 a Spanish recognizer from the version under CC BY 4.0,
+0060 TinyASR recognizes Ukrainian, Russian and Slovak.

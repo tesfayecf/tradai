@@ -470,12 +470,16 @@ void main() {
         if (e is PartnerHeard && e.done) answers++;
       });
       await until(() => answers == 2, reason: 'both are answered');
+      // The phones may be back before a poll sees them away, so note it.
+      var broke = false;
+      alice.addListener(() => broke |= alice.phase == LinkPhase.reconnecting);
       proxy.dropAll();
-      await until(() => alice.phase == LinkPhase.reconnecting);
       await until(
         () =>
+            broke &&
             alice.phase == LinkPhase.connected &&
             bob.phase == LinkPhase.connected,
+        reason: "broken and back",
       );
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(heard, hasLength(2));

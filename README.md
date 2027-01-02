@@ -10,11 +10,10 @@ all run on the phone; nothing is sent to a server.
 Languages: English, Spanish, Catalan and Slovak, plus French, German, Italian, Dutch, Russian and
 Ukrainian, in any pair (most pairs without English are translated through English; a few have a
 direct model, [decision 0033](_agents/decisions/0033-italian-dutch-russian-and-ukrainian.md)). Dutch
-and Ukrainian recognize speech less accurately than the others. English and Catalan use offline recognizers, which
+recognizes speech less accurately than the others. The recognizers
 write the whole utterance again for each caption (about every 0.75 s), so earlier words can change as more is
 said ([decision 0010](_agents/decisions/0010-offline-recognizer-and-own-opus-mt-exports.md),
-[decision 0021](_agents/decisions/0021-decode-long-english-utterances-in-windows.md)); Slovak has
-a streaming recognizer of its own ([decision 0014](_agents/decisions/0014-a-streaming-recognizer-for-slovak.md)).
+[decision 0021](_agents/decisions/0021-decode-long-english-utterances-in-windows.md)).
 
 Settings let you choose a female or a male voice for the translations; Slovak, Italian and
 Ukrainian have a female voice only and Russian a male one
@@ -49,10 +48,9 @@ three languages are right, after one second about 90
 
 ## How it works
 
-Voice detection (Silero VAD) → speech recognition (NVIDIA's offline FastConformers for English,
-Spanish, French, German, Italian, Dutch, Russian and Ukrainian, an offline Conformer with
-punctuation for Catalan, a streaming Zipformer
-for Slovak, or Nemotron 3.5 on phones with 6 GB of RAM or more) → translation
+Voice detection (Silero VAD) → speech recognition (TinyASR for Russian,
+Slovak and Ukrainian, NVIDIA's offline FastConformers for English, Spanish, French, German, Italian and Dutch, an offline Conformer with
+punctuation for Catalan, or Nemotron 3.5 on phones with 6 GB of RAM or more) → translation
 (Opus-MT) → speech synthesis (Piper voices). The app mutes
 the microphone while it speaks, except with headphones, on a linked phone or in the automatic mode. Details:
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
@@ -60,7 +58,7 @@ the microphone while it speaks, except with headphones, on a linked phone or in 
 ## Language packs
 
 Models are not in the app; they are downloaded once per language from the packs screen (about
-485 MB for English and Spanish, up to 735 MB for the largest pair, Slovak and Ukrainian; the Nemotron recognizer that phones
+515 MB for English and Spanish, up to 735 MB for the largest pair, Spanish and German; the Nemotron recognizer that phones
 with 6 GB of RAM or more can use is another 475 MB). One button downloads what the two languages need. The app checks
 first that the phone has room for it, goes on by itself after a dropped connection and while you use other apps, and
 checks the SHA-256 of every file.
@@ -79,9 +77,10 @@ Android 11 and later do not let the app read files that `adb push` puts straight
 
 ## Build
 
-Android only for now (iOS is planned). With Flutter 3.50 and the Android SDK:
+Android only for now (iOS is planned). `tool/setup_sdk.sh` installs what the build needs into `.sdk/`:
 
 ```bash
+tool/setup_sdk.sh && . tool/env.sh
 flutter build apk --release --split-per-abi
 ```
 
@@ -94,8 +93,9 @@ GPL-3.0-or-later ([`LICENSE`](LICENSE)), because the phonemizer it uses (piper-p
 espeak-ng) is GPL-3.0. The language models have their own licences, listed in the app under
 Settings → Licences. Opus-MT models are Apache-2.0 by the University of Helsinki (Helsinki-NLP),
 according to their Hugging Face model cards. The recognizers are
-CC BY 4.0 (NVIDIA's Parakeet and FastConformers, the Catalan and Slovak models) or OpenMDW-1.1
-(Nemotron) ([decision 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md)).
+Apache-2.0 (TinyASR), CC BY 4.0 (NVIDIA's Parakeet and FastConformers, the Catalan model) or OpenMDW-1.1
+(Nemotron) ([decisions 0032](_agents/decisions/0032-nvidia-fastconformer-replaces-kroko.md) and
+[0060](_agents/decisions/0060-tinyasr-recognizes-ukrainian-russian-and-slovak.md)).
 Voice detection is MIT (Silero) and Catalan punctuation Apache-2.0
 ([decision 0027](_agents/decisions/0027-licences-of-the-models-and-native-libraries.md)). The same
 page shows the notices of ONNX Runtime and of the code inside the speech libraries

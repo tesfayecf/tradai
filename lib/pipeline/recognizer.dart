@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 import '../catalog/catalog.dart';
+import '../core/tinyasr/tinyasr_api.dart';
 import 'audio_utils.dart';
 import 'punctuation/punctuator.dart';
 import 'utterance_segmenter.dart';
@@ -90,7 +91,8 @@ abstract interface class ListenRecognizer implements StreamingRecognizer {
   ///
   /// [microseconds] replaces the clock an offline recognizer times its
   /// decodes with (a benchmark's simulated one), [edgeSilenceSeconds] the
-  /// silence around each of them.
+  /// silence around each of them. [tinyAsrLibPath] is TinyASR's library file;
+  /// null on Android, where it is part of the app.
   factory ListenRecognizer.fromPack(
     AsrModel model,
     String packDir, {
@@ -100,21 +102,36 @@ abstract interface class ListenRecognizer implements StreamingRecognizer {
     double edgeSilenceSeconds = SilencePaddedDecoder.defaultSeconds,
     OfflineDecoder Function(OfflineDecoder decoder)? wrapDecoder,
     int Function()? microseconds,
-  }) => switch (model.kind) {
-    AsrKind.streamingTransducer => SherpaStreamingRecognizer(
-      model,
-      packDir,
-      language: language,
-      paddingSeconds: paddingSeconds,
-    ),
-    AsrKind.offlineNemoTransducer => OfflineBufferedRecognizer(
+    String? tinyAsrLibPath,
+  }) {
+    if (model.kind == AsrKind.streamingTransducer) {
+      return SherpaStreamingRecognizer(
+        model,
+        packDir,
+        language: language,
+        paddingSeconds: paddingSeconds,
+      );
+    }
+    final OfflineDecoder decoder;
+    void Function(String language)? onLanguage;
+    if (model.kind == AsrKind.tinyAsr) {
+      final tiny = TinyAsrDecoder(
+        model,
+        packDir,
+        language: language ?? model.languages.first,
+        libraryPath: tinyAsrLibPath,
+      );
+      decoder = tiny;
+      onLanguage = (language) => tiny.language = language;
+    } else {
+      decoder = SherpaOfflineDecoder(model, packDir);
+    }
+    return OfflineBufferedRecognizer(
       (wrapDecoder ?? (d) => d)(
-        SilencePaddedDecoder(
-          SherpaOfflineDecoder(model, packDir),
-          seconds: edgeSilenceSeconds,
-        ),
+        SilencePaddedDecoder(decoder, seconds: edgeSilenceSeconds),
       ),
       languages: model.languages,
+      onLanguage: onLanguage,
       partialInterval: const Duration(milliseconds: 750),
       captionShare: model.captionShare,
       windowed: model.windowed
@@ -125,8 +142,8 @@ abstract interface class ListenRecognizer implements StreamingRecognizer {
             )
           : null,
       microseconds: microseconds,
-    ),
-  };
+    );
+  }
 
   /// How long after the detector ends a long utterance its final text may
   /// come, on a device too slow to decode a full window inside the pause.
@@ -363,6 +380,44 @@ class SherpaOfflineDecoder implements OfflineDecoder {
   void free() => _recognizer.free();
 }
 
+/// An [OfflineDecoder] backed by TinyASR, whose one model recognizes a few
+/// languages, one at a time (decision 0060).
+class TinyAsrDecoder implements OfflineDecoder {
+  /// Loads [model], an [AsrKind.tinyAsr] model, from the pack folder [packDir].
+  TinyAsrDecoder(
+    AsrModel model,
+    String packDir, {
+    required this.language,
+    String? libraryPath,
+  }) : _model = TinyAsrModel.load(
+         _inPack(packDir, model.encoder),
+         _inPack(packDir, model.detector!),
+         libraryPath: libraryPath,
+       );
+
+  final TinyAsrModel _model;
+
+  /// The language of the audio decoded next.
+  String language;
+
+  @override
+  OfflineDecoding decode(Float32List samples, int sampleRate) {
+    if (sampleRate != 16000) {
+      throw ArgumentError.value(sampleRate, 'sampleRate', 'is not 16000');
+    }
+    final words = _model.recognize(samples, language);
+    final tokens = [for (final w in words) w.joined ? w.text : ' ${w.text}'];
+    return OfflineDecoding(
+      tokens.join().trim(),
+      tokens: tokens,
+      timestamps: [for (final w in words) w.start],
+    );
+  }
+
+  @override
+  void free() => _model.dispose();
+}
+
 /// An [OfflineDecoder] that hears digital silence before and after the audio.
 ///
 /// A NeMo model normalizes its features over the whole buffer. With room tone
@@ -475,6 +530,7 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
   /// Creates a recognizer over [decoder] for audio at [sampleRate].
   ///
   /// [languages] are the codes [setLanguage] accepts; null accepts any.
+  /// [onLanguage] tells a decoder that needs it.
   OfflineBufferedRecognizer(
     this._decoder, {
     this.sampleRate = 16000,
@@ -482,6 +538,7 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
     this.captionShare,
     this.windowed,
     this.languages,
+    this._onLanguage,
     int Function()? microseconds,
   }) : _micros = microseconds ?? (() => _clock.elapsedMicroseconds),
        _intervalSamples =
@@ -516,6 +573,8 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
   /// Languages [setLanguage] accepts, or null for any.
   final Set<String>? languages;
 
+  final void Function(String language)? _onLanguage;
+
   final int _intervalSamples;
   int _captionMicros = 0;
   final List<Float32List> _chunks = [];
@@ -548,6 +607,7 @@ class OfflineBufferedRecognizer implements ListenRecognizer {
     if (supported != null && !supported.contains(language)) {
       throw ArgumentError.value(language, 'language', 'is not supported');
     }
+    _onLanguage?.call(language);
   }
 
   @override

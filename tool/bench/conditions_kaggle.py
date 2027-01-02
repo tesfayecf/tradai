@@ -46,7 +46,8 @@ PLACES = ["PCAFETER", "STRAFFIC", "SPSQUARE", "PSTATION", "TBUS", "TMETRO"]
 LANGUAGE = os.environ.get("LANGUAGE_CODE", "")
 COUNT = int(os.environ.get("COUNT", 200))
 FLEURS = dict(en="en_us", es="es_419", ca="ca_es", sk="sk_sk", fr="fr_fr", de="de_de", it="it_it", nl="nl_nl", ru="ru_ru", uk="uk_ua")
-PACK = dict(en="asr-en-2", es="asr-es-3", fr="asr-fr-2", de="asr-de-3", it="asr-it-3", nl="asr-nl-3", uk="asr-uk-3")
+PACK = dict(en="asr-en-2", es="asr-es-3", fr="asr-fr-2", de="asr-de-3", it="asr-it-3", nl="asr-nl-3", ru="asr-tiny-ru-uk", sk="asr-tiny-sk",
+            uk="asr-tiny-ru-uk")
 CONDITIONS = os.environ.get("CONDITIONS", "clean,babble10,babble5,noise10,noise5,quiet,short").split(",")
 # Recordings of another kind: repository, file (an archive has a table), the column of the text, and one clip of how many is used.
 OTHERS = {
@@ -267,6 +268,9 @@ def main():
             mounted = [x for name in (f"{LANGUAGE}.{f}", f"{LANGUAGE}/{f}", f) for x in Path("/kaggle/input").rglob(name)]
             shutil.copy(mounted[0], WORK / "packs-tuned" / pack / f)
     lib = str(next((WORK / "pub").glob("hosted/pub.dev/sherpa_onnx_linux-*/linux/x64")))
+    if "tiny" in pack:
+        sh("tool/tinyasr/build.sh --linux", cwd=app)
+        env["TRADAI_TINYASR_LIB"] = f"{app}/.sdk/tinyasr/libtinyasr.so"
     sh(f"dart compile exe tool/bench/final_latency.dart -o {WORK}/bench > /dev/null", env=env, cwd=app)
     say("ready")
 

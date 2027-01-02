@@ -588,7 +588,12 @@ void main() {
       for (final pack in Catalog.packs.values) {
         (byLanguage[languageOfPack(pack)] ??= []).add(pack.id);
       }
-      expect(byLanguage[null], [vadPackId, languageIdPackId, nemotronPackId]);
+      expect(byLanguage[null], [
+        vadPackId,
+        languageIdPackId,
+        russianUkrainianAsrPackId,
+        nemotronPackId,
+      ]);
       expect(
         byLanguage['en'],
         unorderedEquals([englishAsrPackId, 'voice-en-3', 'voice-en-male-2']),
@@ -596,7 +601,9 @@ void main() {
       for (final language in Catalog.languages) {
         expect(
           byLanguage[language.code],
-          contains(language.asrPackId),
+          language.asrPackId == russianUkrainianAsrPackId
+              ? isNot(contains(language.asrPackId))
+              : contains(language.asrPackId),
           reason: language.code,
         );
       }
@@ -615,6 +622,13 @@ void main() {
       expect(titles.last, 'For all languages');
       expect(titles, hasLength(12));
       expect(find.text('Not on this phone'), findsNWidgets(8));
+    });
+
+    testWidgets('say which languages share a recognizer', (tester) async {
+      await setUpServices(tester, DeviceTier.standard);
+      await pumpScreen(tester, const PacksScreen());
+      await open(tester, 'For all languages');
+      expect(find.text('Listening: Russian, Ukrainian'), findsOneWidget);
     });
 
     testWidgets('name what a pack does and show its technical name', (

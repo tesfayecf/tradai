@@ -6,7 +6,7 @@
 //   dart run tool/bench/first_tap.dart <packs-dir> <a> <b> [runs]
 //
 // The person of language <a> taps first. The native libraries come from TRADAI_SHERPA_LIB,
-// TRADAI_ORT_LIB, TRADAI_PHONEMIZE_LIB and TRADAI_ESPEAK_DATA (as in tool/model_tests.sh). Prints the
+// TRADAI_ORT_LIB, TRADAI_TINYASR_LIB, TRADAI_PHONEMIZE_LIB and TRADAI_ESPEAK_DATA (as in tool/model_tests.sh). Prints the
 // median of [runs] (3 when unset). The files are in the system's cache after the first run, which it
 // leaves out; a phone reads them from its storage the first time.
 import 'dart:async';
@@ -52,6 +52,7 @@ Future<void> main(List<String> args) async {
                 packsDir: packs,
                 budgetBytes: 400 * _mb,
                 sherpaLibPath: sherpa,
+                tinyAsrLibPath: env['TRADAI_TINYASR_LIB'],
               ),
             ),
           ),

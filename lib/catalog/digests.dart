@@ -55,16 +55,14 @@ const Map<String, Map<String, String>> _digests = {
     'asr-fr.tokens.txt':
         '1b0a63466e3847115896e795fd64160e689c68efb63c0b648f7a85d33a9a0c1e',
   },
-  'https://huggingface.co/neurlang/zipformer2-66m-streaming-sk/resolve/724357ffb7c7fa1c7137ac05b5fb3699b175c71a/sherpa-onnx':
+  'https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models':
       {
-        'encoder.int8.onnx':
-            '1e34d2273ed5eb586a975805b4b8d299c138168d1ff096c47cd07d05e30b38ba',
-        'decoder.int8.onnx':
-            '695067e00cf5b0d14cffb869f57355438868db750f9438888c9f14d1b75d2c8f',
-        'joiner.int8.onnx':
-            '1f524cac46ec69074a9290dc818ad9f364cf2daee2cab737596a9e6fada1ef83',
-        'tokens.txt':
-            'c16188efd1bf52610152294bfb78bc3e4d0f356d294ea9ea60bc324bb6ea2bb2',
+        'en-ru-uk.tzf.gz':
+            '5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53',
+        'silero_vad.onnx.gz':
+            '4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13',
+        'pl-cs-sk.tzf.gz':
+            '571550b959e5214de3d8426db75cf108eda63bb532795200c32f0838fbb91849',
       },
   'https://github.com/tesfayecf/tradai/releases/download/asr-1': {
     'asr-ca.decoder.int8.onnx':
@@ -175,24 +173,6 @@ const Map<String, Map<String, String>> _digests = {
         '69e666be5fe872679161db6742014189a2b03b9b0087fcf91ef42016c908934c',
     'asr-nl.tokens.txt':
         'ae620aa97aa0c88db65cea95c7f9e087a1cb249b467de8fccd37f94ac284b521',
-    'asr-uk.encoder.int8.onnx':
-        'bc53f6b6647f4b4f5a808c5c78801abddbd25df2c4a873f8f2ee21635a0a6375',
-    'asr-uk.decoder.int8.onnx':
-        '17391d7f46a312dc65b2c64b8ae66cd2a7470a5e69dd4c587038fec8b50de606',
-    'asr-uk.joiner.int8.onnx':
-        'da67937d9a57947e36d93953d7ca4f5576818edf48cab29bd92ba3fcced94a38',
-    'asr-uk.tokens.txt':
-        '88d18ce24274bf277217363a7a50b3fbc6f3a991367b06ccb29e01dedec6b80a',
-  },
-  'https://github.com/tesfayecf/tradai/releases/download/asr-3': {
-    'asr-ru.encoder.int8.onnx':
-        '842883adcc37d19419c3579d5416747e69fb25d677a59e9e0c4d70524e5418b3',
-    'asr-ru.decoder.int8.onnx':
-        'a391523aa99924349e933ec0cdf4ec833428fa7582413c46182d801ea42ba778',
-    'asr-ru.joiner.int8.onnx':
-        '26d157a6072c14160cce90de9b3890ff420aaa9e3bdf673d525bce39b2eab02b',
-    'asr-ru.tokens.txt':
-        '17a75016774e067fab164a0e831e32df749a65f7cec03470e78bbe410e84f0e1',
   },
   'https://github.com/tesfayecf/tradai/releases/download/voices-2': {
     'voice-it-paola.it_IT-paola-medium.onnx':

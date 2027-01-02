@@ -1,6 +1,6 @@
 # 0003: Minimal dependencies; platform code is our own
 
-- **Status:** Accepted
+- **Status:** Superseded by [0061](0061-tinyasr-is-a-sixth-library.md)
 - **Date:** 2026-12-06
 
 ## Context

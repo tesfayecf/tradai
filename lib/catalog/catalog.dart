@@ -136,6 +136,10 @@ enum AsrKind {
   /// offline recognizer: it decodes the whole utterance buffered so far each
   /// time.
   offlineNemoTransducer,
+
+  /// TinyASR, by its own library (`lib/core/tinyasr/`): it decodes the whole
+  /// utterance buffered so far each time, in the language it is told.
+  tinyAsr,
 }
 
 /// A speech recognizer inside its pack.
@@ -151,6 +155,7 @@ class AsrModel {
     this.languageOptions = const {},
     this.beamSearch = true,
   }) : kind = AsrKind.streamingTransducer,
+       detector = null,
        captionShare = null,
        windowed = false;
 
@@ -165,6 +170,24 @@ class AsrModel {
     this.captionShare = 1 / 6,
     this.windowed = false,
   }) : kind = AsrKind.offlineNemoTransducer,
+       detector = null,
+       languageOptions = const {},
+       beamSearch = false;
+
+  /// A TinyASR model: one file, [model], and the voice detector it finds the
+  /// speech with. It is told which of [languages] is spoken (decision 0060).
+  const AsrModel.tinyAsr({
+    required this.packId,
+    required String model,
+    required String this.detector,
+    required this.languages,
+    this.captionShare = 1 / 6,
+    this.windowed = false,
+  }) : kind = AsrKind.tinyAsr,
+       encoder = model,
+       decoder = '',
+       joiner = '',
+       tokens = '',
        languageOptions = const {},
        beamSearch = false;
 
@@ -174,17 +197,20 @@ class AsrModel {
   /// How the model is run.
   final AsrKind kind;
 
-  /// Encoder file.
+  /// Encoder file; for TinyASR the file that holds the whole model.
   final String encoder;
 
-  /// Decoder file.
+  /// Decoder file; empty for TinyASR.
   final String decoder;
 
-  /// Joiner file.
+  /// Joiner file; empty for TinyASR.
   final String joiner;
 
-  /// Token table.
+  /// Token table; empty for TinyASR.
   final String tokens;
+
+  /// TinyASR's voice detector file; null for the other models.
+  final String? detector;
 
   /// Languages this recognizer understands.
   final Set<String> languages;
@@ -219,7 +245,10 @@ class AsrModel {
       kind == AsrKind.streamingTransducer && languages.length > 1;
 
   /// Every file of the model, relative to the pack folder.
-  List<String> get files => [encoder, decoder, joiner, tokens];
+  List<String> get files => switch (detector) {
+    final detector? => [encoder, detector],
+    null => [encoder, decoder, joiner, tokens],
+  };
 }
 
 /// Whether a voice sounds female or male.
@@ -356,12 +385,6 @@ const _sherpaAsr =
 const _sherpaTts =
     'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models';
 
-/// The Slovak streaming Zipformer on Hugging Face, at a fixed revision so the
-/// files cannot change under the app.
-const _slovakAsr =
-    'https://huggingface.co/neurlang/zipformer2-66m-streaming-sk/resolve/'
-    '724357ffb7c7fa1c7137ac05b5fb3699b175c71a/sherpa-onnx';
-
 /// GitHub release holding our own Opus-MT ONNX exports, one asset per file
 /// named `opus-mt-<from>-<to>.<file>` (see DEVELOP.md, "Exporting translation
 /// models").
@@ -395,23 +418,28 @@ const _ownPunctuation =
 
 /// GitHub releases holding our own speech recognizer exports, one asset per
 /// file named `asr-<language>.<file>` (see DEVELOP.md, "Exporting the
-/// recognizers"): Catalan in `asr-1`, French in `asr-2`, Italian, Dutch,
-/// Russian and Ukrainian in `asr-3`, and in `asr-4` the encoders quantized
-/// again with their depthwise convolutions in float (English, French, Dutch
-/// and Catalan, decision 0035) with the rest of the English model.
+/// recognizers"): Catalan in `asr-1`, French in `asr-2`, and in `asr-4` the
+/// encoders quantized again with their depthwise convolutions in float
+/// (English, French and Catalan, decision 0035) with the rest of the English
+/// model. `asr-3` and `asr-5` hold recognizers no longer in the catalog.
 const _ownAsr = 'https://github.com/tesfayecf/tradai/releases/download/asr-1';
 const _ownAsr2 = 'https://github.com/tesfayecf/tradai/releases/download/asr-2';
-const _ownAsr3 = 'https://github.com/tesfayecf/tradai/releases/download/asr-3';
 const _ownAsr4 = 'https://github.com/tesfayecf/tradai/releases/download/asr-4';
 
 /// The release of the recognizers this project trained further, in the same
-/// layout, with people talking behind the speaker: Italian, Dutch and
-/// Ukrainian (decision 0044). `asr-5` held the first round (decision 0041).
+/// layout, with people talking behind the speaker (decision 0044): Italian
+/// and Dutch are in use.
 const _ownAsr6 = 'https://github.com/tesfayecf/tradai/releases/download/asr-6';
 
 /// The release of the German recognizer trained in the same way (decision
 /// 0055).
 const _ownAsr7 = 'https://github.com/tesfayecf/tradai/releases/download/asr-7';
+
+/// The models of TinyASR, in its repository at the commit whose source
+/// `tool/tinyasr/build.sh` builds (decision 0060).
+const _tinyAsrModels =
+    'https://raw.githubusercontent.com/dkaraush/tinyasr/'
+    'c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models';
 
 /// GitHub release holding our language identifier, trained further by this
 /// project (decision 0038), one asset per file named `lang-id.<file>` (see
@@ -483,6 +511,11 @@ const punctuationPackId = 'punct-romance';
 /// Pack id of the offline English recognizer.
 const englishAsrPackId = 'asr-en-2';
 
+/// Pack ids of the recognizers run by TinyASR (decision 0060). Russian and
+/// Ukrainian share one model.
+const slovakAsrPackId = 'asr-tiny-sk';
+const russianUkrainianAsrPackId = 'asr-tiny-ru-uk';
+
 /// Pack id of the offline Spanish recognizer (decision 0032).
 const spanishAsrPackId = 'asr-es-3';
 
@@ -494,14 +527,14 @@ const germanAsrPackId = 'asr-de-3';
 
 /// The languages whose recognizer is NVIDIA's FastConformer exported by this
 /// project (decision 0033); the pack of each is [fastConformerPackId].
-const fastConformerLanguages = ['de', 'es', 'it', 'nl', 'ru', 'uk'];
+const fastConformerLanguages = ['de', 'es', 'it', 'nl'];
 
 /// Those of [fastConformerLanguages] whose recognizer this project trained
 /// further, with the number their pack id ends in: 3 for the second round
 /// (decision 0044), which replaced the first (decision 0041). Their files have
 /// the sizes of the ones they replace, and an update keeps a file whose size
 /// did not change, so each round has ids of its own.
-const retrainedAsrLanguages = {'de': 3, 'es': 3, 'it': 3, 'nl': 3, 'uk': 3};
+const retrainedAsrLanguages = {'de': 3, 'es': 3, 'it': 3, 'nl': 3};
 
 /// Those trained with clips of VoxPopuli too, which the original model wrote
 /// down, so that it does not forget them (decision 0055); in the release
@@ -579,7 +612,7 @@ class Catalog {
       code: 'sk',
       englishName: 'Slovak',
       nativeName: 'Slovenčina',
-      asrPackId: 'asr-sk',
+      asrPackId: slovakAsrPackId,
       femaleVoicePackId: 'voice-sk-2',
     ),
     Language(
@@ -601,14 +634,14 @@ class Catalog {
       code: 'ru',
       englishName: 'Russian',
       nativeName: 'Русский',
-      asrPackId: 'asr-ru',
+      asrPackId: russianUkrainianAsrPackId,
       maleVoicePackId: 'voice-ru-male',
     ),
     Language(
       code: 'uk',
       englishName: 'Ukrainian',
       nativeName: 'Українська',
-      asrPackId: 'asr-uk-3',
+      asrPackId: russianUkrainianAsrPackId,
       femaleVoicePackId: 'voice-uk',
     ),
   ];
@@ -649,27 +682,29 @@ class Catalog {
         languages: {code},
         windowed: true,
       ),
-    'asr-sk': AsrModel(
-      packId: 'asr-sk',
-      encoder: 'encoder.int8.onnx',
-      decoder: 'decoder.int8.onnx',
-      joiner: 'joiner.int8.onnx',
-      tokens: 'tokens.txt',
-      languages: {'sk'},
-    ),
+    for (final (id, model, languages) in [
+      (russianUkrainianAsrPackId, 'en-ru-uk', {'ru', 'uk'}),
+      (slovakAsrPackId, 'pl-cs-sk', {'sk'}),
+    ])
+      id: AsrModel.tinyAsr(
+        packId: id,
+        model: '$model.tzf.gz',
+        detector: _tinyAsrDetector,
+        languages: languages,
+        windowed: true,
+      ),
     nemotronPackId: AsrModel(
       packId: nemotronPackId,
       encoder: 'encoder.int8.onnx',
       decoder: 'decoder.int8.onnx',
       joiner: 'joiner.int8.onnx',
       tokens: 'tokens.txt',
-      // Nemotron also knows Slovak and Russian, but makes more errors on them
-      // than their own recognizers (decisions 0014 and 0033), so it is not
-      // offered for them.
-      languages: {'en', 'es', 'fr', 'de', 'it', 'nl', 'uk'},
+      // Nemotron also knows Slovak, Russian and Ukrainian, but makes more
+      // errors on them than their own recognizers (decisions 0014, 0033 and
+      // 0060), so it is not offered for them.
+      languages: {'en', 'es', 'fr', 'de', 'it', 'nl'},
       languageOptions: {
-        for (final code in ['en', 'es', 'fr', 'de', 'it', 'nl', 'uk'])
-          code: code,
+        for (final code in ['en', 'es', 'fr', 'de', 'it', 'nl']) code: code,
       },
       beamSearch: false,
     ),
@@ -1064,11 +1099,46 @@ ModelPack _asrPack(
   highTierOnly: highTierOnly,
 );
 
-/// The pack of NVIDIA's FastConformer for [code], exported by this project
-/// into the release `asr-3` (decision 0033) or, trained further, into `asr-5`
-/// (decision 0041): [name] is the language in English, [nvidia] the code in
-/// the model's name (Ukrainian's is `ua`), [sizes] those of the encoder,
-/// decoder, joiner and tokens.
+/// The pack of a TinyASR model, which its publisher names [model]: [bytes] is
+/// its size and [memoryBytes] what the process grew by when it was loaded,
+/// measured (decision 0060).
+ModelPack _tinyAsrPack(
+  String id,
+  String languages,
+  String model,
+  int bytes,
+  int memoryBytes,
+) => ModelPack(
+  id: id,
+  kind: PackKind.asr,
+  title: 'Speech recognition $languages',
+  sources: [
+    FileSource(
+      url: '$_tinyAsrModels/$model.tzf.gz',
+      bytes: bytes,
+      path: '$model.tzf.gz',
+    ),
+    const FileSource(
+      url: '$_tinyAsrModels/$_tinyAsrDetector',
+      bytes: 1936861,
+      path: _tinyAsrDetector,
+    ),
+  ],
+  memoryBytes: memoryBytes,
+  licence:
+      'TinyASR $model by dkaraush (Apache-2.0), trained primarily on YODAS v3 '
+      '(ESPnet, CC BY 3.0); with Silero VAD by the Silero Team (MIT), copyright '
+      '(c) 2020-present Silero Team.',
+  source: 'https://github.com/dkaraush/tinyasr',
+);
+
+/// The voice detector TinyASR's models come with.
+const _tinyAsrDetector = 'silero_vad.onnx.gz';
+
+/// The pack of NVIDIA's FastConformer for [code], exported and trained further
+/// by this project into the release `asr-6` (decision 0044) or `asr-7`
+/// (decision 0055): [name] is the language in English, [nvidia] the code in
+/// the model's name, [sizes] those of the encoder, decoder, joiner and tokens.
 ModelPack _ownAsrPack(
   String code,
   String name,
@@ -1087,11 +1157,7 @@ ModelPack _ownAsrPack(
     ].indexed)
       FileSource(
         url:
-            '${_rehearsedAsrLanguages.contains(code)
-                ? _ownAsr7
-                : retrainedAsrLanguages.containsKey(code)
-                ? _ownAsr6
-                : _ownAsr3}'
+            '${_rehearsedAsrLanguages.contains(code) ? _ownAsr7 : _ownAsr6}'
             '/asr-$code.$file',
         bytes: sizes[i],
         path: file,
@@ -1100,8 +1166,7 @@ ModelPack _ownAsrPack(
   memoryBytes: sizes[0] + sizes[1] + sizes[2],
   licence:
       'NVIDIA STT $name FastConformer Hybrid Large PC (CC BY 4.0)'
-      '${retrainedAsrLanguages.containsKey(code) ? ', trained further on FLEURS '
-                '(CC BY 4.0) and Common Voice (CC0)' : ''}'
+      ', trained further on FLEURS (CC BY 4.0) and Common Voice (CC0)'
       '${_rehearsedAsrLanguages.contains(code) ? ', and on VoxPopuli (CC0) as '
                 'the original writes it' : ''}; its '
       'transducer branch exported to ONNX and quantized to int8 by this '
@@ -1330,25 +1395,14 @@ final List<ModelPack> _packs = [
     source:
         'https://huggingface.co/nvidia/stt_fr_fastconformer_hybrid_large_pc',
   ),
-  ModelPack(
-    id: 'asr-sk',
-    kind: PackKind.asr,
-    title: 'Speech recognition Slovak',
-    sources: [
-      for (final (file, bytes) in const [
-        ('encoder.int8.onnx', 70478964),
-        ('decoder.int8.onnx', 1044051),
-        ('joiner.int8.onnx', 766711),
-        ('tokens.txt', 16568),
-      ])
-        FileSource(url: '$_slovakAsr/$file', bytes: bytes, path: file),
-    ],
-    memoryBytes: 70478964 + 1044051 + 766711,
-    licence:
-        'zipformer2-66m-streaming-sk by neurlang (CC BY 4.0), fine-tuned '
-        'from the k2-fsa icefall streaming Zipformer (Apache-2.0).',
-    source: 'https://huggingface.co/neurlang/zipformer2-66m-streaming-sk',
+  _tinyAsrPack(
+    russianUkrainianAsrPackId,
+    'Russian and Ukrainian',
+    'en-ru-uk',
+    33400935,
+    55000000,
   ),
+  _tinyAsrPack(slovakAsrPackId, 'Slovak', 'pl-cs-sk', 31813790, 56500000),
   _asrPack(
     nemotronPackId,
     'Speech recognition, all languages (Nemotron 3.5)',
@@ -1531,8 +1585,6 @@ final List<ModelPack> _packs = [
   _ownAsrPack('es', 'Spanish', 'es', [131320901, 3955863, 1408181, 10776]),
   _ownAsrPack('it', 'Italian', 'it', [131320206, 3628183, 1078454, 4365]),
   _ownAsrPack('nl', 'Dutch', 'nl', [131320886, 3955863, 1408183, 10807]),
-  _ownAsrPack('ru', 'Russian', 'ru', [131113736, 3955863, 1408181, 14791]),
-  _ownAsrPack('uk', 'Ukrainian', 'ua', [131320910, 3628184, 1078454, 5544]),
   _ownVoicePack(
     'voice-it',
     'Voice Italian (Paola, female)',
