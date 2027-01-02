@@ -193,6 +193,10 @@ class _SpeakerPanelState extends State<SpeakerPanel> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            // As wide as the mute button, so the language
+                            // stays in the middle of the half.
+                            if (mute != null)
+                              const SizedBox(width: kMinInteractiveDimension),
                             Flexible(child: language),
                             ?mute,
                           ],
